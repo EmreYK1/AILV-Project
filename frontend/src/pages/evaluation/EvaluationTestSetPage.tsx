@@ -543,7 +543,12 @@ export const EvaluationTestSetPage: React.FC = () => {
             <button
               type="button"
               className="primary-button evaluation-start-button"
-              disabled={isBusy || itemCount === 0 || generationModels.modelsLoading}
+              disabled={
+                isBusy ||
+                itemCount === 0 ||
+                generationModels.modelsLoading ||
+                !generationModels.selectionValid
+              }
               onClick={() => void handleStartRun()}
             >
               {isStarting ? (

@@ -57,9 +57,26 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
   const selectionDisabled = disabled || modelsLoading || Boolean(modelsError);
 
   // KI-Menü aufklappen und markieren, wenn dort etwas zu beachten ist.
+  const unavailableSelectedModels = selectedModels.filter((entry) => !entry.available);
+  const hasUnavailableSelectedProvider =
+    !modelsLoading &&
+    !modelsError &&
+    selectedModels.length > 0 &&
+    availableSelectedModels.length === 0;
   const needsAttention = Boolean(
-    modelsError || selectionError || (!modelsLoading && !hasAvailableModel),
+    modelsError ||
+      selectionError ||
+      hasUnavailableSelectedProvider ||
+      (!modelsLoading && !hasAvailableModel),
   );
+
+  // Eigenen Aufklapp-Zustand merken, damit ein erneutes Prüfen das Menü nicht zuklappt.
+  const [isOpen, setIsOpen] = React.useState(needsAttention);
+  React.useEffect(() => {
+    if (needsAttention) {
+      setIsOpen(true);
+    }
+  }, [needsAttention]);
 
   // Aktuelle Wahl für die Kopfzeile, damit man sie auch zugeklappt sieht.
   const summary = [
@@ -75,7 +92,11 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
   };
 
   return (
-    <details className="form-advanced form-advanced--ai" open={needsAttention}>
+    <details
+      className="form-advanced form-advanced--ai"
+      open={isOpen}
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
       <summary className="form-advanced-summary">
         <Sparkles className="form-advanced-icon" aria-hidden="true" />
         KI-Auswahl
@@ -161,8 +182,15 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
           {!modelsLoading &&
             !modelsError &&
-            selectedModels
-              .filter((entry) => !entry.available)
+            unavailableSelectedModels
+              .filter(
+                (entry) =>
+                  !(
+                    unavailableSelectedModels.length === 1 &&
+                    selectionError !== null &&
+                    selectionError === entry.reason
+                  ),
+              )
               .map((entry) => (
                 <p key={`${entry.provider}:${entry.model}:reason`} className="form-helper">
                   {entry.model}: {entry.reason ?? 'Momentan nicht verfügbar.'}

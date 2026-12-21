@@ -460,4 +460,26 @@ describe('EvaluationTestSetPage – Testlauf', () => {
     expect(mockGetJob).toHaveBeenCalledTimes(3);
     expect(screen.getByRole('button', { name: 'Erneut abfragen' })).toBeInTheDocument();
   });
+
+  it('sperrt „Testlauf starten“, wenn der gewählte Anbieter kein verfügbares Modell hat', async () => {
+    mockModels.mockResolvedValue({
+      models: [
+        { provider: 'openai', model: 'gpt-4o-mini', available: true, reason: null },
+        {
+          provider: 'ollama',
+          model: 'qwen3:8b',
+          available: false,
+          reason: 'Ollama ist nicht erreichbar.',
+        },
+      ],
+    });
+    await renderLoaded();
+    await waitFor(() => expect(screen.getByLabelText('KI-Anbieter')).not.toBeDisabled());
+    expect(screen.getByRole('button', { name: /Testlauf starten/ })).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText('KI-Anbieter'), { target: { value: 'ollama' } });
+
+    expect(screen.getByRole('button', { name: /Testlauf starten/ })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Ollama ist nicht erreichbar.');
+  });
 });

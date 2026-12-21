@@ -41,6 +41,7 @@ def get_all_finalized_topics(
                 GenerationRequest,
                 func.count(Question.id).label("question_count"),
                 func.max(Question.created_at).label("finalized_at"),
+                func.array_agg(func.distinct(Question.type)).label("actual_types"),
             )
             .join(Question, Question.request_id == GenerationRequest.id)
             .filter(GenerationRequest.user_id == user_id)
@@ -79,14 +80,22 @@ def get_all_finalized_topics(
         )
         
         topics = []
-        for req, question_count, finalized_at in results:
+        for req, question_count, finalized_at, actual_types in results:
+            distinct_actual = {t for t in (actual_types or []) if t}
+            if distinct_actual:
+                req_types = req.types or []
+                ordered_types = [t for t in dict.fromkeys(req_types) if t in distinct_actual]
+                extra_types = sorted(distinct_actual - set(ordered_types))
+                resolved_types = ordered_types + extra_types
+            else:
+                resolved_types = req.types or []
             topics.append(
                 ArchiveTopicResponse(
                     request_id=req.id,
                     topic=req.topic,
                     language=req.language,
                     question_count=question_count,
-                    types=req.types or [],
+                    types=resolved_types,
                     created_at=req.created_at,
                     finalized_at=finalized_at,
                 )

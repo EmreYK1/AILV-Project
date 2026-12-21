@@ -188,10 +188,9 @@ export const useGenerateForm = ({
         : { ...previous, provider: next.provider, model: next.model };
 
     if (source === 'user') {
-      updateFormValues(apply);
-    } else {
-      setFormValues(apply);
+      setShowSuccessMessage(false);
     }
+    setFormValues(apply);
   };
 
   const generationModels = useGenerationModels({

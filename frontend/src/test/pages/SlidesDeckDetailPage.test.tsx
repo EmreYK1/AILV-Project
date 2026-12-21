@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SlidesDeckDetailPage } from '../../pages/slides/SlidesDeckDetailPage';
@@ -33,10 +33,11 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
       <Route path="/slides/archive/:deckId" element={<SlidesDeckDetailPage />} />
     </Routes></MemoryRouter>);
 
-    expect(screen.getByText('Allgemein')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(await screen.findByLabelText('Algorithmen'));
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Allgemein')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'LV-Zuordnung ändern' }));
+    fireEvent.click(await within(dialog).findByLabelText('Algorithmen'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(handleUpdateCourses).toHaveBeenCalledWith(['course-a']));
   });
