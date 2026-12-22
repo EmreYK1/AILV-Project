@@ -75,8 +75,8 @@ async def run_questions_job(
                                error_message="Nachgenerierung wurde beendet.")
         return
     except Exception as e:
+        db.rollback()
         if existing_request_id is not None:
-            db.rollback()
             fail_extension_job(db, existing_request_id, user_id, job_id, error_message=str(e))
             return
         update_job(

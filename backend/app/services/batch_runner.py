@@ -124,7 +124,7 @@ async def run_question_batches(
             except JobCancelledError:
                 raise
             except Exception as e:
-                if before_write is not None:
+                if before_write is not None or isinstance(e, SQLAlchemyError):
                     db.rollback()
                 last_error = e
 
