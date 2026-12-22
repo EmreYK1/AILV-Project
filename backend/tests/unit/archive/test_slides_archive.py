@@ -45,7 +45,10 @@ def test_archive_get_returns_saved_text_and_null():
             Slide(id=uuid4(), position=2),
         ],
     )
-    with patch.object(slides_archive_service, "get_slide_deck_by_id", return_value=deck):
+    with (
+        patch.object(slides_archive_service, "get_slide_deck_by_id", return_value=deck),
+        patch.object(slides_archive_service, "get_course_ids_for_decks", return_value={}),
+    ):
         result = get_slides_archive_deck(deck.id, Mock(), user)
 
     assert [slide["body_text"] for slide in result.model_dump()["slides"]] == [
@@ -70,7 +73,10 @@ def test_archive_put_stores_and_returns_edited_body_text():
             slide.id = uuid4()
 
     db.refresh.side_effect = refresh_deck
-    with patch.object(slides_repo, "get_slide_deck_by_id", return_value=deck):
+    with (
+        patch.object(slides_repo, "get_slide_deck_by_id", return_value=deck),
+        patch.object(slides_archive_service, "get_course_ids_for_decks", return_value={}),
+    ):
         result = update_slides_archive_deck(deck.id, request, db, user)
 
     assert [slide.body_text for slide in deck.slides] == ["Bearbeiteter Text", None]

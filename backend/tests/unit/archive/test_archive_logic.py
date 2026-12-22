@@ -123,9 +123,9 @@ class TestGetAllFinalizedTopics:
         user_id = uuid4()
         # get_all_finalized_topics baut die Query selbst – wir mocken db.query
         db = MagicMock()
-        # Simuliere das Ergebnis der gruppierten Query: [(GenerationRequest, count, finalized_at)]
+        # Simuliere das Ergebnis der gruppierten Query: [(GenerationRequest, count, finalized_at, actual_types)]
         import datetime
-        fake_row = (req, 3, datetime.datetime(2024, 1, 1))
+        fake_row = (req, 3, datetime.datetime(2024, 1, 1), req.types)
         (
             db.query.return_value
             .join.return_value

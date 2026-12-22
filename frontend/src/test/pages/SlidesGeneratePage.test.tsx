@@ -483,6 +483,25 @@ describe('SlidesGeneratePage – KI-Auswahl (SCRUM-71)', () => {
     expect(mockGetGenerationModels).toHaveBeenCalledTimes(2);
   });
 
+  it('lässt die KI-Auswahl offen und zeigt die Warnung weiter an, wenn Ollama beim erneuten Prüfen offline bleibt', async () => {
+    mockGetGenerationModels.mockResolvedValue({ models: MODELS_OLLAMA_DOWN });
+    renderSlidesGeneratePage();
+    await waitForModels();
+
+    fireEvent.change(screen.getByLabelText('KI-Anbieter'), { target: { value: 'ollama' } });
+    const details = screen.getByLabelText('KI-Anbieter').closest('details');
+    expect(details).toHaveAttribute('open');
+    expect(screen.getByRole('alert')).toHaveTextContent('Ollama ist nicht erreichbar.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verfügbarkeit erneut prüfen' }));
+    await waitFor(() => expect(mockGetGenerationModels).toHaveBeenCalledTimes(2));
+
+    expect(details).toHaveAttribute('open');
+    expect(screen.getByRole('alert')).toHaveTextContent('Ollama ist nicht erreichbar.');
+    fillRequiredFields();
+    expect(screen.getByRole('button', { name: 'Folien generieren' })).toBeDisabled();
+  });
+
   it('zeigt einen Fehler, wenn die Modelle nicht geladen werden können', async () => {
     mockGetGenerationModels.mockRejectedValue(new Error('offline'));
     renderSlidesGeneratePage();

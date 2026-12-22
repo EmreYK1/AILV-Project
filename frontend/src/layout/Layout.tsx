@@ -1,7 +1,7 @@
 // src/layout/Layout.tsx
 // Layout-Komponente für die gesamte Anwendung (Header, Navigation, Inhalt)
 import React, { useState, useRef, useEffect } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmDialog, JobStatusBar } from '../components/shared';
 
@@ -12,9 +12,17 @@ interface LayoutProps {
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [logoutPending, setLogoutPending] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('.app-nav-dropdown')) {
+      active.blur();
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -63,6 +71,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <div className="app-nav-dropdown-menu">
                   <NavLink
                     to="/generate"
+                    onClick={(event) => event.currentTarget.blur()}
                     className={function ({ isActive }) {
                       return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
                     }}
@@ -71,6 +80,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   </NavLink>
                   <NavLink
                     to="/archive"
+                    onClick={(event) => event.currentTarget.blur()}
                     className={function ({ isActive }) {
                       return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
                     }}
@@ -87,6 +97,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <div className="app-nav-dropdown-menu">
                   <NavLink
                     to="/slides/generate"
+                    onClick={(event) => event.currentTarget.blur()}
                     className={function ({ isActive }) {
                       return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
                     }}
@@ -95,6 +106,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   </NavLink>
                   <NavLink
                     to="/slides/archive"
+                    onClick={(event) => event.currentTarget.blur()}
                     className={function ({ isActive }) {
                       return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
                     }}
@@ -111,6 +123,16 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   }}
                 >
                   Lehrveranstaltungen
+                </NavLink>
+              </li>
+              <li className="app-nav-item app-nav-item--link">
+                <NavLink
+                  to="/evaluation"
+                  className={function ({ isActive }) {
+                    return 'app-nav-link' + (isActive ? ' app-nav-link--active' : '');
+                  }}
+                >
+                  Evaluierung
                 </NavLink>
               </li>
             </ul>

@@ -102,6 +102,18 @@ export function useGenerationModels({
 
         const model = currentModel?.model ?? availableModels[0]?.model ?? '';
 
+        if (availableModels.length === 0) {
+          const unavailableReason = nextModels.find(
+            (entry) => entry.provider === provider && entry.reason,
+          )?.reason;
+          setSelectionError(
+            unavailableReason ??
+              'Für diesen Anbieter ist momentan kein Modell verfügbar.',
+          );
+        } else {
+          setSelectionError(null);
+        }
+
         if (previous.provider !== provider || previous.model !== model) {
           onChangeRef.current({ provider, model }, 'load');
         }

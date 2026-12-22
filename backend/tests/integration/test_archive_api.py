@@ -106,3 +106,29 @@ def test_deleted_archive_disappears_from_topics_and_detail(client, db_session, a
     assert db_session.get(GenerationRequest, UUID(str(request_id))) is None
     for question_id in data["question_ids"]:
         assert db_session.get(Question, question_id) is None
+
+
+def test_topics_returns_actual_question_types_from_saved_questions(client, db_session, two_users):
+    owner = two_users[0]
+    req = GenerationRequest(
+        user_id=owner["user"].id,
+        topic="Typen-Abgleich",
+        language="de",
+        count=3,
+        types=["SCQ"],
+    )
+    db_session.add(req)
+    db_session.flush()
+    db_session.add_all([
+        Question(request_id=req.id, type="SCQ", difficulty="easy", stem="Q1", choices=["A", "B"], correct_index=0),
+        Question(request_id=req.id, type="SHORT_ANSWER", difficulty="medium", stem="Q2", answer="Antwort"),
+        Question(request_id=req.id, type="TRUE_FALSE", difficulty="easy", stem="Q3", choices=["WAHR", "FALSCH"], correct_index=0),
+    ])
+    db_session.commit()
+
+    response = client.get("/api/archive/topics", headers=owner["headers"])
+    assert response.status_code == 200
+    topics = response.json()["topics"]
+    matching = [t for t in topics if t["request_id"] == str(req.id)]
+    assert len(matching) == 1
+    assert matching[0]["types"] == ["SCQ", "SHORT_ANSWER", "TRUE_FALSE"]

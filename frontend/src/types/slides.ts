@@ -34,6 +34,7 @@ export interface SlideDraft {
 export interface FinalizeSlidesRequest {
   request_id: string;
   name: string;
+  course_ids?: string[];
 }
 
 export interface FinalizeSlidesResponse {
@@ -58,6 +59,7 @@ export interface DeckListItem {
   name: string;
   created_at: string | null;
   slide_count: number;
+  course_ids?: string[];
 }
 
 export interface DeckListResponse {
@@ -69,7 +71,13 @@ export interface DeckDetailResponse {
   request_id: string | null;
   name: string;
   created_at: string | null;
+  course_ids?: string[];
   slides: DeckSlideItem[];
+}
+
+export interface DeckCoursesResponse {
+  deck_id: string;
+  course_ids: string[];
 }
 
 export interface DeckDeleteResponse {

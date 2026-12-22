@@ -85,6 +85,7 @@ describe('useGenerateForm – KI-Auswahl', () => {
     expect(result.current.formValues.provider).toBe('ollama');
     expect(result.current.formValues.model).toBe('qwen3:8b');
     expect(result.current.selectionError).toBeNull();
+    expect(result.current.errors.topic).toBeUndefined();
   });
 
   it('nennt den Grund, wenn Ollama nicht verfügbar ist, und sendet nicht ab', async () => {

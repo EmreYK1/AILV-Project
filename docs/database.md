@@ -229,6 +229,8 @@ Finalisierte Foliensammlung eines Users. Jedes Deck gehört einem User und verwe
 
 **Hauptfelder:** `id`, `request_id`, `user_id`, `name`, `created_at`
 
+Optional kann ein Deck einer oder mehreren Lehrveranstaltungen zugeordnet sein (Tabelle `slide_deck_courses`, siehe Abschnitt „Lehrveranstaltungen (LV) – Zuordnung von Fragen und Foliendecks“).
+
 ### slides
 
 Einzelne Folien eines finalisierten Decks. Enthält dieselben Inhaltsfelder wie `generated_slides`, aber ohne `stage` / `request_id` / `prompt_id` – stattdessen verknüpft über `deck_id`.
@@ -281,7 +283,7 @@ Gebräuchliche Variablen: `{{topic}}`, `{{slide_count}}`, `{{language}}`, `{{out
 
 Jedes Template enthält einen optionalen `{% if previous_error %}`-Block, der bei fehlgeschlagenen Validierungen im nächsten Versuch die Fehlermeldung (`{{previous_error}}`) und die Versuchsnummer (`{{attempt}}`) in den Prompt einspeist. So kann das LLM den Fehler gezielt korrigieren, statt denselben Output erneut zu produzieren.
 
-## Lehrveranstaltungen (LV) – Zuordnung von Fragen
+## Lehrveranstaltungen (LV) – Zuordnung von Fragen und Foliendecks
 
 > **Status: Grundsatzentscheidung von der Product Ownerin bestätigt (Datum: 01.11.2026).**
 > Beschlossen sind die drei Punkte aus Abschnitt 2 (N:M, Fragen ohne LV erlaubt, LV nur mit Bezeichnung). Alles unter „Noch offen“ (Abschnitt 8) ist weiterhin **nicht** beschlossen.
@@ -381,6 +383,18 @@ erDiagram
 
 Primärschlüssel: (`question_id`, `course_id`) – verhindert doppelte Zuordnung. Zusätzlicher Index auf `course_id` für die Filterung.
 
+#### slide_deck_courses
+
+Foliendecks lassen sich nach demselben Modell (Variante B, keine bis mehrere LVs) zuordnen (SCRUM-85).
+
+| Feld | Typ | Regel |
+|---|---|---|
+| `deck_id` | UUID NOT NULL | FK → `slide_decks(id)` `ON DELETE CASCADE` |
+| `course_id` | UUID NOT NULL | FK → `courses(id)` `ON DELETE CASCADE` |
+| `created_at` | TIMESTAMPTZ | Default `now()` |
+
+Primärschlüssel: (`deck_id`, `course_id`). Index `idx_slide_deck_courses_course_id` für den Filter „Decks einer LV“. LV löschen oder Deck löschen entfernt nur die Zuordnungszeilen, nie die jeweils andere Seite. Neue Installationen: `db-init/01_tables.sql` (nach der Tabelle `slides`); bestehende Datenbanken: `db-migrations/006_slide_deck_courses.up.sql` / `.down.sql`.
+
 ### 6. Regeln
 
 | Situation | Verhalten |
@@ -478,3 +492,27 @@ Für das Fact-Checking generierter Fragen gegen bereitgestellte Unterlagen (Epic
   docker-compose exec -T db psql -U postgres -d aildb -v ON_ERROR_STOP=1 < db-migrations/002_add_fact_check.up.sql
   ```
   (Rücknahme analog mit `db-migrations/002_add_fact_check.down.sql`.)
+
+## Evaluierung mit Test-Sets (SCRUM-19)
+
+Grundlage für die Evaluierung (Epic SCRUM-72): Test-Sets mit Fragen und erwarteter Antwort, Testläufe eines Modells und die Ergebnisse pro Frage. Die Evaluierung ist unabhängig vom Fragenarchiv.
+
+| Tabelle | Inhalt | Wichtige Regeln |
+|---|---|---|
+| `evaluation_test_sets` | `id`, `user_id`, `name`, `language` (`de`/`en`), `description`, `created_at`, `updated_at` | Gehört genau einem Benutzer; Name nicht leer |
+| `evaluation_items` | `id`, `test_set_id`, `position`, `question`, `expected_answer`, `context`, `created_at` | Frage und Antwort nicht leer, `context` höchstens 5000 Zeichen, `position` ab 1 |
+| `evaluation_runs` | `id`, `test_set_id`, `provider`, `model`, `status`, `job_id`, `created_at`, `finished_at` | `status` in `pending`, `running`, `completed`, `failed`; befüllt SCRUM-73 |
+| `evaluation_results` | `id`, `run_id`, `item_id`, `answer`, `score`, `matched`, `duration_ms`, `error`, `created_at` | `score` leer oder 0 bis 1; ein Ergebnis pro Lauf und Frage |
+
+**Löschen:** Test-Set löschen löscht Fragen, Läufe und Ergebnisse (`ON DELETE CASCADE`). Frage löschen löscht ihre Ergebnisse. Benutzer löschen löscht seine Test-Sets. Wird ein Job gelöscht, bleibt der Lauf erhalten (`job_id` wird `NULL`).
+
+`evaluation_runs` und `evaluation_results` befüllt der Testlauf (SCRUM-73, `backend/app/services/evaluation/run_service.py`). Die Prompt-Vorlage dafür ist `EVAL_ANSWER` in `prompt_templates` (`db-init/02_questions_templates.sql`, bestehende Datenbanken: `db-migrations/005_eval_answer_template.up.sql`).
+
+Die Höchstzahl von 100 Fragen pro Test-Set prüft der Service (`backend/app/services/evaluation/test_set_service.py`); die übrigen Regeln prüfen sowohl die API als auch die Datenbank (CHECK-Constraints).
+
+| Was | Wo |
+|---|---|
+| SQLAlchemy-Modelle `EvaluationTestSet`, `EvaluationItem`, `EvaluationRun`, `EvaluationResult` | `backend/app/models/sql_models.py` |
+| Neue Installation (leere DB) | `db-init/01_tables.sql` (am Ende, nach `jobs`) |
+| Bestehende Datenbanken | `db-migrations/004_add_evaluation.up.sql` / `.down.sql` |
+| API | `docs/InnoLab1/api.md`, Abschnitt „Evaluierung: Test-Sets“ |

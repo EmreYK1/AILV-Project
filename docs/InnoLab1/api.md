@@ -239,7 +239,8 @@ Alle Endpunkte erfordern einen JWT als Bearer-Token. Es sind ausschließlich **e
 | `name` | `string` | Bezeichnung, 1–255 Zeichen nach dem Trimmen, eindeutig pro User (ohne Beachtung von Groß-/Kleinschreibung) |
 | `created_at` | `datetime` | Zeitstempel der Erstellung |
 | `question_count` | `integer` | Anzahl zugeordneter Fragen (in der LV-Listen-/Detailantwort) |
-| `course_ids` | `array<uuid>` | LV-IDs einer Frage (Antwortfeld in archivierten Fragen) |
+| `deck_count` | `integer` | Anzahl zugeordneter Foliendecks (in der LV-Listen-/Detailantwort, SCRUM-85) |
+| `course_ids` | `array<uuid>` | LV-IDs einer Frage bzw. eines Foliendecks (Antwortfeld im Fragen- und im Folienarchiv) |
 
 ### LVs verwalten
 
@@ -249,7 +250,7 @@ Alle Endpunkte erfordern einen JWT als Bearer-Token. Es sind ausschließlich **e
 | `POST`   | `/api/courses` | Neue LV anlegen |
 | `GET`    | `/api/courses/{course_id}` | Einzelne LV anzeigen |
 | `PUT` / `PATCH` | `/api/courses/{course_id}` | LV umbenennen |
-| `DELETE` | `/api/courses/{course_id}` | LV löschen (entfernt nur die Zuordnungen in `question_courses`, keine Fragen) |
+| `DELETE` | `/api/courses/{course_id}` | LV löschen (entfernt nur die Zuordnungen in `question_courses` und `slide_deck_courses`, keine Fragen und keine Decks) |
 
 #### Beispiel 1: LV anlegen
 ```http
@@ -335,9 +336,11 @@ Authorization: Bearer eyJ...
 {
   "success": true,
   "course_id": "3f2b8c1e-0a6d-4c52-9f0e-1d7a5b9c2e41",
-  "removed_assignments": 2
+  "removed_assignments": 2,
+  "removed_deck_assignments": 1
 }
 ```
+`removed_assignments` zählt die entfernten Zuordnungen zu Fragen, `removed_deck_assignments` die zu Foliendecks.
 
 ---
 
@@ -659,21 +662,26 @@ Startet die 3-Stage-Pipeline zur Foliengenerierung.
 
 ### POST /api/slides/finalize
 
-Speichert den generierten Foliensatz als Deck im Archiv. Der Name muss mindestens 3 Zeichen lang sein.
+Speichert den generierten Foliensatz als Deck im Archiv. Der Name muss mindestens 3 Zeichen lang sein. Optional lässt sich das Deck eigenen Lehrveranstaltungen zuordnen (`course_ids`, gleiche Regeln wie bei den Fragen).
 
 **Request Body:**
 ```json
 {
   "request_id": "uuid",
-  "name": "Mein Foliensatz"
+  "name": "Mein Foliensatz",
+  "course_ids": ["uuid-lv-1", "uuid-lv-2"]
 }
 ```
+
+- `course_ids` ist optional; fehlt das Feld oder ist die Liste leer, wird das Deck keiner LV zugeordnet (wie bisher). Doppelte IDs werden entfernt.
+- Unbekannte, gelöschte oder fremde LV: `404 {"detail": "Course not found"}`. Dann wird **nichts** gespeichert; die generierten Folien bleiben erhalten und das Speichern kann wiederholt werden.
 
 **Response:**
 ```json
 {
   "deck_id": "uuid",
-  "saved_slides_count": 12
+  "saved_slides_count": 12,
+  "course_ids": ["uuid-lv-1", "uuid-lv-2"]
 }
 ```
 
@@ -683,10 +691,150 @@ Speichert den generierten Foliensatz als Deck im Archiv. Der Name muss mindesten
 
 | Methode | Pfad | Beschreibung |
 |---------|------|--------------|
-| `GET`    | `/api/slides/archive` | Eigene Decks |
-| `GET`    | `/api/slides/archive/{deck_id}` | Deck-Detail mit allen Folien |
-| `PUT`    | `/api/slides/archive/{deck_id}` | Deck und Folien bearbeiten |
-| `DELETE` | `/api/slides/archive/{deck_id}` | Deck löschen |
+| `GET`    | `/api/slides/archive` | Eigene Decks, jeweils mit `course_ids`; optional gefiltert nach LV |
+| `GET`    | `/api/slides/archive/{deck_id}` | Deck-Detail mit allen Folien und `course_ids` |
+| `PUT`    | `/api/slides/archive/{deck_id}` | Deck und Folien bearbeiten (die LV-Zuordnung bleibt) |
+| `PUT` / `PATCH` | `/api/slides/archive/{deck_id}/courses` | LV-Zuordnung des Decks ersetzen (SCRUM-85) |
+| `DELETE` | `/api/slides/archive/{deck_id}` | Deck löschen (seine LV-Zuordnungen verschwinden, die LVs bleiben) |
+
+### Foliendecks Lehrveranstaltungen zuordnen (SCRUM-85)
+
+Gleiche Regeln wie bei den Fragen: keine, eine oder mehrere eigene LVs pro Deck; fremde oder unbekannte LVs und Decks ergeben `404`.
+
+**Filter in `GET /api/slides/archive`:**
+
+| Parameter | Beschreibung |
+|---|---|
+| `course_id` | Nur Decks, die mindestens einer der angegebenen LVs zugeordnet sind. Mehrfach möglich: `?course_id=A&course_id=B`. Unbekannte oder fremde LV: `404`. |
+| `unassigned=true` | Nur Decks ohne LV. |
+| beide zusammen | `422` |
+
+Ohne Parameter liefert der Endpunkt alle eigenen Decks wie bisher (neu ist nur das Feld `course_ids`).
+
+**Zuordnung ändern:**
+```http
+PUT /api/slides/archive/{deck_id}/courses
+Authorization: Bearer eyJ...
+Content-Type: application/json
+
+{ "course_ids": ["uuid-lv-1"] }
+```
+**Response `200 OK`:**
+```json
+{ "deck_id": "uuid", "course_ids": ["uuid-lv-1"] }
+```
+`{"course_ids": []}` entfernt alle Zuordnungen (Deck wieder ohne LV). Bei einer fremden LV bleibt die bisherige Zuordnung unverändert (`404 Course not found`); bei einem fremden Deck `404 Deck not found`.
+
+---
+
+## Evaluierung: Test-Sets (SCRUM-19)
+
+Test-Sets sind Fragen mit erwarteter Antwort, mit denen Testläufe (SCRUM-73) ein Modell bewerten. Begriffe und Felder: Epic SCRUM-72. Jeder sieht und ändert nur eigene Test-Sets; fremde oder unbekannte IDs ergeben `404`.
+
+| Methode | Pfad | Beschreibung |
+|---------|------|--------------|
+| `GET`    | `/api/evaluation/test-sets` | Eigene Test-Sets mit `item_count`, neueste zuerst |
+| `POST`   | `/api/evaluation/test-sets` | Leeres Test-Set anlegen (`201`) |
+| `POST`   | `/api/evaluation/test-sets/import` | Test-Set samt Fragen aus JSON anlegen (`201`, Format wie SCRUM-74) |
+| `GET`    | `/api/evaluation/test-sets/{id}` | Test-Set mit allen Fragen (nach `position`) |
+| `PUT`    | `/api/evaluation/test-sets/{id}` | Umbenennen; `language` und `description` optional (fehlt ein Feld, bleibt es) |
+| `DELETE` | `/api/evaluation/test-sets/{id}` | Löschen samt Fragen, Testläufen und Ergebnissen |
+| `POST`   | `/api/evaluation/test-sets/{id}/items` | Frage am Ende anhängen (`201`) |
+| `PUT`    | `/api/evaluation/items/{item_id}` | Frage, erwartete Antwort und Kontext ändern |
+| `DELETE` | `/api/evaluation/items/{item_id}` | Frage löschen; die übrigen rücken nach (Positionen ohne Lücke) |
+
+**Prüfungen (`422`):** Name nicht leer (max. 255 Zeichen), `language` nur `de` oder `en` (Standard `de`), Frage und erwartete Antwort nicht leer, `context` höchstens 5000 Zeichen, höchstens 100 Fragen pro Test-Set. Leerzeichen am Rand werden entfernt; leerer Kontext oder leere Beschreibung wird zu `null`.
+
+**Import:**
+```http
+POST /api/evaluation/test-sets/import
+Authorization: Bearer eyJ...
+Content-Type: application/json
+
+{
+  "name": "Grundlagen KI",
+  "language": "de",
+  "description": "Erstes Test-Set",
+  "items": [
+    { "question": "Was ist Overfitting?", "expected_answer": "Das Modell lernt die Trainingsdaten zu genau.", "context": "..." },
+    { "question": "Was ist ein Neuron?", "expected_answer": "Eine Recheneinheit im Netz." }
+  ]
+}
+```
+1 bis 100 Fragen. Ist eine Frage ungültig, wird nichts gespeichert. Die Antwort entspricht `GET /api/evaluation/test-sets/{id}`:
+```json
+{
+  "id": "uuid", "name": "Grundlagen KI", "language": "de", "description": "Erstes Test-Set",
+  "item_count": 2, "created_at": "...", "updated_at": "...",
+  "items": [
+    { "id": "uuid", "test_set_id": "uuid", "position": 1, "question": "...", "expected_answer": "...", "context": "...", "created_at": "..." }
+  ]
+}
+```
+
+**Löschen:** `DELETE /api/evaluation/test-sets/{id}` antwortet mit `{"success": true, "test_set_id": "uuid", "removed_items": 2, "removed_runs": 0}`.
+
+## Evaluierung: Testläufe (SCRUM-73)
+
+Ein Testlauf lässt ein gewähltes Modell alle Fragen eines Test-Sets beantworten, misst die Antwortzeit und bewertet jede Antwort mit einem Übereinstimmungs-Score. Der Lauf läuft als Hintergrund-Job (`job_type` = `evaluation`).
+
+| Methode | Pfad | Beschreibung |
+|---------|------|--------------|
+| `POST`   | `/api/evaluation/test-sets/{id}/runs` | Testlauf starten (`201`); Body `{"provider": "ollama", "model": "qwen3:8b"}` |
+| `GET`    | `/api/evaluation/test-sets/{id}/runs` | Läufe des Test-Sets mit Kennzahlen, neueste zuerst |
+| `GET`    | `/api/evaluation/runs/{run_id}` | Ein Lauf mit allen Ergebnissen (nach Position der Frage) |
+| `GET`    | `/api/jobs/{job_id}` | Fortschritt: `progress`, `batch_current` von `batch_total` Fragen, `stage_label` |
+| `DELETE` | `/api/jobs/{job_id}` | Abbrechen; der Lauf wird sofort `failed`, bereits gespeicherte Ergebnisse bleiben |
+
+**Starten:** Anbieter und Modell werden wie bei Fragen und Folien geprüft (`422` bei nicht freigegebener Auswahl, bei OpenAI ohne API-Key auf dem Server und bei einem leeren Test-Set). Fremde oder unbekannte Test-Sets: `404`.
+
+**Response `201 Created`:**
+```json
+{ "run_id": "uuid", "job_id": "uuid", "status": "pending", "provider": "ollama", "model": "qwen3:8b", "item_count": 16 }
+```
+
+**Ablauf pro Frage:** Prompt-Vorlage `EVAL_ANSWER` in der Sprache des Test-Sets, mit Kontext falls vorhanden. Antwort holen, Dauer messen, Score berechnen, Ergebnis sofort speichern.
+- **Fehler bei einer Frage** (zum Beispiel eine Zeitüberschreitung): Die Antwort bleibt leer, die Meldung steht in `error`, und die nächste Frage wird bearbeitet.
+- **Embedding-Modell nicht erreichbar:** Die Antwort wird gespeichert, `score` bleibt `null`, in `error` steht „Bewertung nicht möglich: …“. Der Lauf geht weiter.
+- **Status:** Der Lauf ist `completed`, wenn alle Fragen bearbeitet sind. `failed` wird er nur bei einem Abbruch oder bei einem Fehler, der den ganzen Lauf betrifft (zum Beispiel wenn die Vorlage fehlt).
+
+**Score:** Modellantwort und erwartete Antwort werden mit `EVALUATION_EMBEDDING_MODEL` (Standard `nomic-embed-text`, über Ollama) in Vektoren umgewandelt.
+- Der Score ist die Kosinus-Ähnlichkeit (0 bis 1, auf 4 Stellen gerundet).
+- `matched` ist `true` ab `EVALUATION_MATCH_THRESHOLD` (Standard 0,80).
+- Es bewertet immer dasselbe lokale Modell, egal welches Modell geantwortet hat.
+- Voraussetzung ist einmalig `ollama pull nomic-embed-text`.
+
+**Grenze:** Der Score misst die Ähnlichkeit der Bedeutung, nicht die fachliche Richtigkeit. Im lokalen Versuch lagen themenfremde oder inhaltlich falsche Antworten bei 0,47–0,59. Eine Antwort mit falschen Zahlen zum richtigen Thema („64 Bit“ statt „32 Bit“) erreichte aber 0,985.
+
+**Lauf-Detail (`GET /api/evaluation/runs/{run_id}`), gekürzt:**
+```json
+{
+  "id": "uuid", "test_set_id": "uuid", "test_set_name": "Grundlagen Informatik (de)",
+  "provider": "ollama", "model": "qwen3:8b", "status": "completed",
+  "item_count": 16, "answered_count": 16, "error_count": 0, "scored_count": 16, "matched_count": 16,
+  "average_score": 0.9313, "average_duration_ms": 1071,
+  "match_threshold": 0.8, "embedding_model": "nomic-embed-text",
+  "results": [
+    { "id": "uuid", "item_id": "uuid", "position": 1, "question": "...", "expected_answer": "...",
+      "answer": "...", "score": 0.9748, "matched": true, "duration_ms": 8777, "error": null }
+  ]
+}
+```
+Die Liste (`GET …/runs`) enthält dieselben Kennzahlen ohne `results`. `match_threshold` und `embedding_model` sind die Werte zum Startzeitpunkt des Laufs.
+
+## Evaluierung: Oberfläche (SCRUM-20)
+
+Menüpunkt „Evaluierung“ (nur angemeldet). Die Seiten nutzen die Endpunkte oben.
+
+| Seite | Inhalt |
+|-------|--------|
+| `/evaluation` | Test-Sets mit Sprache und Anzahl der Fragen. Anlegen (Name, Sprache) oder JSON-Import im Format oben. Umbenennen im Dialog, Löschen mit Bestätigung (Fragen und Testläufe werden mitgelöscht). |
+| `/evaluation/test-sets/{id}` | Testlauf starten (KI-Auswahl wie bei Fragen und Folien), Fortschritt „x von N Fragen“, Abbrechen mit Bestätigung. Darunter die bisherigen Testläufe und die Testfragen (anlegen, bearbeiten, löschen; höchstens 100). |
+| `/evaluation/runs/{run_id}` | Zusammenfassung (Übereinstimmend, Ø Score mit Schwellwert, Ø Antwortzeit, Beantwortet), Hinweis zur Grenze des Scores, Ergebnisse pro Frage mit Filter „Nicht übereinstimmend“. Fehlende Antworten oder Scores werden mit Grund angezeigt. Ein laufender Lauf wird alle 3 Sekunden neu geladen. |
+
+- Der Fortschritt eines Testlaufs wird über `GET /api/jobs/{job_id}` alle 2 Sekunden abgefragt, unabhängig von der Fortschrittsanzeige für Fragen und Folien. Läuft beim Öffnen der Seite noch ein Lauf, wird er wieder angezeigt.
+- Die JSON-Datei wird schon im Browser geprüft (höchstens 2 MB, 1 bis 100 Fragen, Pflichtfelder). Fehler nennen die betroffene Frage.
+- Auf dem Handy werden die Tabellen als Karten angezeigt.
 
 ---
 
