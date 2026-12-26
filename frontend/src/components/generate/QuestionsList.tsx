@@ -26,7 +26,7 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
   renderQuestionHeader,
   renderQuestionFooter,
 }: QuestionsListProps<T>) {
-  // State für die Anzeige der richtigen Antworten (bei MCQ und TRUE_FALSE-Fragen relevant)
+  // State für die Anzeige der richtigen Antworten (bei allen Fragen mit Antwortoptionen relevant)
   const [showCorrectAnswer, setShowCorrectAnswer] = useState<boolean>(false);
 
   // Wenn keine Fragen vorhanden sind, nichts anzeigen
@@ -40,6 +40,9 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
       : readOnly
         ? 'Archivierte Fragen (nur lesend)'
         : 'Die Generierung der Prüfungsfragen ist abgeschlossen. Die Inhalte, Schwierigkeitsgrade und Antwortoptionen können nun überprüft, editiert und final gespeichert werden.';
+  const hasSolution = questions.some(
+    (q) => q.type !== 'SHORT_ANSWER' && (q.correct_index != null || Boolean(q.correct_indices?.length)),
+  );
   const checkedQuestions = questions.filter((question) => question.fact_check != null);
   const supportedCount = checkedQuestions.filter((question) => question.fact_check?.status === 'supported').length;
 
@@ -74,8 +77,7 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
         ))}
       </div>
 
-      {/* Button anzeigen, wenn es mindestens eine MCQ oder TRUE_FALSE-Frage mit richtiger Antwort gibt */}
-      {questions.some((q) => (q.type === 'MCQ' || q.type === 'TRUE_FALSE') && q.correct_index !== undefined) && (
+      {hasSolution && (
         <div className="questions-toggle-wrapper">
           <button
             type="button"
