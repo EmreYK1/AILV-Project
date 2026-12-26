@@ -13,6 +13,7 @@ from ..persistence.job_repository import get_job
 from ..services.moodle_export_service import build_moodle_xml
 from ..services.pdf_export_service import build_questions_pdf, build_questions_pdf_exam
 from ..services.pptx_export_service import build_slides_pptx
+from .export_response import file_download
 
 router = APIRouter(prefix="/jobs")
 
@@ -50,14 +51,7 @@ def export_questions_pdf(
 
     pdf_bytes = build_questions_pdf(questions=questions, topic=topic)
 
-    safe_topic = topic.replace(" ", "_").replace("/", "-")
-    filename = f"{safe_topic}_fragen.pdf"
-
-    return StreamingResponse(
-        iter([pdf_bytes]),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return file_download(pdf_bytes, "application/pdf", topic, "_fragen.pdf")
 
 
 @router.get("/{job_id}/export/pdf/exam")
@@ -93,14 +87,7 @@ def export_questions_pdf_exam(
 
     pdf_bytes = build_questions_pdf_exam(questions=questions, topic=topic)
 
-    safe_topic = topic.replace(" ", "_").replace("/", "-")
-    filename = f"{safe_topic}_klausur.pdf"
-
-    return StreamingResponse(
-        iter([pdf_bytes]),
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return file_download(pdf_bytes, "application/pdf", topic, "_klausur.pdf")
 
 
 @router.get("/{job_id}/export/pptx")
@@ -139,13 +126,11 @@ def export_slides_pptx(
 
     pptx_bytes = build_slides_pptx(slides=slides, topic=topic)
 
-    safe_topic = topic.replace(" ", "_").replace("/", "-")
-    filename = f"{safe_topic}_folien.pptx"
-
-    return StreamingResponse(
-        iter([pptx_bytes]),
-        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    return file_download(
+        pptx_bytes,
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        topic,
+        "_folien.pptx",
     )
 
 
@@ -183,11 +168,4 @@ def export_questions_moodle(
     xml_str = build_moodle_xml(questions=questions, topic=topic)
     xml_bytes = xml_str.encode("utf-8")
 
-    safe_topic = topic.replace(" ", "_").replace("/", "-")
-    filename = f"{safe_topic}_moodle.xml"
-
-    return StreamingResponse(
-        iter([xml_bytes]),
-        media_type="application/xml",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return file_download(xml_bytes, "application/xml", topic, "_moodle.xml")
