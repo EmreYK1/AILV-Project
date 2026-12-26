@@ -5,6 +5,7 @@ import React from 'react';
 import { SlidesDeckCard } from '../../components/slides';
 import { ErrorBanner, ConfirmDialog } from '../../components/shared';
 import { listDecks, deleteDeck } from '../../services/slidesApi';
+import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { DeckListItem } from '../../types/slides';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { listCourses } from '../../services/coursesApi';
@@ -31,14 +32,14 @@ export const SlidesArchivePage: React.FC = () => {
 
         setDecks(response.decks);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Foliendecks konnten nicht geladen werden.');
+        setError(getUserFriendlyMessage(err));
       } finally {
         setIsLoading(false);
       }
     }
 
     loadDecks();
-    listCourses().then(setCourses).catch((err) => setCoursesError(err instanceof Error ? err.message : 'Lehrveranstaltungen konnten nicht geladen werden.'));
+    listCourses().then(setCourses).catch((err) => setCoursesError(getUserFriendlyMessage(err)));
   }, []);
 
   const visibleDecks = decks.filter((deck) => {
@@ -60,7 +61,7 @@ export const SlidesArchivePage: React.FC = () => {
       setDecks(decks.filter((d) => d.id !== deleteDeckId));
       setDeleteDeckId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Foliendeck konnte nicht gelöscht werden.');
+      setError(getUserFriendlyMessage(err));
     } finally {
       setIsDeleting(false);
     }

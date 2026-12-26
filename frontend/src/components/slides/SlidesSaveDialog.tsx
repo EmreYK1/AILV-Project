@@ -3,7 +3,7 @@ import { Modal } from '../shared/Modal';
 import { ErrorBanner } from '../shared/ErrorBanner';
 import { listCourses } from '../../services/coursesApi';
 import type { Course } from '../../types/courses';
-import { getSlidesSaveErrorMessage } from '../../error-handling/errorMappers';
+import { getSlidesSaveErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import { validateDeckName, MAX_DECK_NAME_LENGTH } from '../../validators/slidesFinalizeValidator';
 
 interface SlidesSaveDialogProps {
@@ -34,7 +34,7 @@ export function SlidesSaveDialog({
     try {
       setCourses(await listCourses());
     } catch (error) {
-      setCoursesError(error instanceof Error ? error.message : 'Lehrveranstaltungen konnten nicht geladen werden.');
+      setCoursesError(getUserFriendlyMessage(error));
     } finally {
       setCoursesLoading(false);
     }

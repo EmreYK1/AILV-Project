@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestionDetailView';
 import { JobContextProvider, type ActiveJob } from '../../context/JobContext';
+import { ApiError } from '../../error-handling/AppErrors';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
@@ -130,7 +131,7 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
   });
 
   it('zeigt bei fehlgeschlagenem Speichern einen Fehler und behält die bisherige Zuordnung', async () => {
-    const save = vi.fn().mockRejectedValue(new Error('Course not found'));
+    const save = vi.fn().mockRejectedValue(new ApiError('Course not found', 404));
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));

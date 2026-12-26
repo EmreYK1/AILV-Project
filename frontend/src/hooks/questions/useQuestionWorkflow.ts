@@ -7,7 +7,7 @@ import type { GenerateRequestFormValues } from '../../types/generate';
 import { generateQuestions, finalizeQuestions } from '../../services/questionsApi';
 import { cancelJob } from '../../services/jobsApi';
 import { calculateQuestionDiff } from '../../utils/questionUtils';
-import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { getGenerationErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import { ApiError } from '../../error-handling/AppErrors';
 import { DEFAULT_ERROR_MESSAGES, SUCCESS_MESSAGE_DISPLAY_TIME } from '../../constants/appConstants';
 import { useJobContext } from '../../context/JobContext';
@@ -43,7 +43,7 @@ export function useQuestionWorkflow() {
       setPersistentJobId(result.job_id);
     } catch (error) {
       console.error('Fehler beim Starten der Fragen-Generierung:', error);
-      setErrorMessage(getUserFriendlyMessage(error));
+      setErrorMessage(getGenerationErrorMessage(error));
     } finally {
       setIsLoading(false);
     }

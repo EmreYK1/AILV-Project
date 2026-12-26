@@ -7,7 +7,7 @@ import { ErrorBanner, ConfirmDialog, Modal, SlidesExportDropdownButton } from '.
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { useDeckDetail } from '../../hooks/slides/useDeckDetail';
 import { listCourses } from '../../services/coursesApi';
-import { ApiError } from '../../error-handling/AppErrors';
+import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 
 const toDrafts = (slides: DeckSlideItem[]): SlideDraft[] =>
   slides.map((slide) => ({
@@ -31,7 +31,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
   const [courseError, setCourseError] = useState<string | null>(null);
 
   useEffect(() => {
-    listCourses().then(setCourses).catch((loadError) => setCourseError(loadError instanceof Error ? loadError.message : 'Lehrveranstaltungen konnten nicht geladen werden.'));
+    listCourses().then(setCourses).catch((loadError) => setCourseError(getUserFriendlyMessage(loadError)));
   }, []);
 
   const {
@@ -115,10 +115,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
       await handleUpdateCourses(courseDraft);
       setIsEditingCourses(false);
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : 'Die LV-Zuordnung konnte nicht gespeichert werden.';
-      setCourseError(saveError instanceof ApiError && saveError.statusCode === 404
-        ? 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Die bisherige Zuordnung bleibt erhalten.'
-        : `Die LV-Zuordnung konnte nicht gespeichert werden: ${message}`);
+      setCourseError(getCourseAssignmentErrorMessage(saveError));
     }
     setIsSavingCourses(false);
   };

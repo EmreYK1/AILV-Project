@@ -5,6 +5,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useJobContext } from '../../context/JobContext';
 import { ApiError, NetworkError } from '../../error-handling/AppErrors';
+import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import {
   acceptArchiveDrafts,
   discardArchiveDrafts,
@@ -47,9 +48,8 @@ export function toExtensionErrorMessage(error: unknown): string {
     if (error.statusCode === 422) {
       return 'Die gespeicherten Parameter dieser Sammlung sind ungültig. Eine Erweiterung ist nicht möglich.';
     }
-    return error.message;
   }
-  return error instanceof Error ? error.message : 'Unbekannter Fehler.';
+  return getUserFriendlyMessage(error);
 }
 
 export function getSharedCourseIds(questions: GeneratedQuestion[]): string[] {

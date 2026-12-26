@@ -8,7 +8,7 @@ import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generate
 import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError } from '../../error-handling/AppErrors';
+import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
 import { ClipboardList } from 'lucide-react';
 import {
   DraftPreview,
@@ -77,10 +77,7 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
       await onSave?.(question.id, draftIds);
       setIsEditing(false);
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : 'Die LV-Zuordnung konnte nicht gespeichert werden.';
-      setError((saveError instanceof ApiError && saveError.statusCode === 404) || message.toLowerCase().includes('course not found') || message.includes('404')
-          ? 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Die bisherige Zuordnung bleibt erhalten.'
-          : `Die LV-Zuordnung konnte nicht gespeichert werden: ${message}`);
+      setError(getCourseAssignmentErrorMessage(saveError));
     } finally {
       setIsSaving(false);
     }

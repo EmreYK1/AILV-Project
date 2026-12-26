@@ -15,6 +15,8 @@ export const getUserFriendlyMessage = (error: unknown): string => {
     // Generische Status-Fallbacks
     if (error.statusCode === 404) return 'Die angeforderte Ressource wurde nicht gefunden.';
     if (error.statusCode === 403) return 'Sie haben keine Berechtigung für diese Aktion.';
+    // nginx lehnt zu große Uploads ohne eigenen Fehlercode ab.
+    if (error.statusCode === 413) return ERROR_CODE_MESSAGES.upload_file_too_large;
     if (error.statusCode === 422) return 'Bitte prüfen Sie Ihre Eingaben und versuchen Sie es erneut.';
     if (error.statusCode && error.statusCode >= 500) {
       return 'Ein Serverfehler ist aufgetreten. Bitte versuchen Sie es später erneut.';
@@ -106,6 +108,14 @@ export function getGenerationErrorMessage(error: unknown): string {
   }
 
   return getUserFriendlyMessage(error);
+}
+
+export function getCourseAssignmentErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.statusCode === 404) {
+    return 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Die bisherige Zuordnung bleibt erhalten.';
+  }
+
+  return `Die LV-Zuordnung konnte nicht gespeichert werden: ${getUserFriendlyMessage(error)}`;
 }
 
 export function getSlidesSaveErrorMessage(error: unknown, hasCourses: boolean): string {

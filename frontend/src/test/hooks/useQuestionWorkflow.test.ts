@@ -336,6 +336,16 @@ describe('useQuestionWorkflow Hook', () => {
     expect(result.current.jobId).toBeNull();
   });
 
+  it('zeigt die Meldung des Backends, wenn das Modell nicht freigegeben ist', async () => {
+    const message = 'Dieses Modell ist auf diesem Server nicht freigegeben.';
+    (questionsApi.generateQuestions as any).mockRejectedValue(new ApiError(message, 422));
+    const { result } = renderHook(() => useQuestionWorkflow(), { wrapper: JobContextProvider });
+
+    await act(async () => { await result.current.handleFormSubmit(formValues); });
+
+    expect(result.current.errorMessage).toBe(message);
+  });
+
   it('bricht einen laufenden Job ab und raeumt den State auf', async () => {
     (questionsApi.generateQuestions as any).mockResolvedValue({
       job_id: 'job-q-cancel',

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDeck, deleteDeck, updateDeck, setDeckCourses } from '../../services/slidesApi';
+import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { DeckDetailResponse, SlideDraft } from '../../types/slides';
 
 export function useDeckDetail(deckId: string | undefined) {
@@ -24,7 +25,7 @@ export function useDeckDetail(deckId: string | undefined) {
         const fetchedDeck = await getDeck(deckId);
         setDeck(fetchedDeck);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Das Foliendeck konnte nicht geladen werden.');
+        setError(getUserFriendlyMessage(err));
       } finally {
         setIsLoading(false);
       }
@@ -43,7 +44,7 @@ export function useDeckDetail(deckId: string | undefined) {
       setIsDeleteDialogOpen(false);
       navigate('/slides/archive');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Das Foliendeck konnte nicht gelöscht werden.');
+      setError(getUserFriendlyMessage(err));
       setIsDeleteDialogOpen(false);
       setIsDeleting(false);
     }
@@ -62,7 +63,7 @@ export function useDeckDetail(deckId: string | undefined) {
       setTimeout(() => setUpdateSuccess(false), 3000);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Änderungen konnten nicht gespeichert werden.');
+      setError(getUserFriendlyMessage(err));
       return false;
     } finally {
       setIsUpdating(false);
