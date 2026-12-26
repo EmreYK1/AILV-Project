@@ -2,7 +2,7 @@ from typing import Optional, Protocol
 from sqlalchemy.orm import Session
 from uuid import UUID
 from ...core.exceptions import LLMAPIError
-from ..templateService import get_template_by_stage, render_template
+from ..templateService import fill_custom_prompt, get_template_by_stage, render_template
 from ..llm_provider import LLMProvider
 from ...persistence.prompt_repo import insert_prompt_entry
 from ..validators.custom_prompt_validator import validate_custom_prompt
@@ -45,10 +45,9 @@ async def run_stage(
 ) -> StageResponse:
     if custom_prompt is not None:
         validate_custom_prompt(stage, custom_prompt)
-        template_text = custom_prompt
+        prompt = fill_custom_prompt(custom_prompt, context)
     else:
-        template_text = get_template_by_stage(db, stage, language)
-    prompt = render_template(template_text, context)
+        prompt = render_template(get_template_by_stage(db, stage, language), context)
 
     prompt_entry = insert_prompt_entry(
         db=db,

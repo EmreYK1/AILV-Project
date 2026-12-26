@@ -8,7 +8,7 @@ get_template_by_stage() ist absichtlich nicht Teil dieser Tests
 
 import pytest
 
-from app.services.templateService import render_template
+from app.services.templateService import fill_custom_prompt, render_template
 from app.core.exceptions import TemplateRenderError
 
 
@@ -160,7 +160,7 @@ def test_slides_outline_has_no_content_mode(lang):
 
 def test_custom_prompt_without_content_mode_still_renders():
     ctx = {**_BASE, "content_mode": "bullets"}
-    assert render_template("Thema {{ topic }}: {{ outline_data }}", ctx) == "Thema Photosynthese: []"
+    assert fill_custom_prompt("Thema {{ topic }}: {{ outline_data }}", ctx) == "Thema Photosynthese: []"
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -181,3 +181,29 @@ def test_slides_content_template_distinguishes_full_outline_and_excerpt(lang, mo
     assert text.index(context["full_outline_data"]) < text.index(context["outline_data"])
     assert instruction in text
     assert ("body_text" in text) == (mode == "freetext")
+
+
+def test_custom_prompt_replaces_placeholders_with_and_without_spaces():
+    result = fill_custom_prompt("{{topic}} / {{ count }}", {"topic": "Netze", "count": 3})
+    assert result == "Netze / 3"
+
+
+def test_custom_prompt_replaces_missing_material_with_empty_text():
+    assert fill_custom_prompt("[{{ context_text }}]", {"context_text": None}) == "[]"
+
+
+@pytest.mark.parametrize("text", [
+    "{{ topic.upper() }}",
+    "{{ topic | upper }}",
+    "{% for i in range(3) %}x{% endfor %}",
+    "{# Kommentar #}",
+    r"\frac{{a}}{{b}} und {{unbekannt}}",
+    "{% if offen",
+])
+def test_custom_prompt_keeps_everything_else_as_text(text):
+    assert fill_custom_prompt(text, {"topic": "Netze"}) == text
+
+
+def test_custom_prompt_does_not_fill_placeholders_inside_values():
+    context = {"topic": "{{ language }}", "language": "de"}
+    assert fill_custom_prompt("{{ topic }}", context) == "{{ language }}"
