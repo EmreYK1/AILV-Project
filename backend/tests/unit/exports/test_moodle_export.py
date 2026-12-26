@@ -205,6 +205,60 @@ class TestMoodleTrueFalseExport:
         root = _parse(build_moodle_xml([q], TOPIC))
         assert _answer_fractions(root.find("question")) == ["100", "0"]
 
+    @pytest.mark.parametrize(("choices", "correct_index", "fractions"), [
+        (["Richtig", "Falsch"], 0, ["100", "0"]),
+        (["Falsch", "Richtig"], 0, ["0", "100"]),
+        (["Correct", "Incorrect"], 0, ["100", "0"]),
+        (["Stimmt", "Falsch"], 0, ["100", "0"]),
+        (["Stimmt", "Falsch"], 1, ["0", "100"]),
+    ])
+    def test_solution_is_kept_for_other_wordings(self, choices, correct_index, fractions):
+        q = _true_false(choices=choices, correct_index=correct_index)
+        question = _parse(build_moodle_xml([q], TOPIC)).find("question")
+        assert question.get("type") == "truefalse"
+        assert _answer_fractions(question) == fractions
+
+    @pytest.mark.parametrize("choices", [
+        ["Stimmt", "Stimmt nicht"],
+        ["Wahr", "Richtig"],
+        ["Wahr", "Falsch", "Offen"],
+    ])
+    def test_ambiguous_choices_are_exported_as_single_choice(self, choices):
+        q = _true_false(choices=choices, correct_index=0)
+        question = _parse(build_moodle_xml([q], TOPIC)).find("question")
+        assert question.get("type") == "multichoice"
+        assert _answer_fractions(question) == ["100"] + ["0"] * (len(choices) - 1)
+
+    @pytest.mark.parametrize("correct_index", [None, 5])
+    def test_question_without_solution_is_skipped(self, correct_index):
+        root = _parse(build_moodle_xml([_true_false(correct_index=correct_index)], TOPIC))
+        assert root.findall("question") == []
+
+
+# ---------------------------------------------------------------------------
+# Sonderzeichen und Begründung
+# ---------------------------------------------------------------------------
+
+
+class TestMoodleTextContent:
+    def test_html_in_texts_is_escaped(self):
+        q = _scq(stem="Was macht <br> & Co?", choices=["<b>fett</b>", "Umbruch"], rationale="a < b")
+        question = _parse(build_moodle_xml([q], TOPIC)).find("question")
+        assert _question_text(question) == "<p>Was macht &lt;br&gt; &amp; Co?</p>"
+        assert _answer_texts(question)[0] == "<p>&lt;b&gt;fett&lt;/b&gt;</p>"
+        assert question.findtext("./answer/feedback/text") == "<p>a &lt; b</p>"
+
+    def test_control_characters_are_removed(self):
+        question = _parse(build_moodle_xml([_short_answer(stem="A\x0bB\x07C")], TOPIC)).find("question")
+        assert _question_text(question) == "<p>ABC</p>"
+
+    @pytest.mark.parametrize("build", [_true_false, _short_answer])
+    def test_rationale_is_exported_with_correct_answer(self, build):
+        question = _parse(build_moodle_xml([build(rationale="Weil es so ist.")], TOPIC)).find("question")
+        feedbacks = {a.get("fraction"): a.findtext("feedback/text") for a in question.findall("answer")}
+        assert feedbacks["100"] == "<p>Weil es so ist.</p>"
+        assert not feedbacks.get("0")
+
 
 # ---------------------------------------------------------------------------
 # SHORT_ANSWER

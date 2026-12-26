@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
+from html import escape
 
 # Mapping von unseren internen Typen auf das, was Moodle im XML erwartet
 # SCQ  → multichoice (single=true):  genau 1 richtige Antwort
@@ -11,6 +13,9 @@ _TYPE_MAP: dict[str, str] = {
     "TRUE_FALSE": "truefalse",
     "SHORT_ANSWER": "shortanswer",
 }
+
+# Zeichen, die in XML 1.0 auch maskiert nicht erlaubt sind
+_INVALID_XML_CHARS = re.compile(r"[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\U00010000-\U0010FFFF]")
 
 
 def build_moodle_xml(questions: list[dict], topic: str) -> str:
@@ -31,7 +36,23 @@ def build_moodle_xml(questions: list[dict], topic: str) -> str:
     return _serialize(quiz)
 
 
+def _to_html(text: str) -> str:
+    return f"<p>{escape(text, quote=False)}</p>"
+
+
+def _append_feedback(answer_el: ET.Element, rationale: str) -> None:
+    feedback_el = ET.SubElement(answer_el, "feedback", format="html")
+    ET.SubElement(feedback_el, "text").text = _to_html(rationale) if rationale else ""
+
+
 def _build_question_element(q: dict, moodle_type: str, q_type_raw: str) -> ET.Element | None:
+    correct_is_true = _resolve_correct_is_true(q) if moodle_type == "truefalse" else None
+    if moodle_type == "truefalse" and correct_is_true is None:
+        if q.get("correct_index") not in range(len(q.get("choices") or [])):
+            return None
+        # Unbekannte Antworttexte: Als Single Choice bleibt die Lösung eindeutig.
+        moodle_type = "multichoice"
+
     question_el = ET.Element("question", type=moodle_type)
 
     stem: str = q.get("stem") or q.get("question") or ""
@@ -39,7 +60,7 @@ def _build_question_element(q: dict, moodle_type: str, q_type_raw: str) -> ET.El
     ET.SubElement(name_el, "text").text = stem[:80] if stem else "Frage"
 
     questiontext_el = ET.SubElement(question_el, "questiontext", format="html")
-    ET.SubElement(questiontext_el, "text").text = f"<p>{stem}</p>"
+    ET.SubElement(questiontext_el, "text").text = _to_html(stem)
 
     # Moodle meckert beim Import, wenn generalfeedback fehlt
     generalfeedback_el = ET.SubElement(question_el, "generalfeedback", format="html")
@@ -56,7 +77,7 @@ def _build_question_element(q: dict, moodle_type: str, q_type_raw: str) -> ET.El
         else:
             _append_scq_answers(question_el, q)
     elif moodle_type == "truefalse":
-        _append_truefalse_answers(question_el, q)
+        _append_truefalse_answers(question_el, q, correct_is_true)
     elif moodle_type == "shortanswer":
         _append_shortanswer_answers(question_el, q)
 
@@ -78,13 +99,10 @@ def _append_scq_answers(question_el: ET.Element, q: dict) -> None:
         fraction = "100" if is_correct else "0"
 
         answer_el = ET.SubElement(question_el, "answer", fraction=fraction, format="html")
-        ET.SubElement(answer_el, "text").text = f"<p>{choice_text}</p>"
+        ET.SubElement(answer_el, "text").text = _to_html(choice_text)
 
         # Die Begründung hängen wir nur an die richtige Antwort
-        feedback_el = ET.SubElement(answer_el, "feedback", format="html")
-        ET.SubElement(feedback_el, "text").text = (
-            f"<p>{rationale}</p>" if is_correct and rationale else ""
-        )
+        _append_feedback(answer_el, rationale if is_correct else "")
 
 
 def _append_mcq_multiple_answers(question_el: ET.Element, q: dict) -> bool:
@@ -118,19 +136,16 @@ def _append_mcq_multiple_answers(question_el: ET.Element, q: dict) -> bool:
         fraction = f"{fraction_per_correct:.7f}" if is_correct else f"{fraction_per_wrong:.7f}"
 
         answer_el = ET.SubElement(question_el, "answer", fraction=fraction, format="html")
-        ET.SubElement(answer_el, "text").text = f"<p>{choice_text}</p>"
+        ET.SubElement(answer_el, "text").text = _to_html(choice_text)
 
-        feedback_el = ET.SubElement(answer_el, "feedback", format="html")
-        ET.SubElement(feedback_el, "text").text = (
-            f"<p>{rationale}</p>" if is_correct and rationale else ""
-        )
+        _append_feedback(answer_el, rationale if is_correct else "")
 
     return True
 
 
 # Alles, was irgendwie „wahr" oder „falsch" bedeutet
-_TRUE_TOKENS = frozenset({"true", "wahr", "yes", "ja", "1"})
-_FALSE_TOKENS = frozenset({"false", "falsch", "no", "nein", "0"})
+_TRUE_TOKENS = frozenset({"true", "wahr", "richtig", "korrekt", "correct", "yes", "ja", "1"})
+_FALSE_TOKENS = frozenset({"false", "falsch", "unwahr", "inkorrekt", "incorrect", "no", "nein", "0"})
 
 
 def _parse_boolish(text: str) -> bool | None:
@@ -142,22 +157,19 @@ def _parse_boolish(text: str) -> bool | None:
     return None
 
 
-# Ist die richtige Antwort 'true'? Erst choices prüfen, dann answer als Fallback
-def _resolve_correct_is_true(q: dict) -> bool:
+# Ist die richtige Antwort 'true'? Erst choices prüfen, dann answer als Fallback; None = nicht eindeutig
+def _resolve_correct_is_true(q: dict) -> bool | None:
     choices: list[str] = q.get("choices") or []
     correct_index: int | None = q.get("correct_index")
 
-    if len(choices) >= 2 and isinstance(correct_index, int) and 0 <= correct_index < len(choices):
-        direct = _parse_boolish(choices[correct_index])
-        if direct is not None:
-            return direct
-
-        # Die Reihenfolge in choices ist nicht garantiert – kann auch ["FALSE", "TRUE"] sein
-        first, second = _parse_boolish(choices[0]), _parse_boolish(choices[1])
-        if first is True and second is False:
-            return correct_index == 0
-        if first is False and second is True:
-            return correct_index == 1
+    if choices:
+        if len(choices) != 2 or correct_index not in (0, 1):
+            return None
+        correct = _parse_boolish(choices[correct_index])
+        other = _parse_boolish(choices[1 - correct_index])
+        if correct == other:
+            return None
+        return correct if correct is not None else not other
 
     # Fallback: answer-Feld auswerten
     raw_answer = q.get("answer")
@@ -168,19 +180,16 @@ def _resolve_correct_is_true(q: dict) -> bool:
         if parsed is not None:
             return parsed
 
-    return False
+    return None
 
 
-def _append_truefalse_answers(question_el: ET.Element, q: dict) -> None:
-    correct_is_true = _resolve_correct_is_true(q)
-
+def _append_truefalse_answers(question_el: ET.Element, q: dict, correct_is_true: bool) -> None:
     # Moodle erwartet genau diese Reihenfolge: erst true, dann false
     for label, is_correct_answer in (("true", correct_is_true), ("false", not correct_is_true)):
         fraction = "100" if is_correct_answer else "0"
         answer_el = ET.SubElement(question_el, "answer", fraction=fraction, format="moodle_auto_format")
         ET.SubElement(answer_el, "text").text = label
-        feedback_el = ET.SubElement(answer_el, "feedback", format="html")
-        ET.SubElement(feedback_el, "text").text = ""
+        _append_feedback(answer_el, (q.get("rationale") or "") if is_correct_answer else "")
 
 
 def _append_shortanswer_answers(question_el: ET.Element, q: dict) -> None:
@@ -189,8 +198,7 @@ def _append_shortanswer_answers(question_el: ET.Element, q: dict) -> None:
     answer_text: str = str(q.get("answer") or "")
     answer_el = ET.SubElement(question_el, "answer", fraction="100", format="moodle_auto_format")
     ET.SubElement(answer_el, "text").text = answer_text
-    feedback_el = ET.SubElement(answer_el, "feedback", format="html")
-    ET.SubElement(feedback_el, "text").text = ""
+    _append_feedback(answer_el, q.get("rationale") or "")
 
 
 def _serialize(quiz: ET.Element) -> str:
@@ -200,4 +208,4 @@ def _serialize(quiz: ET.Element) -> str:
 
     # ET.tostring gibt keine XML-Deklaration aus, Moodle braucht sie aber
     declaration = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    return declaration + xml_str
+    return declaration + _INVALID_XML_CHARS.sub("", xml_str)
