@@ -38,6 +38,7 @@ export function useDeckDetail(deckId: string | undefined) {
 
     try {
       setIsDeleting(true);
+      setError(null);
       await deleteDeck(deckId);
       setIsDeleteDialogOpen(false);
       navigate('/slides/archive');
@@ -48,8 +49,8 @@ export function useDeckDetail(deckId: string | undefined) {
     }
   };
 
-  const handleUpdateDeck = async (slides: SlideDraft[]) => {
-    if (!deckId) return;
+  const handleUpdateDeck = async (slides: SlideDraft[]): Promise<boolean> => {
+    if (!deckId) return false;
 
     try {
       setIsUpdating(true);
@@ -59,8 +60,10 @@ export function useDeckDetail(deckId: string | undefined) {
       setDeck(updatedDeck);
       setUpdateSuccess(true);
       setTimeout(() => setUpdateSuccess(false), 3000);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Änderungen konnten nicht gespeichert werden.');
+      return false;
     } finally {
       setIsUpdating(false);
     }

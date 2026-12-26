@@ -102,8 +102,9 @@ export const SlidesDeckDetailPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    await handleUpdateDeck(editedSlides);
-    setIsEditing(false);
+    if (await handleUpdateDeck(editedSlides)) {
+      setIsEditing(false);
+    }
   };
 
   const saveCourseAssignment = async () => {
@@ -146,8 +147,6 @@ export const SlidesDeckDetailPage: React.FC = () => {
         Erstellt am {deck.created_at ? formatDateToGerman(deck.created_at) : 'Unbekannt'} • {deck.slides.length} Folien
       </p>
 
-      {error && <ErrorBanner message={error} />}
-
       {/* Folien-Vorschau im Modal */}
       <Modal
         isOpen={isPreviewOpen}
@@ -182,6 +181,8 @@ export const SlidesDeckDetailPage: React.FC = () => {
           isEditing={isEditing}
           onSlideChange={handleSlideChange}
         />
+
+        <ErrorBanner message={error} />
 
         {updateSuccess && (
           <div className="success-banner success-banner--modal" style={{ marginBottom: '1rem' }}>
