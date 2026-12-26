@@ -202,6 +202,7 @@ export function useSlidesGenerateForm(
         slides: draft.slides,
       });
       setSavedDeckId(result.deck_id);
+      dismissJob();
     } finally {
       setIsSaving(false);
     }

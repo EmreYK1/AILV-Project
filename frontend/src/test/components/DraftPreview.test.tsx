@@ -11,6 +11,7 @@ import type { ArchiveDraft } from '../../types/collectionExtension';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../services/jobsApi', () => ({
   getJobStatus: vi.fn(),
   cancelJob: vi.fn(),

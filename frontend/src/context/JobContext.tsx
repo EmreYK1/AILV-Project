@@ -3,13 +3,22 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getJobStatus } from '../services/jobsApi';
+import { ApiError, NetworkError } from '../error-handling/AppErrors';
+import { getUserFriendlyMessage } from '../error-handling/errorMappers';
+import type { JobStatusResponse } from '../types/jobs';
+import { useAuth } from './AuthContext';
 
 export type JobType = 'generate_questions' | 'generate_slides' | 'extend_questions';
 type JobStatus = 'pending' | 'running' | 'completed' | 'failed';
 
-export interface ActiveJob {
+// Diese Angaben kennt nur das Frontend; sie werden im localStorage gemerkt.
+interface TrackedJob {
   jobId: string;
   jobType: JobType;
+  courseIds: string[];
+}
+
+export interface ActiveJob extends TrackedJob {
   status: JobStatus;
   progress: number;
   batchCurrent: number;
@@ -18,155 +27,147 @@ export interface ActiveJob {
   stageLabel: string | null;
   resultData: unknown | null;
   errorMessage: string | null;
+  isReconnecting: boolean;
 }
 
 interface JobContextValue {
   activeJob: ActiveJob | null;
-  addJob: (jobId: string, jobType: JobType) => void;
+  addJob: (jobId: string, jobType: JobType, courseIds?: string[]) => void;
   dismissJob: () => void;
 }
 
 const JobContext = createContext<JobContextValue | undefined>(undefined);
+const ACTIVE_JOB_STORAGE_KEY = 'activeJobId';
 const POLLING_INTERVAL_MS = 2000; // Backend alle 2 Sekunden befragen
-const COMPLETED_VISIBILITY_MS = 30000; // Abgeschlossene Jobs 30 Sek. in der Statusleiste sichtbar lassen
+const MAX_CONSECUTIVE_FAILURES = 15; // rund 30 Sekunden, z. B. für einen Neustart des Backends
+
+function readStoredJob(): TrackedJob | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(ACTIVE_JOB_STORAGE_KEY) ?? 'null');
+    if (!stored?.jobId || !stored.jobType) return null;
+    // Ältere Einträge enthalten noch keine courseIds.
+    return { jobId: stored.jobId, jobType: stored.jobType, courseIds: stored.courseIds ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+function createPendingJob(job: TrackedJob): ActiveJob {
+  return {
+    ...job,
+    status: 'pending',
+    progress: 0,
+    batchCurrent: 0,
+    batchTotal: 1,
+    batchRetrying: false,
+    stageLabel: null,
+    resultData: null,
+    errorMessage: null,
+    isReconnecting: false,
+  };
+}
+
+function toActiveJob(job: TrackedJob, response: JobStatusResponse): ActiveJob {
+  return {
+    ...job,
+    status: response.status as JobStatus,
+    progress: response.progress,
+    batchCurrent: response.batch_current,
+    batchTotal: response.batch_total,
+    batchRetrying: response.batch_retrying ?? false,
+    stageLabel: response.stage_label,
+    resultData: response.result_data,
+    errorMessage: response.error_message,
+    isReconnecting: false,
+  };
+}
+
+function isTemporaryError(error: unknown): boolean {
+  return error instanceof NetworkError || (error instanceof ApiError && (error.statusCode ?? 0) >= 500);
+}
 
 interface JobContextProviderProps {
   children: React.ReactNode;
 }
 
 export function JobContextProvider({ children }: JobContextProviderProps) {
+  const { isAuthenticated } = useAuth();
+  const [trackedJob, setTrackedJob] = useState<TrackedJob | null>(readStoredJob);
   const [activeJob, setActiveJob] = useState<ActiveJob | null>(null);
 
   // Registriert einen neuen Job — ersetzt sofort einen eventuell noch laufenden.
-  function addJob(jobId: string, jobType: JobType): void {
-    setActiveJob({
-      jobId,
-      jobType,
-      status: 'pending',
-      progress: 0,
-      batchCurrent: 0,
-      batchTotal: 1,
-      batchRetrying: false,
-      stageLabel: null,
-      resultData: null,
-      errorMessage: null,
-    });
-    localStorage.setItem('activeJobId', JSON.stringify({ jobId, jobType }));
+  function addJob(jobId: string, jobType: JobType, courseIds: string[] = []): void {
+    const job = { jobId, jobType, courseIds };
+    setTrackedJob(job);
+    setActiveJob(createPendingJob(job));
+    localStorage.setItem(ACTIVE_JOB_STORAGE_KEY, JSON.stringify(job));
   }
 
   function dismissJob(): void {
-    localStorage.removeItem('activeJobId');
+    localStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+    setTrackedJob(null);
     setActiveJob(null);
   }
 
-  useEffect(function restoreJobFromStorage() {
-    async function restore() {
-      const stored = localStorage.getItem('activeJobId');
-      if (!stored) return;
-
-      const { jobId, jobType } = JSON.parse(stored);
-
-      try {
-        const statusResponse = await getJobStatus(jobId);
-        setActiveJob({
-          jobId,
-          jobType,
-          status: statusResponse.status as JobStatus,
-          progress: statusResponse.progress,
-          batchCurrent: statusResponse.batch_current,
-          batchTotal: statusResponse.batch_total,
-          batchRetrying: statusResponse.batch_retrying ?? false,
-          stageLabel: statusResponse.stage_label,
-          resultData: statusResponse.result_data,
-          errorMessage: statusResponse.error_message,
-        });
-      } catch {
-        localStorage.removeItem('activeJobId');
-        return;
-      }
-    }
-    restore();
-  }, []);
-
-  // Polling startet wenn eine neue jobId vorliegt; Dependency ist nur jobId, nicht das gesamte Objekt.
-  useEffect(function startPollingOnNewJob() {
-    if (!activeJob?.jobId) {
-      return;
-    }
-
-    const intervalId = window.setInterval(async function () {
-      try {
-        const statusResponse = await getJobStatus(activeJob.jobId);
-        const normalizedStatus = statusResponse.status as JobStatus;
-
-        setActiveJob(function (previousJob) {
-          if (!previousJob || previousJob.jobId !== activeJob.jobId) {
-            return previousJob; // Anderen Job nicht überschreiben (Race Condition)
-          }
-
-          return {
-            ...previousJob,
-            status: normalizedStatus,
-            progress: statusResponse.progress,
-            batchCurrent: statusResponse.batch_current,
-            batchTotal: statusResponse.batch_total,
-            batchRetrying: statusResponse.batch_retrying ?? false,
-            stageLabel: statusResponse.stage_label,
-            resultData: statusResponse.result_data,
-            errorMessage: statusResponse.error_message,
-          };
-        });
-
-        if (normalizedStatus === 'completed' || normalizedStatus === 'failed') {
-          window.clearInterval(intervalId); // Endstatus erreicht → nicht weiter pollen
-        }
-      } catch (error) {
-        window.clearInterval(intervalId); // Netzwerkfehler → Polling abbrechen, Fehler anzeigen
-        setActiveJob(function (previousJob) {
-          if (!previousJob || previousJob.jobId !== activeJob.jobId) {
-            return previousJob;
-          }
-
-          return {
-            ...previousJob,
-            status: 'failed',
-            errorMessage:
-              error instanceof Error
-                ? error.message
-                : 'Fehler beim Abrufen des Job-Status.',
-          };
-        });
-      }
-    }, POLLING_INTERVAL_MS);
-
-    return function cleanupPolling() {
-      window.clearInterval(intervalId); // Interval freigeben wenn jobId wechselt oder Komponente unmountet
-    };
-  }, [activeJob?.jobId]);
-
-  // Abgeschlossene Jobs bleiben für COMPLETED_VISIBILITY_MS sichtbar, dann auto-dismiss.
   useEffect(
-    function keepCompletedJobVisibleTemporarily() {
-      if (!activeJob || activeJob.status !== 'completed') {
-        return;
+    function resetJobAfterLogout() {
+      if (!isAuthenticated) {
+        dismissJob();
+      }
+    },
+    [isAuthenticated]
+  );
+
+  useEffect(
+    function pollTrackedJob() {
+      if (!trackedJob) return;
+
+      const job = trackedJob;
+      let isStopped = false;
+      let failures = 0;
+      let timeoutId: number;
+
+      async function poll(): Promise<void> {
+        try {
+          const response = await getJobStatus(job.jobId);
+          if (isStopped) return;
+          failures = 0;
+          setActiveJob(toActiveJob(job, response));
+          if (response.status === 'completed' || response.status === 'failed') return;
+        } catch (error) {
+          if (isStopped) return;
+          failures += 1;
+          const isTemporary = isTemporaryError(error);
+          if (!isTemporary) {
+            localStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+          }
+          if (!isTemporary || failures >= MAX_CONSECUTIVE_FAILURES) {
+            // Ein nach dem Neuladen nicht mehr abrufbarer Job wird ohne Meldung vergessen.
+            setActiveJob((previous) => previous && {
+              ...previous,
+              status: 'failed',
+              errorMessage: getUserFriendlyMessage(error),
+              isReconnecting: false,
+            });
+            return;
+          }
+          setActiveJob((previous) => ({
+            ...(previous ?? createPendingJob(job)),
+            isReconnecting: true,
+          }));
+        }
+        timeoutId = window.setTimeout(poll, POLLING_INTERVAL_MS);
       }
 
-      const timeoutId = window.setTimeout(function () {
-        setActiveJob(function (previousJob) {
-          if (!previousJob || previousJob.jobId !== activeJob.jobId) {
-            return previousJob;
-          }
+      // Ein wiederhergestellter Job wird erst nach der ersten Antwort angezeigt, daher sofort abfragen.
+      timeoutId = window.setTimeout(poll, activeJob ? POLLING_INTERVAL_MS : 0);
 
-          localStorage.removeItem('activeJobId');
-          return null;
-        });
-      }, COMPLETED_VISIBILITY_MS);
-
-      return function cleanupCompletedTimeout() {
+      return function stopPolling() {
+        isStopped = true;
         window.clearTimeout(timeoutId);
       };
     },
-    [activeJob?.jobId, activeJob?.status]
+    [trackedJob]
   );
 
   const value = useMemo<JobContextValue>(

@@ -18,7 +18,7 @@ export function useQuestionWorkflow() {
   const [originalQuestions, setOriginalQuestions] = useState<GeneratedQuestion[]>([]); // Snapshot für Diff-Berechnung (nur Änderungen senden)
   const [requestId, setRequestId] = useState<string | null>(null);
   const [persistentJobId, setPersistentJobId] = useState<string | null>(null);
-  // Unveränderlicher Snapshot der LV-Auswahl für genau diesen Generierungsauftrag.
+  // LV-Auswahl des Auftrags; kommt aus dem Job und übersteht damit Seitenwechsel und Neuladen.
   const [submittedCourseIds, setSubmittedCourseIds] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -36,11 +36,10 @@ export function useQuestionWorkflow() {
     setOriginalQuestions([]);
     setRequestId(null);
     const courseIdsSnapshot = [...(values.course_ids ?? [])];
-    setSubmittedCourseIds(courseIdsSnapshot);
 
     try {
       const result = await generateQuestions({ ...values, course_ids: courseIdsSnapshot });
-      addJob(result.job_id, 'generate_questions');
+      addJob(result.job_id, 'generate_questions', courseIdsSnapshot);
       setPersistentJobId(result.job_id);
     } catch (error) {
       console.error('Fehler beim Starten der Fragen-Generierung:', error);
@@ -117,6 +116,7 @@ export function useQuestionWorkflow() {
       setSuccessMessage(`${count} ${count === 1 ? 'Frage' : 'Fragen'} gespeichert. Sie finden sie im Archiv.`);
       // Bereits finalisierte Anfrage sofort invalidieren, um 2. Submit zu verhindern
       setRequestId(null);
+      dismissJob();
 
       // Nach 2 Sekunden Daten zurücksetzen. Die Page erkennt das leere `questions`-Array
       // und schließt das Modal automatisch.
@@ -198,6 +198,7 @@ export function useQuestionWorkflow() {
       setRequestId(result.request_id);
       setQuestions(result.questions);
       setOriginalQuestions(result.questions);
+      setSubmittedCourseIds(questionJob.courseIds);
       setErrorMessage(null);
     },
     [questionJob]

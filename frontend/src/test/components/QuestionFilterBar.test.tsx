@@ -9,6 +9,7 @@ import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestion
 import { JobContextProvider } from '../../context/JobContext';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../context/JobContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/JobContext')>();
   return {

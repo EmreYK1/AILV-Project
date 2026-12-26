@@ -6,6 +6,7 @@ import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
 let mockActiveJob: ActiveJob | null = null;
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../context/JobContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/JobContext')>();
   return {
@@ -179,7 +180,7 @@ describe('Archivfrage: Weitere Fragen generieren', () => {
     (status) => {
       mockActiveJob = {
         jobId: 'job-1',
-        jobType: 'extend_questions',
+        jobType: 'extend_questions', courseIds: [], isReconnecting: false,
         status,
         progress: 25,
         batchCurrent: 1,

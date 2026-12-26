@@ -6,6 +6,8 @@
   padding: 0 var(--spacing-xl);
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: var(--spacing-sm);
   pointer-events: none;
   animation: jobBarSlideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -220,6 +222,15 @@
   outline-offset: 2px;
 }
 
+.job-status-bar__dismiss--result {
+  pointer-events: auto;
+  padding: 6px;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--color-text-secondary);
+}
+
 @media (max-width: 768px) {
   .job-status-bar {
     top: calc(141px + var(--spacing-md));
@@ -228,7 +239,8 @@
 
   .job-status-bar__inner {
     padding: 10px var(--spacing-lg) 12px;
-    min-width: 100%;
+    flex: 1;
+    min-width: 0;
   }
 
   .job-status-bar__header {
