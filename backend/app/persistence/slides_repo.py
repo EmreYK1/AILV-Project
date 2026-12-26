@@ -35,8 +35,7 @@ def create_slide_deck(
     for course_id in dict.fromkeys(course_ids or []):
         db.add(SlideDeckCourse(deck_id=deck.id, course_id=course_id))
 
-    db.commit()
-    db.refresh(deck)
+    db.flush()
     return deck
 
 def get_slide_decks_by_user(

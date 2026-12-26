@@ -13,7 +13,8 @@ from app.services.finalization import slides_finalize_service
 def test_finalize_copies_draft_body_text_to_saved_slide():
     user_id, request_id = uuid4(), uuid4()
     db = Mock()
-    db.query.return_value.filter.return_value.first.return_value = Mock(user_id=user_id)
+    locked_query = db.query.return_value.filter.return_value.with_for_update.return_value
+    locked_query.first.return_value = Mock(user_id=user_id)
     drafts = [
         GeneratedSlide(position=1, slide_type="content", title="Text", body_text="Aus der Vorschau"),
         GeneratedSlide(position=2, slide_type="closing", title="Ende"),
@@ -34,6 +35,7 @@ def test_finalize_copies_draft_body_text_to_saved_slide():
     assert result.saved_slides_count == 2
     assert [slide.body_text for slide in saved] == ["Aus der Vorschau", None]
     delete_drafts.assert_called_once_with(db, request_id)
+    db.commit.assert_called_once()
 
 
 def test_archive_get_returns_saved_text_and_null():

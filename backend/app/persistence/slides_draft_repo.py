@@ -53,10 +53,8 @@ def delete_generated_slides_by_request(
     db: Session,
     request_id: UUID,
 ) -> int:
-    deleted = (
+    return (
         db.query(ORMGeneratedSlide)
         .filter(ORMGeneratedSlide.request_id == request_id)
         .delete(synchronize_session=False)
     )
-    db.commit()
-    return deleted
