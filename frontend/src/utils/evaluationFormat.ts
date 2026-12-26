@@ -12,10 +12,15 @@ export const RUN_STATUS_LABELS: Record<EvaluationRunStatus, string> = {
   failed: 'Abgebrochen',
 };
 
-const PROVIDER_NAMES: Record<string, string> = {
-  openai: 'OpenAI',
-  ollama: 'Ollama',
-};
+// Die OpenAI-Schnittstelle kann auch auf Gemini zeigen (OPENAI_BASE_URL).
+export function getApiProviderName(model: string): string {
+  return model.startsWith('gemini') ? 'Google' : 'OpenAI';
+}
+
+function getProviderName(provider: string, model: string): string {
+  if (provider === 'openai') return getApiProviderName(model);
+  return provider === 'ollama' ? 'Ollama' : provider;
+}
 
 export function isRunActive(status: string): boolean {
   return status === 'pending' || status === 'running';
@@ -27,7 +32,7 @@ export function runStatusLabel(status: string): string {
 
 // "OpenAI · gpt-4o-mini"
 export function formatModel(provider: string, model: string): string {
-  const name = PROVIDER_NAMES[provider] ?? provider;
+  const name = getProviderName(provider, model);
   return model ? `${name} · ${model}` : name;
 }
 

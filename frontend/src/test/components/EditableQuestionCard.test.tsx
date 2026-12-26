@@ -24,6 +24,35 @@ describe('EditableQuestionCard Interactions', () => {
     expect(mockOnChange).toHaveBeenCalled();
   });
 
+  it('misst die Textfelder nur neu, wenn sich diese Frage ändert', () => {
+    const measure = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40);
+    const { rerender } = render(<EditableQuestionCard question={mockQuestion as any} onQuestionChange={() => {}} />);
+    measure.mockClear();
+
+    // So rendert die Liste alle Karten, während in einer anderen getippt wird.
+    rerender(<EditableQuestionCard question={mockQuestion as any} onQuestionChange={() => {}} />);
+    expect(measure).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByDisplayValue('Wien'), { target: { value: 'Salzburg' } });
+    expect(measure).toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Salzburg')).toHaveStyle({ height: '40px' });
+    measure.mockRestore();
+  });
+
+  it('misst die Textfelder neu, wenn eine Schrift nachgeladen wurde', () => {
+    const fonts = new EventTarget();
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    const measure = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(37);
+    render(<EditableQuestionCard question={mockQuestion as any} onQuestionChange={() => {}} />);
+
+    measure.mockReturnValue(61);
+    fonts.dispatchEvent(new Event('loadingdone'));
+
+    expect(screen.getByDisplayValue('Wien')).toHaveStyle({ height: '61px' });
+    measure.mockRestore();
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
   it('sollte im readOnly-Modus keine Bearbeitung zulassen', () => {
     render(<EditableQuestionCard question={mockQuestion as any} readOnly={true} onQuestionChange={() => {}} />);
     const input = screen.getByDisplayValue('Wien');

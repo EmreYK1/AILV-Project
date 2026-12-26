@@ -1,7 +1,7 @@
 // src/components/EditableQuestionCard.tsx
 // Einzelne Frage-Karte, die bearbeitet werden kann
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
 import { Check, Circle, CircleDot, Square, SquareCheck } from 'lucide-react';
@@ -122,22 +122,22 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
     reportQuestionChange({ ...localQuestion, rationale: e.target.value });
   };
 
-  // Automatische Höhenanpassung für Textareas
-  const textareaRefs = useRef<{ [key: string]: HTMLTextAreaElement | null }>({});
+  const cardRef = useRef<HTMLElement>(null);
 
-  const adjustTextareaHeight = (element: HTMLTextAreaElement) => {
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
-  };
+  // Nur bei Änderungen an dieser Karte messen: Bei 50 Fragen ruckelt sonst jeder Tastendruck.
+  useLayoutEffect(() => {
+    const fitTextareasToContent = () => {
+      cardRef.current?.querySelectorAll('textarea').forEach((textarea) => {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${textarea.scrollHeight}px`;
+      });
+    };
+    fitTextareasToContent();
 
-  useEffect(() => {
-    // Höhe aller Textareas anpassen, wenn sich die Choices ändern
-    Object.values(textareaRefs.current).forEach((textarea) => {
-      if (textarea) {
-        adjustTextareaHeight(textarea);
-      }
-    });
-  }, [localQuestion.choices, localQuestion.answer]);
+    // Zeichen wie ¹⁴ laden einen weiteren Teil der Schrift nach, danach kann der Text anders umbrechen.
+    document.fonts?.addEventListener('loadingdone', fitTextareasToContent);
+    return () => document.fonts?.removeEventListener('loadingdone', fitTextareasToContent);
+  }, [localQuestion, showCorrectAnswer, readOnly]);
 
   // Hilfsfunktionen zur Typbestimmung
   const isSCQ = localQuestion.type === 'SCQ' || localQuestion.type === 'TRUE_FALSE';
@@ -150,7 +150,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
   const showRationale = hasRationale && (showCorrectAnswer || !readOnly || localQuestion.type === 'SHORT_ANSWER');
 
   return (
-    <article className={`question-card${readOnly ? ' question-card--readonly' : ''}`}>
+    <article ref={cardRef} className={`question-card${readOnly ? ' question-card--readonly' : ''}`}>
       <header className="question-header">
         <div className="question-header-left">
           {questionNumber && totalQuestions && (
@@ -189,10 +189,6 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
           Fragetext
         </label>
         <textarea
-          ref={(el) => {
-            textareaRefs.current[`question-${localQuestion.id}`] = el;
-            if (el) adjustTextareaHeight(el);
-          }}
           id={`question-text-${localQuestion.id}`}
           value={localQuestion.question}
           onChange={handleQuestionTextChange}
@@ -238,18 +234,9 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
                 </div>
                 <div className="question-choice-content">
                   <textarea
-                    ref={(el) => {
-                      textareaRefs.current[choiceId] = el;
-                      if (el) adjustTextareaHeight(el);
-                    }}
                     id={choiceId}
                     value={choice}
-                    onChange={(e) => {
-                      if (!readOnly) {
-                        adjustTextareaHeight(e.target);
-                        handleChoiceChange(index, e.target.value);
-                      }
-                    }}
+                    onChange={(e) => handleChoiceChange(index, e.target.value)}
                     readOnly={readOnly}
                     className="question-choice-input"
                     placeholder={`Antwortmöglichkeit ${index + 1}`}
@@ -275,19 +262,9 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
             Erwartete Antwort:
           </label>
           <textarea
-            ref={(el) => {
-              const key = `answer-${localQuestion.id}`;
-              textareaRefs.current[key] = el;
-              if (el) adjustTextareaHeight(el);
-            }}
             id={`answer-${localQuestion.id}`}
             value={localQuestion.answer || ''}
-            onChange={(e) => {
-              if (!readOnly) {
-                adjustTextareaHeight(e.target);
-                handleAnswerChange(e);
-              }
-            }}
+            onChange={handleAnswerChange}
             readOnly={readOnly}
             className="question-answer-input"
             placeholder="Erwartete Antwort eingeben …"
@@ -301,10 +278,6 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
             Begründung:
           </label>
           <textarea
-            ref={(el) => {
-              textareaRefs.current[`rationale-${localQuestion.id}`] = el;
-              if (el) adjustTextareaHeight(el);
-            }}
             id={`rationale-${localQuestion.id}`}
             value={localQuestion.rationale ?? ''}
             onChange={handleRationaleChange}

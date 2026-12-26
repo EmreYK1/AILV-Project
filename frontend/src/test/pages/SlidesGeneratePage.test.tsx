@@ -456,6 +456,12 @@ describe('SlidesGeneratePage – Bearbeiten, Speichern und Exportieren', () => {
     expect(screen.getByDisplayValue('Bearbeitet')).toBeInTheDocument();
   });
 
+  it('schlägt ohne eingegebenes Thema den Titel der ersten Folie als Namen vor', async () => {
+    fireEvent.change(screen.getByLabelText(/^Thema/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByLabelText('Name des Folien-Decks')).toHaveValue(mockFirstResponse.slides[0].title);
+  });
+
   it('exportiert ohne Änderungen das Ergebnis des Jobs', async () => {
     await exportPptx();
     expect(mockExportApi.exportJobAsPptx).toHaveBeenCalledWith('job-1');
@@ -515,6 +521,16 @@ describe('SlidesGeneratePage – KI-Auswahl (SCRUM-71)', () => {
     expect(screen.getByLabelText('Modell')).toHaveValue('gpt-4o');
     expect(screen.getByRole('option', { name: 'Ollama (lokal)' })).toBeInTheDocument();
     expect(screen.getByText('OpenAI · gpt-4o')).toBeInTheDocument();
+  });
+
+  it('nennt bei einem Gemini-Modell Google als Anbieter', async () => {
+    mockGetGenerationModels.mockResolvedValue({
+      models: [{ provider: 'openai', model: 'gemini-3.5-flash-lite', available: true, reason: null }],
+    });
+    renderSlidesGeneratePage();
+
+    expect(await screen.findByText('Google · gemini-3.5-flash-lite')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Google' })).toHaveValue('openai');
   });
 
   it('sendet Ollama und das gewählte Modell an die API', async () => {

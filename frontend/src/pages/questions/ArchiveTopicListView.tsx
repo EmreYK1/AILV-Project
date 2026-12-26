@@ -58,7 +58,7 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
     <div className="page">
       <h1 className="page-title">Fragen-Archiv</h1>
       <p className="page-description">
-        Ihre gespeicherten Fragen, sortiert nach Thema.
+        Ihre gespeicherten Fragen, neueste zuerst.
       </p>
 
       {/* Suchfeld – filtert Themen nach Titel und Frageinhalt */}

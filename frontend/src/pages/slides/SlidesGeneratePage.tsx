@@ -287,7 +287,8 @@ export const SlidesGeneratePage: React.FC = () => {
         isOpen={isSaveDialogOpen}
         onClose={() => setIsSaveDialogOpen(false)}
         onSave={handleSave}
-        defaultTopic={form.formValues.topic}
+        // Nach einem Neuladen ist das Formular leer, das Ergebnis aber noch da.
+        defaultTopic={form.formValues.topic || generationResponse?.slides[0]?.title || ''}
         isSaving={form.isSaving}
       />
     </div>

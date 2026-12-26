@@ -8,12 +8,13 @@ import type {
   GenerationModel,
   GenerationProvider,
 } from '../../services/generationModelsApi';
+import { getApiProviderName } from '../../utils/evaluationFormat';
 import { ErrorBanner } from './ErrorBanner';
 
-export const PROVIDER_LABELS: Record<GenerationProvider, string> = {
-  openai: 'OpenAI',
-  ollama: 'Ollama (lokal)',
-};
+function getProviderLabel(provider: string, models: GenerationModel[]): string {
+  if (provider === 'ollama') return 'Ollama (lokal)';
+  return getApiProviderName(models.find((entry) => entry.provider === provider)?.model ?? '');
+}
 
 interface AiModelSelectProps {
   models: GenerationModel[];
@@ -79,7 +80,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
   // Aktuelle Wahl für die Kopfzeile, damit man sie auch zugeklappt sieht.
   const summary = [
-    hasSelectedProvider ? PROVIDER_LABELS[provider as GenerationProvider] : '',
+    hasSelectedProvider ? getProviderLabel(provider, models) : '',
     hasSelectedModel ? model : '',
   ].filter(Boolean).join(' · ');
 
@@ -132,7 +133,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
                 {providers.map((entry) => (
                   <option key={entry} value={entry}>
-                    {PROVIDER_LABELS[entry]}
+                    {getProviderLabel(entry, models)}
                   </option>
                 ))}
               </select>
