@@ -61,6 +61,7 @@ export async function finalizeSlides(
         request_id: request.request_id,
         name: request.name,
         course_ids: request.course_ids ?? [],
+        ...(request.slides && { slides: request.slides }),
       }),
     }
   );

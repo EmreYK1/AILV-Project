@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -12,6 +12,8 @@ import { ApiError } from '../../error-handling/AppErrors';
 const mockUseAuth = vi.fn();
 const mockGenerateSlides = vi.hoisted(() => vi.fn());
 const mockGetGenerationModels = vi.hoisted(() => vi.fn());
+const mockFinalizeSlides = vi.hoisted(() => vi.fn());
+const mockExportApi = vi.hoisted(() => ({ exportJobAsPptx: vi.fn(), exportArchiveAsPptx: vi.fn() }));
 
 vi.mock('../../services/generationModelsApi', () => ({
   getGenerationModels: mockGetGenerationModels,
@@ -38,7 +40,15 @@ vi.mock('../../context/AuthContext', () => ({
 
 vi.mock('../../services/slidesApi', () => ({
   generateSlides: mockGenerateSlides,
-  finalizeSlides: vi.fn(),
+  finalizeSlides: mockFinalizeSlides,
+}));
+
+vi.mock('../../services/exportApi', () => mockExportApi);
+
+vi.mock('../../services/coursesApi', () => ({
+  listCourses: vi.fn().mockResolvedValue([
+    { id: 'course-a', name: 'Algorithmen', created_at: '', question_count: 0 },
+  ]),
 }));
 
 vi.mock('../../services/jobsApi', () => ({
@@ -377,6 +387,78 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(screen.getByLabelText(/Thema/)).toHaveValue('Neuronale Netze');
     expect(screen.getByLabelText(/Anzahl Folien/)).toHaveValue('5');
     expect(screen.queryByRole('heading', { name: 'Erste Vorschau' })).not.toBeInTheDocument();
+  });
+});
+
+describe('SlidesGeneratePage – Bearbeiten, Speichern und Exportieren', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGetGenerationModels.mockResolvedValue({ models: MODELS_ALL_AVAILABLE });
+    jobControls.reset();
+    loginAsUser();
+    renderSlidesGeneratePage();
+    await startGeneration('job-1');
+    await completeJob(mockFirstResponse);
+  });
+
+  function editTitle(title: string): void {
+    fireEvent.click(screen.getByRole('button', { name: 'Folien bearbeiten' }));
+    fireEvent.change(screen.getByDisplayValue('Erste Vorschau'), { target: { value: title } });
+  }
+
+  async function openSaveDialog(): Promise<HTMLElement> {
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
+    fireEvent.click(await within(dialog).findByLabelText('Algorithmen'));
+    fireEvent.change(within(dialog).getByLabelText('Name des Folien-Decks'), {
+      target: { value: 'Mein Deck' },
+    });
+    return dialog;
+  }
+
+  async function exportPptx(): Promise<void> {
+    fireEvent.click(screen.getByRole('button', { name: 'Exportieren' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als PPTX exportieren' }));
+    await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument());
+  }
+
+  it('speichert die bearbeiteten Folien und exportiert danach das gespeicherte Deck', async () => {
+    mockFinalizeSlides.mockResolvedValue({ deck_id: 'deck-1', saved_slides_count: 1 });
+    editTitle('Bearbeitet');
+    expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDisabled();
+    expect(screen.getByText('Bitte speichern Sie die Änderungen vor dem Export.')).toBeInTheDocument();
+
+    const dialog = await openSaveDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(mockFinalizeSlides).toHaveBeenCalledWith({
+      request_id: 'request-1',
+      name: 'Mein Deck',
+      course_ids: ['course-a'],
+      slides: [{ ...mockFirstResponse.slides[0], title: 'Bearbeitet' }],
+    });
+    expect(screen.getByRole('heading', { name: 'Bearbeitet' })).toBeInTheDocument();
+    await exportPptx();
+    expect(mockExportApi.exportArchiveAsPptx).toHaveBeenCalledWith('deck-1');
+  });
+
+  it('behält Dialog, Eingaben und Änderungen, wenn das Speichern fehlschlägt', async () => {
+    mockFinalizeSlides.mockRejectedValue(new ApiError('Course not found', 404));
+    editTitle('Bearbeitet');
+
+    const dialog = await openSaveDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht');
+    expect(within(dialog).getByLabelText('Name des Folien-Decks')).toHaveValue('Mein Deck');
+    expect(within(dialog).getByLabelText('Algorithmen')).toBeChecked();
+    expect(screen.getByDisplayValue('Bearbeitet')).toBeInTheDocument();
+  });
+
+  it('exportiert ohne Änderungen das Ergebnis des Jobs', async () => {
+    await exportPptx();
+    expect(mockExportApi.exportJobAsPptx).toHaveBeenCalledWith('job-1');
   });
 });
 

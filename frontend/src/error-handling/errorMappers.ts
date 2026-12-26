@@ -108,6 +108,14 @@ export function getGenerationErrorMessage(error: unknown): string {
   return getUserFriendlyMessage(error);
 }
 
+export function getSlidesSaveErrorMessage(error: unknown, hasCourses: boolean): string {
+  if (hasCourses && error instanceof ApiError && error.statusCode === 404) {
+    return 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Das Foliendeck wurde nicht gespeichert.';
+  }
+
+  return getUserFriendlyMessage(error);
+}
+
 // Fehler der Evaluierungs-Endpunkte (/api/evaluation, SCRUM-20) verständlich machen.
 // Deutsche 422-Texte des Backends (z. B. „Das Test-Set enthält keine Fragen.“ oder ein nicht
 // freigegebenes Modell) direkt anzeigen; englische Pydantic-Meldungen nicht.

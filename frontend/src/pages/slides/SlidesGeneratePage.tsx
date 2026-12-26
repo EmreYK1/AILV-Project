@@ -1,26 +1,29 @@
 // src/pages/SlidesGeneratePage.tsx
 // Seite für die Folien-Generierung. Formular bleibt sichtbar, Vorschau öffnet sich im Modal.
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { SlidesGenerateForm, SlidesPreview, SlidesSaveDialog } from '../../components/slides';
 import { ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, SlidesExportDropdownButton } from '../../components/shared';
 import { useSlidesGenerateForm } from '../../hooks/slides/useSlidesGenerateForm';
 import { useJobContext } from '../../context/JobContext';
 import { getPromptPreview, toSlidesPromptPreviewRequest } from '../../services/promptsApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
-import type { SlidesGenerateResponse } from '../../types/slides';
+import type { SlideDraft, SlidesGenerateResponse } from '../../types/slides';
 import type { RenderedPrompt } from '../../types/prompts';
 
 export const SlidesGeneratePage: React.FC = () => {
   const [generationResponse, setGenerationResponse] = useState<SlidesGenerateResponse | null>(null);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Nach erfolgreichem Submit: Vorschau-Modal anzeigen.
-  function handleGenerationSuccess(response: SlidesGenerateResponse): void {
+  // Muss stabil bleiben: Der Formular-Hook ruft den Callback bei jeder neuen Referenz erneut auf
+  // und würde damit Bearbeitungen überschreiben.
+  const handleGenerationSuccess = useCallback((response: SlidesGenerateResponse): void => {
     setGenerationResponse(response);
-    setIsEditing(false); // Reset editing state on new generation
-  }
+    setIsEditing(false);
+    setHasUnsavedChanges(false);
+  }, []);
 
   const [customPrompts, setCustomPrompts] = useState<Record<string, string> | undefined>(
     undefined
@@ -115,12 +118,23 @@ export const SlidesGeneratePage: React.FC = () => {
   const showSkeleton =
     form.jobId !== null && !generationResponse && form.jobStatus !== 'failed';
 
-  function handleSlideChange(index: number, updatedSlide: import('../../types/slides').SlideDraft): void {
+  function handleSlideChange(index: number, updatedSlide: SlideDraft): void {
     if (!generationResponse) return;
     const newSlides = [...generationResponse.slides];
     newSlides[index] = updatedSlide;
     setGenerationResponse({ ...generationResponse, slides: newSlides });
+    setHasUnsavedChanges(true);
   }
+
+  async function handleSave(name: string, courseIds: string[]): Promise<void> {
+    if (!generationResponse) return;
+    await form.saveSlides(generationResponse, name, courseIds);
+    setIsEditing(false);
+    setHasUnsavedChanges(false);
+    setIsSaveDialogOpen(false);
+  }
+
+  const exportId = form.savedDeckId ?? form.jobId;
 
   return (
     <div className="page">
@@ -205,7 +219,7 @@ export const SlidesGeneratePage: React.FC = () => {
             />
 
             <div className="slides-preview__meta">
-              {form.isSaved && (
+              {form.savedDeckId && (
                 <div
                   className="success-banner success-banner--modal"
                   role="alert"
@@ -233,7 +247,7 @@ export const SlidesGeneratePage: React.FC = () => {
                   )}
                 </button>
 
-                {!form.isSaved && (
+                {!form.savedDeckId && (
                   <>
                     <button
                       type="button"
@@ -256,8 +270,15 @@ export const SlidesGeneratePage: React.FC = () => {
               </div>
             </div>
 
-            {form.jobId !== null && (
-              <SlidesExportDropdownButton jobId={form.jobId} disabled={form.isSubmitting} />
+            {exportId !== null && (
+              <SlidesExportDropdownButton
+                jobId={exportId}
+                mode={form.savedDeckId ? 'archive' : 'job'}
+                disabled={form.isSubmitting || hasUnsavedChanges}
+              />
+            )}
+            {hasUnsavedChanges && (
+              <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
             )}
             <ErrorBanner message={form.submitError} />
           </>
@@ -268,10 +289,7 @@ export const SlidesGeneratePage: React.FC = () => {
       <SlidesSaveDialog
         isOpen={isSaveDialogOpen}
         onClose={() => setIsSaveDialogOpen(false)}
-        onSave={async (name, courseIds) => {
-          await form.saveSlides(name, courseIds);
-          setIsSaveDialogOpen(false);
-        }}
+        onSave={handleSave}
         defaultTopic={form.formValues.topic}
         isSaving={form.isSaving}
       />

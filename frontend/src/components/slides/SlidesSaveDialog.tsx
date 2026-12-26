@@ -3,12 +3,13 @@ import { Modal } from '../shared/Modal';
 import { ErrorBanner } from '../shared/ErrorBanner';
 import { listCourses } from '../../services/coursesApi';
 import type { Course } from '../../types/courses';
+import { getSlidesSaveErrorMessage } from '../../error-handling/errorMappers';
 import { validateDeckName, MAX_DECK_NAME_LENGTH } from '../../validators/slidesFinalizeValidator';
 
 interface SlidesSaveDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (name: string, courseIds: string[]) => void;
+  onSave: (name: string, courseIds: string[]) => Promise<void>;
   defaultTopic: string;
   isSaving?: boolean;
 }
@@ -25,6 +26,7 @@ export function SlidesSaveDialog({
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(false);
   const [coursesError, setCoursesError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const loadCourses = async () => {
     setCoursesLoading(true);
@@ -43,6 +45,7 @@ export function SlidesSaveDialog({
     if (isOpen) {
       setName(defaultTopic);
       setCourseIds([]);
+      setSaveError(null);
       void loadCourses();
     }
   }, [isOpen, defaultTopic]);
@@ -50,10 +53,14 @@ export function SlidesSaveDialog({
   const validationError = validateDeckName(name);
   const isValid = validationError === null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isValid && !isSaving) {
-      onSave(name.trim(), courseIds);
+    if (!isValid || isSaving) return;
+    setSaveError(null);
+    try {
+      await onSave(name.trim(), courseIds);
+    } catch (error) {
+      setSaveError(getSlidesSaveErrorMessage(error, courseIds.length > 0));
     }
   };
 
@@ -114,6 +121,8 @@ export function SlidesSaveDialog({
             </label>)}
           </div>}
         </div>
+
+        <ErrorBanner message={saveError} />
 
         <div className="questions-modal-actions slides-save-dialog-actions">
           <button

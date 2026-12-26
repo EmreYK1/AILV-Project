@@ -35,6 +35,7 @@ export interface FinalizeSlidesRequest {
   request_id: string;
   name: string;
   course_ids?: string[];
+  slides?: SlideDraft[];
 }
 
 export interface FinalizeSlidesResponse {

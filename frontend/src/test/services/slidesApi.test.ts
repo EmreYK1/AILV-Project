@@ -111,6 +111,13 @@ describe('slidesApi', () => {
     }));
   });
 
+  it('finalizeSlides sendet bearbeitete Folien mit', async () => {
+    mockJsonResponse({ deck_id: 'deck-1', saved_slides_count: 1 });
+    const slides = [{ position: 1, slide_type: 'content', title: 'Neu', bullets: ['a'], examples: [] }];
+    await finalizeSlides({ request_id: 'req-1', name: 'Deck', slides });
+    expect(JSON.parse((fetch as any).mock.calls[0][1].body).slides).toEqual(slides);
+  });
+
   it('setDeckCourses ersetzt die Deck-Zuordnung per PUT', async () => {
     mockJsonResponse({ deck_id: 'deck-1', course_ids: [] });
     await setDeckCourses('deck-1', []);
