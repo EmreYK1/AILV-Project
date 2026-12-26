@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+import pytest
 from pptx import Presentation
 from pptx.enum.text import MSO_AUTO_SIZE
 
@@ -118,6 +119,14 @@ class TestPptxOpenAndTypes:
         assert "2NF" in all_text
         assert "Studenten-Tabelle" in all_text
         assert "Bsp.:" in all_text
+
+    @pytest.mark.parametrize("build", [_content_slide, _closing_slide])
+    @pytest.mark.parametrize("bullets", [["Punkt"], []])
+    def test_body_does_not_start_with_empty_line(self, build, bullets):
+        slide = build(bullets=bullets, examples=["Beispiel"])
+        shapes = _open_pptx(build_slides_pptx([slide], TOPIC)).slides[0].shapes
+        body = next(s for s in shapes if s.has_text_frame and "Beispiel" in s.text)
+        assert len(body.text_frame.paragraphs) == len(bullets) + 1
 
 
 # ---------------------------------------------------------------------------

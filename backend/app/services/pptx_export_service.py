@@ -66,6 +66,11 @@ def _add_textbox(slide: Any, left: Any, top: Any, width: Any, height: Any) -> An
     return slide.shapes.add_textbox(left, top, width, height)
 
 
+# Ein neuer Textrahmen enthält bereits einen leeren Paragraph; dieser wird zuerst gefüllt
+def _next_paragraph(tf: Any) -> Any:
+    return tf.add_paragraph() if tf.text else tf.paragraphs[0]
+
+
 # Fügt einen Paragraph mit optionalem Bullet-Marker (●) in den Textrahmen ein
 def _add_bullet_paragraph(
     tf: Any,
@@ -79,7 +84,7 @@ def _add_bullet_paragraph(
     space_after: Any = _BULLET_SPACE_AFTER,
 ) -> None:
     # Paragraph anlegen und Ausrichtung setzen
-    p = tf.add_paragraph()
+    p = _next_paragraph(tf)
     p.alignment = alignment
     p.space_after = space_after
 
@@ -109,7 +114,7 @@ def _add_example_paragraph(
     first: bool = False,
 ) -> None:
     # Paragraph anlegen; beim ersten Example Extra-Abstand davor setzen
-    p = tf.add_paragraph()
+    p = _next_paragraph(tf)
     p.alignment = alignment
     p.space_after = Pt(4)
     if first:
