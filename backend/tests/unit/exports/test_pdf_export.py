@@ -162,6 +162,16 @@ class TestPdfContentChecks:
         text = _pdf_text(build_questions_pdf([_mcq()], TOPIC))
         assert "Mehrere Antworten korrekt" in text
 
+    @pytest.mark.parametrize("build", [build_questions_pdf, build_questions_pdf_exam])
+    def test_special_characters_are_kept(self, build):
+        stem = "Was heißt „x → y“ – bei α ≤ 5 €?"
+        text = _pdf_text(build([_scq(stem=stem, difficulty="")], "Netze – Teil 1"))
+        assert stem in text
+        assert "Netze – Teil 1" in text
+
+    def test_unsupported_characters_do_not_break_export(self):
+        _assert_openable(build_questions_pdf([_scq(stem="Emoji 🎓 und 漢字")], TOPIC))
+
 
 # ---------------------------------------------------------------------------
 # Keine Dateien im Projektverzeichnis

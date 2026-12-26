@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import io
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from fpdf import FPDF
 
 # Seitenränder, Zeilenhöhe und Farben als zentrale Konstanten
 _MARGIN = 15
+_FONT = "DejaVu"
+_FONT_DIR = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 _LINE_HEIGHT = 6
 _SECTION_GAP = 4
 _CORRECT_COLOR = (0, 128, 0)
@@ -39,6 +42,10 @@ class _QuestionPDF(FPDF):
     def __init__(self, topic: str) -> None:
         super().__init__()
         self._topic = topic
+        # Die eingebauten PDF-Schriften kennen Zeichen wie „ – € → nicht.
+        self.add_font(_FONT, "", _FONT_DIR / "DejaVuSans.ttf")
+        self.add_font(_FONT, "B", _FONT_DIR / "DejaVuSans-Bold.ttf")
+        self.add_font(_FONT, "I", _FONT_DIR / "DejaVuSans-Oblique.ttf")
         self.set_auto_page_break(auto=True, margin=_MARGIN + 5)
         self.set_margins(_MARGIN, _MARGIN, _MARGIN)
 
@@ -46,7 +53,7 @@ class _QuestionPDF(FPDF):
     def header(self) -> None:
         if self.page_no() == 1:
             return
-        self.set_font("Helvetica", "I", 8)
+        self.set_font(_FONT, "I", 8)
         self.set_text_color(*_LABEL_COLOR)
         self.cell(self.epw, 5, self._topic, align="L", new_x="LMARGIN", new_y="NEXT")
         self.ln(3)
@@ -58,7 +65,7 @@ class _QuestionPDF(FPDF):
     # Wird von fpdf2 automatisch unten auf jeder Seite gezeichnet; zeigt die Seitenzahl zentriert
     def footer(self) -> None:
         self.set_y(-12)
-        self.set_font("Helvetica", "I", 8)
+        self.set_font(_FONT, "I", 8)
         self.set_text_color(*_LABEL_COLOR)
         self.cell(0, 5, f"Seite {self.page_no()}", align="C")
         self.set_text_color(*_DEFAULT_COLOR)
@@ -66,7 +73,7 @@ class _QuestionPDF(FPDF):
     # Zeichnet eine kleine graue Feldbezeichnung (z.B. "Frage:", "Begründung:")
     def _label(self, text: str) -> None:
         self.set_x(self.l_margin)
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(_FONT, "B", 9)
         self.set_text_color(*_LABEL_COLOR)
         self.cell(self.epw, _LINE_HEIGHT, text, new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*_DEFAULT_COLOR)
@@ -75,7 +82,7 @@ class _QuestionPDF(FPDF):
     def _body(self, text: str, bold: bool = False, color: tuple[int, int, int] = _DEFAULT_COLOR) -> None:
         self.set_x(self.l_margin)
         style = "B" if bold else ""
-        self.set_font("Helvetica", style, 10)
+        self.set_font(_FONT, style, 10)
         self.set_text_color(*color)
         self.multi_cell(self.epw, _LINE_HEIGHT, text, new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*_DEFAULT_COLOR)
@@ -111,14 +118,14 @@ class _QuestionPDF(FPDF):
     def render_title_page(self, topic: str, gen_date: str, exam_mode: bool = False) -> None:
         self.add_page()
 
-        self.set_font("Helvetica", "B", 22)
+        self.set_font(_FONT, "B", 22)
         self.set_text_color(30, 30, 30)
         self.ln(20)
         title_text = "Klausur" if exam_mode else "Fragenkatalog"
         self.multi_cell(self.epw, 12, title_text, align="C", new_x="LMARGIN", new_y="NEXT")
         self._gap(6)
 
-        self.set_font("Helvetica", "", 15)
+        self.set_font(_FONT, "", 15)
         self.set_text_color(60, 60, 60)
         self.multi_cell(self.epw, 9, topic, align="C", new_x="LMARGIN", new_y="NEXT")
         self._gap(10)
@@ -131,14 +138,14 @@ class _QuestionPDF(FPDF):
         self._gap(6)
 
         if not exam_mode:
-            self.set_font("Helvetica", "I", 10)
+            self.set_font(_FONT, "I", 10)
             self.set_text_color(*_LABEL_COLOR)
             self.cell(self.epw, _LINE_HEIGHT, f"Erstellt am: {gen_date}", align="C", new_x="LMARGIN", new_y="NEXT")
             self.set_text_color(*_DEFAULT_COLOR)
 
         if exam_mode:
             self._gap(8)
-            self.set_font("Helvetica", "", 10)
+            self.set_font(_FONT, "", 10)
             self.set_text_color(*_LABEL_COLOR)
             self.cell(self.epw, _LINE_HEIGHT, "Name: ________________________________   Datum: ________________", align="C", new_x="LMARGIN", new_y="NEXT")
             self.set_text_color(*_DEFAULT_COLOR)
@@ -155,12 +162,12 @@ class _QuestionPDF(FPDF):
         rationale: str | None = q.get("rationale")
 
         self.set_x(self.l_margin)
-        self.set_font("Helvetica", "B", 11)
+        self.set_font(_FONT, "B", 11)
         self.set_text_color(20, 20, 20)
         self.cell(self.epw, 7, f"Frage {index}", new_x="LMARGIN", new_y="NEXT")
 
         self.set_x(self.l_margin)
-        self.set_font("Helvetica", "", 9)
+        self.set_font(_FONT, "", 9)
         self.set_text_color(*_LABEL_COLOR)
         meta = f"Typ: {_type_label(q_type)}   |   Schwierigkeit: {_difficulty_label(difficulty)}"
         self.cell(self.epw, 5, meta, new_x="LMARGIN", new_y="NEXT")
@@ -179,7 +186,7 @@ class _QuestionPDF(FPDF):
             if is_mcq and correct_indices:
                 hint_text = f"(Mehrere Antworten korrekt: {len(correct_indices)} von {len(choices)})"
                 self.set_x(self.l_margin)
-                self.set_font("Helvetica", "I", 8)
+                self.set_font(_FONT, "I", 8)
                 self.set_text_color(*_LABEL_COLOR)
                 self.cell(self.epw, 5, hint_text, new_x="LMARGIN", new_y="NEXT")
                 self.set_text_color(*_DEFAULT_COLOR)
@@ -195,7 +202,7 @@ class _QuestionPDF(FPDF):
                 label_color = _CORRECT_COLOR if is_correct else _DEFAULT_COLOR
                 label_style = "B" if is_correct else ""
                 self.set_x(self.l_margin + 8)
-                self.set_font("Helvetica", label_style, 10)
+                self.set_font(_FONT, label_style, 10)
                 self.set_text_color(*label_color)
                 self.multi_cell(self.epw - 8, _LINE_HEIGHT, choice, new_x="LMARGIN", new_y="NEXT")
                 self.set_text_color(*_DEFAULT_COLOR)
@@ -220,7 +227,7 @@ class _QuestionPDF(FPDF):
         answer: str | None = q.get("answer")
 
         self.set_x(self.l_margin)
-        self.set_font("Helvetica", "B", 11)
+        self.set_font(_FONT, "B", 11)
         self.set_text_color(20, 20, 20)
         self.cell(self.epw, 7, f"Frage {index}", new_x="LMARGIN", new_y="NEXT")
         self._gap(2)
@@ -237,7 +244,7 @@ class _QuestionPDF(FPDF):
                 cb_y = self.get_y() + 1.5
                 self._draw_checkbox(cb_x, cb_y, size=3.5, checked=False)
                 self.set_x(self.l_margin + 8)
-                self.set_font("Helvetica", "", 10)
+                self.set_font(_FONT, "", 10)
                 self.set_text_color(*_DEFAULT_COLOR)
                 self.multi_cell(self.epw - 8, _LINE_HEIGHT, choice, new_x="LMARGIN", new_y="NEXT")
             self._gap(3)
