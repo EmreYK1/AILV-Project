@@ -15,6 +15,18 @@ def _read_batch_size(name: str, maximum: int) -> int:
     return size
 
 
+def _read_limit(name: str, default: int) -> int:
+    value = os.getenv(name, str(default))
+    message = f"{name} must be an integer of at least 1; got {value!r}."
+    try:
+        limit = int(value)
+    except ValueError as exc:
+        raise RuntimeError(message) from exc
+    if limit < 1:
+        raise RuntimeError(message)
+    return limit
+
+
 def _threshold_from_env() -> float:
     """EVALUATION_MATCH_THRESHOLD: Score ab dem eine Antwort als übereinstimmend gilt (0 bis 1)."""
     raw = os.getenv("EVALUATION_MATCH_THRESHOLD", "").strip() or "0.80"
@@ -125,12 +137,12 @@ class Settings:
             allowed_origins=allowed_origins,
             enable_docs=enable_docs,
             frontend_base_url=frontend_base_url,
-            rate_limit_window_seconds=int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "900")),
-            login_rate_limit_per_user=int(os.getenv("LOGIN_RATE_LIMIT_PER_USER", "5")),
-            login_rate_limit_per_ip=int(os.getenv("LOGIN_RATE_LIMIT_PER_IP", "50")),
-            forgot_password_rate_limit_per_email=int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL", "3")),
-            forgot_password_rate_limit_per_ip=int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_PER_IP", "10")),
-            reset_password_rate_limit_per_ip=int(os.getenv("RESET_PASSWORD_RATE_LIMIT_PER_IP", "10")),
+            rate_limit_window_seconds=_read_limit("RATE_LIMIT_WINDOW_SECONDS", 900),
+            login_rate_limit_per_user=_read_limit("LOGIN_RATE_LIMIT_PER_USER", 5),
+            login_rate_limit_per_ip=_read_limit("LOGIN_RATE_LIMIT_PER_IP", 50),
+            forgot_password_rate_limit_per_email=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL", 3),
+            forgot_password_rate_limit_per_ip=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_IP", 10),
+            reset_password_rate_limit_per_ip=_read_limit("RESET_PASSWORD_RATE_LIMIT_PER_IP", 10),
             trust_proxy_headers=os.getenv("TRUST_PROXY_HEADERS", "false").strip().lower() == "true",
             ollama_enabled=os.getenv("OLLAMA_ENABLED", "false").lower() == "true",
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434").rstrip("/"),

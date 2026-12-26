@@ -79,7 +79,7 @@ def test_invalid_update_rejects_whole_request_without_partial_save(client, db_se
         headers=owner["headers"],
     )
     assert response.status_code == 400
-    assert "out of bounds" in response.json()["detail"]
+    assert "invalid correct_index" in response.json()["detail"]
 
     assert _load(client, owner, request_id) == before
     assert _stored(db_session, first_id).stem != "Was ist PostgreSQL?"

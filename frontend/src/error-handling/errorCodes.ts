@@ -7,6 +7,7 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_rate_limited: 'Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut.',
   auth_invalid_credentials: 'Benutzername oder Passwort sind nicht korrekt.',
   auth_current_password_incorrect: 'Das aktuelle Passwort ist nicht korrekt.',
+  auth_password_too_long: 'Das Passwort ist zu lang. Erlaubt sind höchstens 72 Zeichen, Umlaute und Emojis zählen mehrfach.',
   auth_reset_token_invalid: 'Der Reset-Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.',
   auth_reset_token_expired: 'Der Reset-Link ist abgelaufen. Bitte fordern Sie einen neuen an.',
   // Validierung
@@ -28,5 +29,6 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   invalid_slides_improved_content:
     'Die verbesserte Folienversion ist ungültig. Bitte versuchen Sie es erneut.',
   // Finalisierung
+  question_invalid: 'Mindestens eine Frage ist unvollständig. Bitte prüfen Sie Fragetext, Antworten und Lösung.',
   finalize_state_error: 'Speichern ist aktuell nicht möglich. Bitte versuchen Sie es erneut.',
 };

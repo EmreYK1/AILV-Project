@@ -171,6 +171,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 004 | `004_add_evaluation.up.sql` / `.down.sql` | Tabellen `evaluation_test_sets`, `evaluation_items`, `evaluation_runs`, `evaluation_results` (Evaluierung mit Test-Sets, SCRUM-19) |
 | 005 | `005_eval_answer_template.up.sql` / `.down.sql` | Prompt-Vorlage `EVAL_ANSWER` (de, en) in `prompt_templates` (Testläufe der Evaluierung, SCRUM-73) |
 | 006 | `006_slide_deck_courses.up.sql` / `.down.sql` | Tabelle `slide_deck_courses` (Foliendecks Lehrveranstaltungen zuordnen, SCRUM-85; setzt 001 voraus) |
+| 007 | `007_lowercase_emails.up.sql` / `.down.sql` | E-Mail-Adressen klein schreiben; bricht bei Dubletten ohne Änderung ab (#411) |
 
 ### Ablauf (UP)
 

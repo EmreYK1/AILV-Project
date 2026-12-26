@@ -77,6 +77,14 @@ def test_invalid_batch_settings_fail_at_startup(monkeypatch, name, maximum, valu
         Settings.from_env()
 
 
+@pytest.mark.parametrize("value", ["0", "-1", "abc", ""])
+@pytest.mark.parametrize("name", ["RATE_LIMIT_WINDOW_SECONDS", "LOGIN_RATE_LIMIT_PER_IP"])
+def test_invalid_rate_limits_fail_at_startup(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(RuntimeError, match=f"{name} must be an integer of at least 1"):
+        Settings.from_env()
+
+
 def test_slide_batch_size_above_30_is_rejected(monkeypatch):
     monkeypatch.setenv("SLIDE_BATCH_SIZE", "31")
     with pytest.raises(RuntimeError, match="SLIDE_BATCH_SIZE must be an integer between 1 and 30"):

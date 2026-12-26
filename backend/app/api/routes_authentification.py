@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -72,13 +72,14 @@ def change_password(
     return {"message": "Password updated"}
 
 @router.post("/forgot-password", status_code=status.HTTP_200_OK)
-async def forgot_password(
+def forgot_password(
     body: ForgotPasswordRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     limit_forgot_password(request, body.email)
-    await request_password_reset(db, body.email)
+    request_password_reset(db, body.email, background_tasks)
     # Immer 200, egal ob E-Mail existiert oder nicht
     return {"message": "If the account exists, a reset email has been sent."}
 @router.post("/reset-password", status_code=status.HTTP_200_OK)

@@ -6,6 +6,7 @@ damit kein SMTP-Server kontaktiert wird.
 """
 
 import pytest
+from fastapi import BackgroundTasks
 
 from tests.fakes.fake_email_sender import FakeEmailSender
 
@@ -25,6 +26,14 @@ def fake_email(monkeypatch):
     return fake
 
 
+async def _request_reset(db_session, email):
+    from app.services.auth.auth_service import request_password_reset
+
+    background_tasks = BackgroundTasks()
+    request_password_reset(db_session, email, background_tasks)
+    await background_tasks()
+
+
 # ---------------------------------------------------------------------------
 # request_password_reset – E-Mail wird korrekt versendet
 # ---------------------------------------------------------------------------
@@ -33,10 +42,8 @@ async def test_request_password_reset_sends_email_to_correct_recipient(
     db_session, user_factory, fake_email
 ):
     """Eine Reset-E-Mail wird an die E-Mail-Adresse des Users gesendet."""
-    from app.services.auth.auth_service import request_password_reset
-
     user = user_factory()
-    await request_password_reset(db_session, user.email)
+    await _request_reset(db_session, user.email)
 
     assert fake_email.called_once(), "Es wurde nicht genau eine E-Mail gesendet."
     to, _token = fake_email.last_call()
@@ -47,11 +54,10 @@ async def test_request_password_reset_token_is_passed_to_email(
     db_session, user_factory, fake_email
 ):
     """Der Token aus der Datenbank wird unverändert an send_reset_email übergeben."""
-    from app.services.auth.auth_service import request_password_reset
     from app.models.sql_models import PasswordResetToken
 
     user = user_factory()
-    await request_password_reset(db_session, user.email)
+    await _request_reset(db_session, user.email)
 
     _to, email_token = fake_email.last_call()
 
@@ -72,9 +78,7 @@ async def test_request_password_reset_unknown_email_sends_no_email(
     db_session, fake_email
 ):
     """Bei unbekannter E-Mail wird keine E-Mail gesendet (kein User-Enumeration-Leak)."""
-    from app.services.auth.auth_service import request_password_reset
-
-    await request_password_reset(db_session, "nobody@example.invalid")
+    await _request_reset(db_session, "nobody@example.invalid")
 
     assert fake_email.was_not_called(), "Es wurde eine E-Mail an eine unbekannte Adresse gesendet."
 
@@ -83,17 +87,16 @@ async def test_request_password_reset_unknown_email_sends_no_email(
 # request_password_reset – Fehler beim E-Mail-Versand
 # ---------------------------------------------------------------------------
 
-async def test_request_password_reset_email_failure_propagates(
-    db_session, user_factory, fake_email
+async def test_request_password_reset_email_failure_is_logged(
+    db_session, user_factory, fake_email, caplog
 ):
-    """Ein Fehler im E-Mail-Versand wird nach oben weitergegeben."""
-    from app.services.auth.auth_service import request_password_reset
-
+    """Ein Fehler im E-Mail-Versand steht im Log und bricht nichts ab."""
     fake_email.set_failure(RuntimeError("SMTP nicht erreichbar"))
     user = user_factory()
 
-    with pytest.raises(RuntimeError, match="SMTP nicht erreichbar"):
-        await request_password_reset(db_session, user.email)
+    await _request_reset(db_session, user.email)
+
+    assert "SMTP nicht erreichbar" in caplog.text
 
 
 # ---------------------------------------------------------------------------

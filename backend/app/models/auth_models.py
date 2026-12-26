@@ -1,9 +1,14 @@
-from pydantic import BaseModel, EmailStr, Field
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from uuid import UUID
 
+LowercaseEmail = Annotated[EmailStr, AfterValidator(str.lower)]
+
+
 class UserCreate(BaseModel):
-    username: str
-    email: EmailStr
+    username: str = Field(..., max_length=100, pattern=r"\S")
+    email: LowercaseEmail
     password: str = Field(..., min_length=8)
 
 class UserLogin(BaseModel):
@@ -27,7 +32,8 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(..., min_length=8)
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: LowercaseEmail
+
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str = Field(..., min_length=8)

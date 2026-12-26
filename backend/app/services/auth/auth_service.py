@@ -1,26 +1,45 @@
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
-from datetime import datetime, timedelta, timezone
+import logging
 import secrets
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
+from fastapi import BackgroundTasks, HTTPException, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from ...models.sql_models import User, PasswordResetToken
 from ...models.auth_models import UserCreate, UserLogin
 from ...core.auth_utils import (
     hash_password,
     verify_password,
-    create_access_token,
+    create_user_token,
 )
 from ...core.email_utils import send_reset_email
 
-def register_user(db: Session, req: UserCreate) -> User:
+logger = logging.getLogger(__name__)
 
-    existing_username = (
-        db.query(User)
-        .filter(User.username == req.username)
-        .first()
-    )
+MAX_PASSWORD_BYTES = 72  # bcrypt ignoriert alles danach
 
-    if existing_username:
+
+def _hash_new_password(password: str) -> str:
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "message": f"Password must not exceed {MAX_PASSWORD_BYTES} bytes",
+                "code": "auth_password_too_long",
+            },
+        )
+    return hash_password(password)
+
+
+def _find_user_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(func.lower(User.email) == email).first()
+
+
+def _ensure_account_is_available(db: Session, req: UserCreate) -> None:
+    if db.query(User).filter(User.username == req.username).first():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
@@ -29,13 +48,7 @@ def register_user(db: Session, req: UserCreate) -> User:
             },
         )
 
-    existing_email = (
-        db.query(User)
-        .filter(User.email == req.email)
-        .first()
-    )
-
-    if existing_email:
+    if _find_user_by_email(db, req.email):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
@@ -44,14 +57,24 @@ def register_user(db: Session, req: UserCreate) -> User:
             },
         )
 
+
+def register_user(db: Session, req: UserCreate) -> User:
+    _ensure_account_is_available(db, req)
+
     user = User(
         username=req.username,
         email=req.email,
-        password_hash=hash_password(req.password),
+        password_hash=_hash_new_password(req.password),
     )
 
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Eine gleichzeitige Registrierung war schneller.
+        db.rollback()
+        _ensure_account_is_available(db, req)
+        raise
     db.refresh(user)
 
     return user
@@ -81,11 +104,7 @@ def login_user(db: Session, req: UserLogin) -> str:
             },
         )
 
-    token = create_access_token(
-        {"sub": str(user.id)}
-    )
-
-    return token
+    return create_user_token(user)
 
 def change_user_password(db: Session, user: User, current_password: str, new_password: str,) -> None:
     if not verify_password(current_password, user.password_hash):
@@ -96,17 +115,33 @@ def change_user_password(db: Session, user: User, current_password: str, new_pas
                 "code": "auth_current_password_incorrect",
             },
         )
-    user.password_hash = hash_password(new_password)
+    user.password_hash = _hash_new_password(new_password)
+    _invalidate_reset_links(db, user.id)
     db.commit()
     db.refresh(user)
 
-async def request_password_reset(db: Session, email: str) -> None:
-    user = db.query(User).filter(User.email == email).first()
+
+def _invalidate_reset_links(db: Session, user_id: UUID) -> None:
+    db.query(PasswordResetToken).filter(PasswordResetToken.user_id == user_id).update(
+        {PasswordResetToken.used: True}, synchronize_session=False,
+    )
+
+
+async def _send_reset_email(email: str, token: str) -> None:
+    try:
+        await send_reset_email(email, token)
+    except Exception:
+        logger.exception("Sending the password reset email failed")
+
+
+def request_password_reset(db: Session, email: str, background_tasks: BackgroundTasks) -> None:
+    user = _find_user_by_email(db, email)
     # Immer gleiches Verhalten nach außen (kein User-Enumeration-Leak)
     if not user:
         return
     raw_token = secrets.token_urlsafe(32)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    _invalidate_reset_links(db, user.id)
     reset_entry = PasswordResetToken(
         user_id=user.id,
         token=raw_token,
@@ -115,12 +150,14 @@ async def request_password_reset(db: Session, email: str) -> None:
     )
     db.add(reset_entry)
     db.commit()
-    await send_reset_email(user.email, raw_token)
+    # Erst nach der Antwort senden, damit Dauer und Fehler das Konto nicht verraten.
+    background_tasks.add_task(_send_reset_email, user.email, raw_token)
 
 def reset_password_with_token(db: Session, token: str, new_password: str) -> None:
     reset_entry = (
         db.query(PasswordResetToken)
         .filter(PasswordResetToken.token == token)
+        .with_for_update()
         .first()
     )
     if not reset_entry:
@@ -144,6 +181,6 @@ def reset_password_with_token(db: Session, token: str, new_password: str) -> Non
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid reset token",
         )
-    user.password_hash = hash_password(new_password)
-    reset_entry.used = True
+    user.password_hash = _hash_new_password(new_password)
+    _invalidate_reset_links(db, user.id)
     db.commit()

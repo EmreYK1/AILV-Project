@@ -8,7 +8,7 @@ MAX_EXTRACTED_TEXT_LENGTH = 5000
 def _normalize_extracted_text(text: str) -> str:
     # PDF extraction can introduce many layout line breaks/spaces.
     # We normalize whitespace so the 5000-char limit reflects content better.
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text.replace("\x00", "")).strip()
 
 
 def extract_text_from_pdf(data: bytes, filename: str = "upload.pdf") -> tuple[str, bool]:

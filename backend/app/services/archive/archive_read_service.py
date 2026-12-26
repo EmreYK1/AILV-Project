@@ -62,13 +62,13 @@ def get_all_finalized_topics(
             )
 
         if q and q.strip():
-            term = f"%{q.strip()}%"
+            term = q.strip()
             query = query.filter(
                 or_(
-                    GenerationRequest.topic.ilike(term),
-                    Question.stem.ilike(term),
-                    Question.answer.ilike(term),
-                    Question.rationale.ilike(term),
+                    GenerationRequest.topic.icontains(term, autoescape=True),
+                    Question.stem.icontains(term, autoescape=True),
+                    Question.answer.icontains(term, autoescape=True),
+                    Question.rationale.icontains(term, autoescape=True),
                 )
             )
 

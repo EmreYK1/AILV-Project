@@ -1,5 +1,8 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta
 from typing import Optional
+from uuid import UUID
 
 from passlib.context import CryptContext
 from jose import jwt, JWTError
@@ -41,6 +44,19 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     )
 
 
+def _password_fingerprint(user: User) -> str:
+    return hmac.new(
+        settings.jwt_secret_key.encode(), user.password_hash.encode(), hashlib.sha256,
+    ).hexdigest()
+
+
+def create_user_token(user: User, expires_delta: Optional[timedelta] = None) -> str:
+    # Der Fingerabdruck ändert sich mit dem Passwort und beendet damit ältere Anmeldungen.
+    return create_access_token(
+        {"sub": str(user.id), "pwd": _password_fingerprint(user)}, expires_delta,
+    )
+
+
 def get_current_user(token=Depends(security), db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(
@@ -49,17 +65,15 @@ def get_current_user(token=Depends(security), db: Session = Depends(get_db)):
             algorithms=[settings.jwt_algorithm],
         )
 
-        user_id: str = payload.get("sub")
+        user_id = UUID(payload["sub"])
+        fingerprint = payload["pwd"]
 
-        if user_id is None:
-            raise HTTPException(status_code=401)
-
-    except JWTError:
+    except (JWTError, KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid authentication")
 
     user = db.query(User).filter(User.id == user_id).first()
 
-    if user is None:
-        raise HTTPException(status_code=401)
+    if user is None or not hmac.compare_digest(fingerprint, _password_fingerprint(user)):
+        raise HTTPException(status_code=401, detail="Invalid authentication")
 
     return user

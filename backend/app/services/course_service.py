@@ -2,6 +2,7 @@
 from typing import List
 from uuid import UUID
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.course_models import (
@@ -13,6 +14,13 @@ from ..models.course_models import (
     QuestionCoursesAssignmentResponse,
 )
 from ..persistence import course_repo
+
+
+def _name_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A course with this name already exists",
+    )
 
 
 def list_courses(db: Session, user_id: UUID) -> List[CourseResponse]:
@@ -35,12 +43,14 @@ def create_course(
 ) -> CourseResponse:
     existing = course_repo.get_course_by_name_and_user(db, payload.name, user_id)
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A course with this name already exists",
-        )
+        raise _name_conflict()
 
-    course = course_repo.create_course(db, user_id, payload.name)
+    try:
+        course = course_repo.create_course(db, user_id, payload.name)
+    except IntegrityError:
+        # Eine gleichzeitige Anfrage hat denselben Namen zuerst gespeichert.
+        db.rollback()
+        raise _name_conflict()
     return CourseResponse(
         id=course.id,
         name=course.name,
@@ -80,12 +90,14 @@ def update_course(
         db, payload.name, user_id, exclude_id=course_id
     )
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A course with this name already exists",
-        )
+        raise _name_conflict()
 
-    course = course_repo.update_course(db, course, payload.name)
+    try:
+        course = course_repo.update_course(db, course, payload.name)
+    except IntegrityError:
+        # Eine gleichzeitige Anfrage hat denselben Namen zuerst gespeichert.
+        db.rollback()
+        raise _name_conflict()
     question_count = course_repo.get_course_question_count(db, course.id)
     return CourseResponse(
         id=course.id,

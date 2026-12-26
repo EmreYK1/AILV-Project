@@ -13,17 +13,17 @@ MAX_PDF_SIZE = MAX_PDF_SIZE_MB * 1024 * 1024
 PDF_MAGIC_BYTES = b"%PDF"
 
 @router.post("/pdf", response_model=PDFUploadResponse)
-async def upload_pdf(
+def upload_pdf(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ):
-    data = await file.read()
+    if file.size is not None and file.size > MAX_PDF_SIZE:
+        raise UploadFileTooLargeError(MAX_PDF_SIZE_MB)
+
+    data = file.file.read()
 
     if not data.startswith(PDF_MAGIC_BYTES):
         raise UploadInvalidTypeError()
-
-    if len(data) > MAX_PDF_SIZE:
-        raise UploadFileTooLargeError(MAX_PDF_SIZE_MB)
 
     text, was_truncated = extract_text_from_pdf(data, filename=file.filename or "upload.pdf")
 

@@ -77,7 +77,7 @@ def two_users(client, user_factory, test_password):
 @pytest.fixture
 def auth_headers():
     def _headers(user):
-        from app.core.auth_utils import create_access_token
-        token = create_access_token({'sub': str(user.id)})
+        from app.core.auth_utils import create_user_token
+        token = create_user_token(user)
         return {'Authorization': f'Bearer {token}'}
     return _headers

@@ -1,11 +1,12 @@
 import logging
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from .config import settings
 from .core.exceptions import (AppError)
+from .core.input_checks import reject_nul_characters
 from .api.routes_generate import router as generate_router
 from .api.routes_archive import router as archive_router
 from .api.routes_archive_extend import router as archive_extend_router
@@ -31,6 +32,7 @@ app = FastAPI(
     description="Backend-Service für die AI-LV Projektarchitektur",
     docs_url="/docs" if settings.enable_docs else None,
     redoc_url="/redoc" if settings.enable_docs else None,
+    dependencies=[Depends(reject_nul_characters)],
 )
 
 # CORS-Konfiguration: erlaubt Aufrufe vom Vite-Frontend auf Port 3000/5173

@@ -1,12 +1,12 @@
 import pytest
 from uuid import uuid4
 
-from app.core.auth_utils import create_access_token
+from app.core.auth_utils import create_user_token
 from app.models.sql_models import Course, GenerationRequest, Question, QuestionCourse
 
 
 def _auth_headers(user):
-    token = create_access_token({"sub": str(user.id)})
+    token = create_user_token(user)
     return {"Authorization": f"Bearer {token}"}
 
 

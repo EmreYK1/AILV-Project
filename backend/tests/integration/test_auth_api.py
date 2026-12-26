@@ -132,7 +132,7 @@ def test_archive_rejects_invalid_authentication_without_leaking_data(
     token_case, expected_status, detail,
 ):
     # Import after the client fixture has installed the test configuration.
-    from app.core.auth_utils import create_access_token
+    from app.core.auth_utils import create_user_token
 
     topic = "Vertraulicher Archivinhalt"
     archive = finalized_archive_factory(test_user, topic=topic)
@@ -157,9 +157,7 @@ def test_archive_rejects_invalid_authentication_without_leaking_data(
         headers = {"Authorization": f"Bearer {token}"}
     elif token_case == "expired":
         # Correctly signed for an existing user, but already expired; no sleep.
-        token = create_access_token(
-            {"sub": str(test_user.id)}, expires_delta=timedelta(minutes=-1),
-        )
+        token = create_user_token(test_user, expires_delta=timedelta(minutes=-1))
         headers = {"Authorization": f"Bearer {token}"}
 
     response = client.get("/api/archive/topics", headers=headers)

@@ -16,8 +16,22 @@ from ...persistence.question_repo import (
     add_final_question,
     delete_generated_questions_by_request,
 )
-from ...core.exceptions import FinalizeStateError
+from ...core.exceptions import ContentValidationError, FinalizeStateError
 from ..course_service import ensure_courses_belong_to_user
+from ..validators.content_validator import validate_question
+
+QUESTION_FIELDS = (
+    "type", "difficulty", "stem", "choices", "correct_index", "correct_indices", "answer", "rationale",
+)
+
+
+def _ensure_valid(question: Question) -> None:
+    try:
+        validate_question(
+            {field: getattr(question, field) for field in QUESTION_FIELDS}, label="Question",
+        )
+    except ContentValidationError as e:
+        raise HTTPException(422, {"message": e.detail, "code": "question_invalid"}) from e
 
 
 def persist_final_questions(
@@ -42,7 +56,7 @@ def persist_final_questions(
     for q in selections:
         gq = gq_map.get(q.generated_question_id)
         if not gq:
-            continue
+            raise HTTPException(422, "A selected question does not belong to this request.")
 
         new_stem = q.stem if q.stem is not None else gq.stem
         new_choices = q.choices if q.choices is not None else gq.choices
@@ -85,6 +99,7 @@ def persist_final_questions(
             rationale=new_rationale,
             fact_check=final_fact_check,
         )
+        _ensure_valid(question)
         add_final_question(db, question)
         new_questions.append(question)
 

@@ -1,6 +1,13 @@
+import { ERROR_CODE_MESSAGES } from '../error-handling/errorCodes';
 import type { RegisterFormValues, RegisterValidationErrors } from '../types/auth';
 
 export const REGISTER_PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_BYTES = 72;
+const USERNAME_MAX_LENGTH = 100;
+
+export function isPasswordTooLong(password: string): boolean {
+  return new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES;
+}
 
 function isEmailFormatValid(email: string): boolean {
   const trimmedEmail = email.trim();
@@ -17,6 +24,8 @@ export function validateRegisterForm(
 
   if (!values.username.trim()) {
     errors.username = 'Bitte geben Sie einen Benutzernamen ein.';
+  } else if (values.username.length > USERNAME_MAX_LENGTH) {
+    errors.username = `Der Benutzername darf höchstens ${USERNAME_MAX_LENGTH} Zeichen lang sein.`;
   }
 
   if (!values.email.trim()) {
@@ -29,6 +38,8 @@ export function validateRegisterForm(
     errors.password = 'Bitte geben Sie ein Passwort ein.';
   } else if (values.password.length < REGISTER_PASSWORD_MIN_LENGTH) {
     errors.password = `Das Passwort muss mindestens ${REGISTER_PASSWORD_MIN_LENGTH} Zeichen lang sein.`;
+  } else if (isPasswordTooLong(values.password)) {
+    errors.password = ERROR_CODE_MESSAGES.auth_password_too_long;
   }
 
   if (!values.confirmPassword) {

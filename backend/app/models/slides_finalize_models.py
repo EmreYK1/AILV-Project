@@ -1,13 +1,15 @@
-from typing import List
+from typing import Annotated, List
 from uuid import UUID
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from .slides_models import SlideDraft
 
 
 class FinalizeSlidesRequest(BaseModel):
     request_id: UUID
-    name: str = Field(..., min_length=3, description="Name des Folien-Decks")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)] = Field(
+        ..., description="Name des Folien-Decks",
+    )
     slides: list[SlideDraft] | None = Field(
         None, description="Bearbeitete Folien; ohne Angabe werden die Entwürfe gespeichert",
     )

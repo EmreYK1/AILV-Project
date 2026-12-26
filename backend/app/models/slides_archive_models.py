@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class DeckSlideItem(BaseModel):
@@ -52,7 +52,14 @@ class SlideUpdateItem(BaseModel):
     examples: list[str] = Field(default_factory=list)
 
 class DeckUpdateRequest(BaseModel):
-    slides: list[SlideUpdateItem] = Field(default_factory=list)
+    slides: list[SlideUpdateItem] = Field(min_length=1)
+
+    @field_validator("slides")
+    @classmethod
+    def _positions_are_unique(cls, slides: list[SlideUpdateItem]) -> list[SlideUpdateItem]:
+        if len({slide.position for slide in slides}) != len(slides):
+            raise ValueError("Slide positions must be unique.")
+        return slides
 
 
 class DeckCoursesAssignmentRequest(BaseModel):

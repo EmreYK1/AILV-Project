@@ -1,5 +1,6 @@
 import type { ResetPasswordFormValues, ResetPasswordValidationErrors } from '../types/auth';
-import { REGISTER_PASSWORD_MIN_LENGTH } from './registerValidator';
+import { ERROR_CODE_MESSAGES } from '../error-handling/errorCodes';
+import { isPasswordTooLong, REGISTER_PASSWORD_MIN_LENGTH } from './registerValidator';
 
 export function validateResetPasswordForm(
   values: ResetPasswordFormValues
@@ -10,6 +11,8 @@ export function validateResetPasswordForm(
     errors.newPassword = 'Bitte geben Sie ein neues Passwort ein.';
   } else if (values.newPassword.length < REGISTER_PASSWORD_MIN_LENGTH) {
     errors.newPassword = `Das Passwort muss mindestens ${REGISTER_PASSWORD_MIN_LENGTH} Zeichen lang sein.`;
+  } else if (isPasswordTooLong(values.newPassword)) {
+    errors.newPassword = ERROR_CODE_MESSAGES.auth_password_too_long;
   }
 
   if (!values.confirmPassword) {
