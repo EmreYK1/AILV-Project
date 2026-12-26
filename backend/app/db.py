@@ -1,6 +1,7 @@
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg2://postgres:postgres@db:5432/aildb")
 
@@ -10,6 +11,9 @@ engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 JobSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Jeder laufende Job belegt eine Verbindung; sie sollen den Pool der Anfragen nicht verkleinern.
+job_lock_engine = create_engine(DATABASE_URL, poolclass=NullPool, isolation_level="AUTOCOMMIT")
 
 def get_db():
     db = SessionLocal()

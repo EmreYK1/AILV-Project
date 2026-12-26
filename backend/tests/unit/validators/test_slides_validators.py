@@ -343,6 +343,12 @@ class TestSlidesImproveValidator:
         with pytest.raises(SlidesImproveValidationError, match="examples"):
             validate_slides_improve(imp, orig)
 
+    def test_examples_null_raises(self):
+        imp = self._improved()
+        imp[1]["examples"] = None
+        with pytest.raises(SlidesImproveValidationError, match="must be array"):
+            validate_slides_improve(imp, self._original())
+
 
 # ---------------------------------------------------------------------------
 # Freitext-Modus

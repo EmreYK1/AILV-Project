@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional
 from .generate_models import Language
+from .slides_models import DEFAULT_CONTENT_MODE, ContentMode
 
 
 class PromptPreviewRequest(BaseModel):
@@ -17,6 +18,7 @@ class PromptPreviewRequest(BaseModel):
 
     # slides-spezifisch
     slide_count: Optional[int] = Field(10, ge=1, le=100)
+    content_mode: ContentMode = DEFAULT_CONTENT_MODE
 
     # gemeinsam optional
     context_text: Optional[str] = None

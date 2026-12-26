@@ -1,6 +1,7 @@
 # backend\app\api\routes_archive.py
 # API-Endpunkte für das Archiv finalisierter Fragen
 
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -27,6 +28,8 @@ from ..services.archive.archive_read_service import (
 from ..services.archive.archive_update_service import update_questions_for_request
 from ..core.auth_utils import get_current_user
 from ..db import get_db
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -125,7 +128,8 @@ def update_archive_questions_endpoint(
         return update_questions_for_request(db, generation_request, payload.questions)
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
+        logger.exception("Updating archive questions of request %s failed", request_id)
         raise HTTPException(status_code=500, detail="Failed to update archive questions")
 
 @router.delete("/archive/{request_id}", response_model=ArchiveDeleteResponse)

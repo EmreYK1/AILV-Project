@@ -157,10 +157,11 @@ async def test_batch_runner_error_marks_job_failed_via_api(
     body = response.json()
     assert body["status"] == "failed"
     assert body["status"] != "running"
-    assert body["error_message"] == "Batch Runner ist ausgefallen"
+    assert "unerwarteter Fehler" in body["error_message"]
+    assert "Batch Runner" not in body["error_message"]
     assert body["result_data"] is None
     assert UUID(body["job_id"]) == job_id
 
     stored = _stored(db_session, job_id)
     assert stored.status == "failed"
-    assert stored.error_message == "Batch Runner ist ausgefallen"
+    assert stored.error_message == body["error_message"]

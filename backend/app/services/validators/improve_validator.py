@@ -1,4 +1,5 @@
-from ...core.exceptions import ImproveValidationError
+from ...core.exceptions import ContentValidationError, ImproveValidationError
+from .content_validator import validate_content
 
 def validate_improve(improved, original):
     if not isinstance(improved, list):
@@ -27,27 +28,7 @@ def validate_improve(improved, original):
                     f"Item {i} field '{key}' must not change during improve"
                 )
 
-        # Grundlegende Textfelder prüfen
-        if "stem" in new and not isinstance(new["stem"], str):
-            raise ImproveValidationError(
-                f"Item {i} field 'stem' must be string"
-            )
-
-        if "rationale" in new and not isinstance(new["rationale"], str):
-            raise ImproveValidationError(
-                f"Item {i} field 'rationale' must be string"
-            )
-
-        # correct_indices bei MCQ-Typen prüfen: muss Liste bleiben, darf sich ändern (Verbesserung erlaubt)
-        if old.get("type") == "MCQ" and "correct_indices" in new:
-            if not isinstance(new["correct_indices"], list):
-                raise ImproveValidationError(
-                    f"Item {i} field 'correct_indices' must be a list"
-                )
-
-        # correct_index bei SCQ/TRUE_FALSE prüfen: muss Integer bleiben
-        if old.get("type") in ("SCQ", "TRUE_FALSE") and "correct_index" in new:
-            if not isinstance(new["correct_index"], int):
-                raise ImproveValidationError(
-                    f"Item {i} field 'correct_index' must be an integer"
-                )
+    try:
+        validate_content(improved, expected_count=len(original))
+    except ContentValidationError as e:
+        raise ImproveValidationError(e.detail) from e

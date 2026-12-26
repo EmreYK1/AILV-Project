@@ -110,12 +110,16 @@ def block_real_io(monkeypatch):
     monkeypatch.setattr(psycopg2, "connect", blocked)
 
 
-@pytest.fixture(params=["malformed_json", "empty_response", "validation"])
+@pytest.fixture(params=["malformed_json", "empty_response", "wrong_structure", "validation"])
 def invalid_answer(request, question_stage):
     if request.param == "malformed_json":
         return "not json", LLMJSONError, "Expecting value (line 1)"
     if request.param == "empty_response":
         return "", LLMJSONError, "LLM returned empty response"
+    if request.param == "wrong_structure":
+        names = {"SKELETON": "Skeleton", "CONTENT": "Content", "IMPROVE": "Improved content"}
+        message = f"{names[question_stage.name]} must be a JSON array"
+        return "5", question_stage.validation_error, message
     return (
         json.dumps(question_stage.invalid),
         question_stage.validation_error,

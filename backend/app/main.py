@@ -2,6 +2,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from .config import settings
 from .core.exceptions import (AppError)
@@ -19,6 +20,7 @@ from .api.routes_export import router as export_router
 from .api.routes_archive_export import router as archive_export_router
 from .api.routes_courses import router as courses_router
 from .api.routes_evaluation import router as evaluation_router
+from .services.job_recovery import fail_interrupted_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +44,13 @@ app.add_middleware(
 )
 
 @app.on_event("startup")
-async def startup_check():
+def startup_check():
     if not settings.openai_api_key:
         logger.warning("OPENAI_API_KEY missing; OpenAI generation unavailable.")
+    try:
+        fail_interrupted_jobs()
+    except SQLAlchemyError:
+        logger.exception("Interrupted jobs could not be checked")
 
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError):

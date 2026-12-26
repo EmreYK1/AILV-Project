@@ -24,6 +24,8 @@ def app(monkeypatch):
     def no_database():
         pytest.fail("Für Datenbank-Endpunkte die Fixture 'client' verwenden.")
 
+    monkeypatch.setattr("app.main.fail_interrupted_jobs", lambda: None)
+
     from app.core.rate_limiter import reset_limits
     reset_limits()
 

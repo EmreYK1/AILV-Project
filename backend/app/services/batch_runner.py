@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from uuid import UUID
 
@@ -13,11 +14,17 @@ from ..models.slides_models import SlidesGenerateRequest
 from .generation.orchestrator import generate_questions
 from .generation.slides_orchestrator import generate_slides, generate_slides_outline
 
+logger = logging.getLogger(__name__)
+
 BATCH_RETRY_MAX = 3
 
 
 class JobCancelledError(Exception):
     pass
+
+
+class BatchFailedError(Exception):
+    """Ein Batch ist in allen Versuchen gescheitert; der letzte Fehler steht in __cause__."""
 
 
 # Verhindert, dass ein Custom Prompt mit fest eingebautem count bei Mehrfach-Batches falsche Mengen vorgibt.
@@ -127,6 +134,7 @@ async def run_question_batches(
                 if before_write is not None or isinstance(e, SQLAlchemyError):
                     db.rollback()
                 last_error = e
+                logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
 
                 if attempt < BATCH_RETRY_MAX:
                     write_batch_status(
@@ -142,7 +150,7 @@ async def run_question_batches(
                 break
 
         if last_error is not None:
-            raise Exception(
+            raise BatchFailedError(
                 f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
                 f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(last_error)}"
             ) from last_error
@@ -246,6 +254,7 @@ async def run_slide_batches(
                 if isinstance(e, SQLAlchemyError):
                     db.rollback()
                 last_error = e
+                logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
 
                 if attempt < BATCH_RETRY_MAX:
                     update_job(
@@ -262,7 +271,7 @@ async def run_slide_batches(
                 break
 
         if last_error is not None:
-            raise Exception(
+            raise BatchFailedError(
                 f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
                 f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(last_error)}"
             ) from last_error

@@ -105,7 +105,8 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
 
     async def test_failure_reaches_job_status(self):
         failing_runner = AsyncMock(side_effect=LLMAPIError("Ollama ist nicht erreichbar."))
-        with patch.object(job_runner, "ensure_job_not_cancelled"),              patch.object(job_runner, "update_job") as update:
+        with patch.object(job_runner, "ensure_job_not_cancelled"), \
+             patch.object(job_runner, "discard_partial_results"),              patch.object(job_runner, "update_job") as update:
             await job_runner.run_questions_job(
                 uuid4(), {"topic": "Datenbanken", "provider": "ollama"}, uuid4(),
                 session_factory=Mock, question_batch_runner=failing_runner,

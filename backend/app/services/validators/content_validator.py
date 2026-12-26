@@ -1,7 +1,11 @@
 from ...core.exceptions import ContentValidationError
 
-ALLOWED_TYPES = {"SCQ", "MCQ", "SHORT_ANSWER", "TRUE_FALSE"}
-ALLOWED_DIFFICULTIES = {"easy", "medium", "hard"}
+ALLOWED_TYPES = ("SCQ", "MCQ", "SHORT_ANSWER", "TRUE_FALSE")
+ALLOWED_DIFFICULTIES = ("easy", "medium", "hard")
+
+
+def _is_filled_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def validate_content(data, expected_count: int):
@@ -36,6 +40,13 @@ def validate_content(data, expected_count: int):
                 f"Item {i} has invalid difficulty '{item['difficulty']}'"
             )
 
+        if not _is_filled_text(item["stem"]):
+            raise ContentValidationError(f"Item {i} field 'stem' must be a non-empty string")
+
+        for key in ("answer", "rationale"):
+            if item.get(key) is not None and not isinstance(item[key], str):
+                raise ContentValidationError(f"Item {i} field '{key}' must be string")
+
         qtype = item["type"]
 
         # SCQ und TRUE_FALSE: choices + genau 1 correct_index
@@ -48,7 +59,11 @@ def validate_content(data, expected_count: int):
                 raise ContentValidationError(
                     f"Item {i} ({qtype}) must have at least 2 choices"
                 )
-            if "correct_index" not in item or not isinstance(item["correct_index"], int):
+            if qtype == "TRUE_FALSE" and len(item["choices"]) != 2:
+                raise ContentValidationError(
+                    f"Item {i} (TRUE_FALSE) must have exactly 2 choices"
+                )
+            if type(item.get("correct_index")) is not int:
                 raise ContentValidationError(
                     f"Item {i} ({qtype}) must have integer 'correct_index'"
                 )
@@ -81,7 +96,7 @@ def validate_content(data, expected_count: int):
                 )
             seen_indices: set[int] = set()
             for idx in item["correct_indices"]:
-                if not isinstance(idx, int) or not (0 <= idx < len(item["choices"])):
+                if type(idx) is not int or not (0 <= idx < len(item["choices"])):
                     raise ContentValidationError(
                         f"Item {i} (MCQ) has invalid entry in 'correct_indices': {idx}"
                     )
@@ -101,3 +116,10 @@ def validate_content(data, expected_count: int):
                 raise ContentValidationError(
                     f"Item {i} (SHORT_ANSWER) must not have 'correct_indices'"
                 )
+            if not _is_filled_text(item.get("answer")):
+                raise ContentValidationError(
+                    f"Item {i} (SHORT_ANSWER) must have a non-empty 'answer'"
+                )
+
+        if qtype != "SHORT_ANSWER" and not all(map(_is_filled_text, item["choices"])):
+            raise ContentValidationError(f"Item {i} ({qtype}) has an empty or non-text choice")

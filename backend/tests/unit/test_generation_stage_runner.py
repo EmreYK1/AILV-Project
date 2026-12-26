@@ -20,7 +20,7 @@ from fakes.fake_stage_runner import FakeStageRunner
 
 
 SKELETON = [{"id": "question-1", "type": "SHORT_ANSWER", "difficulty": "easy"}]
-QUESTIONS = [{**SKELETON[0], "stem": "Was ist eine Tabelle?"}]
+QUESTIONS = [{**SKELETON[0], "stem": "Was ist eine Tabelle?", "answer": "Eine Sammlung von Datensätzen."}]
 OUTLINE = [
     {"position": 1, "slide_type": "title", "title": "Datenbanken"},
     {"position": 2, "slide_type": "closing", "title": "Zusammenfassung"},

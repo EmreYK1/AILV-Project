@@ -124,15 +124,15 @@ def validate_slides_improve(
         old_examples = old_item.get("examples", [])
         new_examples = new_item.get("examples", [])
 
+        if not isinstance(new_examples, list):
+            raise SlidesImproveValidationError(
+                f"Item {i} has invalid 'examples' (must be array)."
+            )
+
         if isinstance(old_examples, list) and len(old_examples) >= 1 and len(new_examples) == 0:
             raise SlidesImproveValidationError(
                 f"Item {i} removed all examples. The improve stage must preserve "
                 f"existing examples (refine wording only, do not delete them)."
-            )
-
-        if not isinstance(new_examples, list):
-            raise SlidesImproveValidationError(
-                f"Item {i} has invalid 'examples' (must be array)."
             )
 
         if slide_type in ("title", "closing") and len(new_examples) > 0:

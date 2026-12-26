@@ -11,9 +11,31 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
-from app.services.job_runner import run_questions_job, run_slides_job
+from app.core.exceptions import ContentValidationError, LLMAPIError
+from app.services.batch_runner import BatchFailedError
+from app.services.job_runner import job_error_message, run_questions_job, run_slides_job
 from fakes.fake_session_factory import FakeSessionFactory
+
+
+UNEXPECTED_ERROR = (
+    "Bei der Generierung ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut."
+)
+
+
+@pytest.mark.parametrize("cause, expected", [
+    (LLMAPIError("Das KI-Modell ist überlastet.", detail="503 upstream"), "Das KI-Modell ist überlastet."),
+    (HTTPException(422, "Dieses Modell ist nicht freigegeben."), "Dieses Modell ist nicht freigegeben."),
+    (ContentValidationError("Item 0 missing field 'stem'"), "kein brauchbares Ergebnis"),
+    (KeyError("intern"), UNEXPECTED_ERROR),
+])
+def test_job_error_message_hides_technical_text(cause, expected):
+    failed_batch = BatchFailedError("Batch 1 von 2 konnte nicht abgeschlossen werden")
+    failed_batch.__cause__ = cause
+
+    assert expected in job_error_message(cause)
+    assert job_error_message(failed_batch) == job_error_message(cause)
 
 
 # ---------------------------------------------------------------------------
@@ -200,9 +222,9 @@ async def test_questions_job_success_closes_session(
 # ---------------------------------------------------------------------------
 
 async def test_questions_job_batch_error_sets_failed_status(
-    job_id, user_id, db, session_factory
+    job_id, user_id, db, session_factory, caplog
 ):
-    """Exception im Batch Runner → status=failed mit Fehlermeldung."""
+    """Exception im Batch Runner → status=failed; der technische Text steht nur im Log."""
     job = _make_job()
     db.query.return_value.filter.return_value.first.return_value = job
 
@@ -218,7 +240,8 @@ async def test_questions_job_batch_error_sets_failed_status(
     )
 
     assert job.status == "failed"
-    assert "LLM nicht erreichbar" in job.error_message
+    assert job.error_message == UNEXPECTED_ERROR
+    assert "LLM nicht erreichbar" in caplog.text
 
 
 async def test_questions_job_batch_error_closes_session(
@@ -363,9 +386,9 @@ async def test_slides_job_success_closes_session(
 # ---------------------------------------------------------------------------
 
 async def test_slides_job_batch_error_sets_failed_status(
-    job_id, user_id, db, session_factory
+    job_id, user_id, db, session_factory, caplog
 ):
-    """Exception im Folien-Batch Runner → status=failed mit Fehlermeldung."""
+    """Exception im Folien-Batch Runner → status=failed; der technische Text steht nur im Log."""
     job = _make_job()
     db.query.return_value.filter.return_value.first.return_value = job
 
@@ -380,7 +403,8 @@ async def test_slides_job_batch_error_sets_failed_status(
     )
 
     assert job.status == "failed"
-    assert "Slide-Fehler" in job.error_message
+    assert job.error_message == UNEXPECTED_ERROR
+    assert "Slide-Fehler" in caplog.text
 
 
 async def test_slides_job_batch_error_closes_session(

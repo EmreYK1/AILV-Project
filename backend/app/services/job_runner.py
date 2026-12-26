@@ -1,18 +1,70 @@
+import logging
 from collections.abc import Callable
 from uuid import UUID
 
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from ..core.exceptions import (
+    ContentValidationError,
+    ImproveValidationError,
+    LLMAPIError,
+    LLMJSONError,
+    SkeletonValidationError,
+    SlideOutlineValidationError,
+    SlidesContentValidationError,
+    SlidesImproveValidationError,
+)
 from ..db import JobSessionLocal
+from ..persistence.job_lock import with_job_lock
 from ..persistence.job_repository import get_job, lock_collection_for_extension_job, update_job
+from ..persistence.question_repo import delete_generated_questions_by_request
+from ..persistence.slides_draft_repo import delete_generated_slides_by_request
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
 from .archive.draft_service import fail_extension_job
-from .batch_runner import run_question_batches, run_slide_batches, JobCancelledError
+from .batch_runner import BatchFailedError, JobCancelledError, run_question_batches, run_slide_batches
+
+logger = logging.getLogger(__name__)
+
+INVALID_ANSWER_ERRORS = (
+    LLMJSONError,
+    SkeletonValidationError,
+    ContentValidationError,
+    ImproveValidationError,
+    SlideOutlineValidationError,
+    SlidesContentValidationError,
+    SlidesImproveValidationError,
+)
+
+
+def job_error_message(error: Exception) -> str:
+    cause = error.__cause__ if isinstance(error, BatchFailedError) else error
+    if isinstance(cause, LLMAPIError):
+        return cause.message
+    if isinstance(cause, HTTPException):
+        return cause.detail
+    if isinstance(cause, INVALID_ANSWER_ERRORS):
+        return "Die KI hat auch nach mehreren Versuchen kein brauchbares Ergebnis geliefert. Bitte versuchen Sie es erneut."
+    return "Bei der Generierung ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut."
+
+
+def discard_partial_results(db: Session, job_id: UUID) -> None:
+    job = get_job(db, job_id)
+    if job is None or not job.result_data or "request_id" not in job.result_data:
+        return
+    request_id = UUID(job.result_data["request_id"])
+    delete_generated_questions_by_request(db, request_id)
+    delete_generated_slides_by_request(db, request_id)
+    db.commit()
+
 
 def ensure_job_not_cancelled(db, job_id: UUID) -> None:
     job = get_job(db, job_id)
     if job and job.status == "failed" and job.error_message == "Generierung wurde vom Nutzer abgebrochen.":
         raise JobCancelledError()
 
+@with_job_lock
 async def run_questions_job(
     job_id: UUID,
     request_data: dict,
@@ -73,21 +125,27 @@ async def run_questions_job(
             db.rollback()
             fail_extension_job(db, existing_request_id, user_id, job_id,
                                error_message="Nachgenerierung wurde beendet.")
-        return
+        else:
+            discard_partial_results(db, job_id)
     except Exception as e:
+        logger.exception("Job %s failed", job_id)
         db.rollback()
         if existing_request_id is not None:
-            fail_extension_job(db, existing_request_id, user_id, job_id, error_message=str(e))
+            fail_extension_job(
+                db, existing_request_id, user_id, job_id, error_message=job_error_message(e),
+            )
             return
         update_job(
             db,
             job_id,
             status="failed",
-            error_message=str(e),
+            error_message=job_error_message(e),
         )
+        discard_partial_results(db, job_id)
     finally:
         db.close()
 
+@with_job_lock
 async def run_slides_job(
     job_id: UUID,
     request_data: dict,
@@ -128,14 +186,16 @@ async def run_slides_job(
         )
 
     except JobCancelledError:
-        return
+        discard_partial_results(db, job_id)
     except Exception as e:
+        logger.exception("Job %s failed", job_id)
         db.rollback()
         update_job(
             db,
             job_id,
             status="failed",
-            error_message=str(e),
+            error_message=job_error_message(e),
         )
+        discard_partial_results(db, job_id)
     finally:
         db.close()

@@ -38,6 +38,7 @@ export function toSlidesPromptPreviewRequest(
     language: formValues.language,
     request_type: 'slides',
     slide_count: toNumber(slideCount),
+    content_mode: formValues.contentMode,
     ...(trimmedContext ? { context_text: trimmedContext } : {}),
     ...(formValues.uploadContext ? { upload_context: formValues.uploadContext } : {}),
   };

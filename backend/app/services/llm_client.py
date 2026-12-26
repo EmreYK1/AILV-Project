@@ -3,7 +3,7 @@
 import logging
 
 from openai import AsyncOpenAI, APIError
-from openai import APITimeoutError, RateLimitError, BadRequestError
+from openai import APITimeoutError, AuthenticationError, BadRequestError, InternalServerError, RateLimitError
 from ..core.exceptions import LLMAPIError
 from ..config import settings
 from .llm_provider import LLMProvider
@@ -19,7 +19,10 @@ class OpenAILLMProvider:
     def _get_client(self) -> AsyncOpenAI:
         if self._client is None:
             if not settings.openai_api_key:
-                raise LLMAPIError("OPENAI_API_KEY missing")
+                raise LLMAPIError(
+                    "Für das KI-Modell ist auf diesem Server kein API-Key hinterlegt.",
+                    detail="OPENAI_API_KEY missing",
+                )
 
             self._client = AsyncOpenAI(
                 api_key=settings.openai_api_key,
@@ -49,11 +52,11 @@ class OpenAILLMProvider:
             )
 
             if not resp.choices:
-                raise LLMAPIError("LLM returned no choices")
+                raise LLMAPIError("Das KI-Modell hat keine Antwort geliefert.")
 
             content = resp.choices[0].message.content
             if not content:
-                raise LLMAPIError("LLM returned empty content")
+                raise LLMAPIError("Das KI-Modell hat eine leere Antwort geliefert.")
 
             return content.strip()
 
@@ -63,27 +66,38 @@ class OpenAILLMProvider:
         # Granulare Exception-Handler geben dem Nutzer/Logging spezifische, lesbare Fehlermeldungen.
         except APITimeoutError as e:
             raise LLMAPIError(
-                "LLM request timed out (60 s). Please try again.",
+                "Das KI-Modell hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut.",
                 detail=str(e),
             )
         except RateLimitError as e:
             raise LLMAPIError(
-                "LLM rate limit reached. Please wait a moment and try again.",
+                "Das Anfragelimit des KI-Anbieters ist erreicht. Bitte versuchen Sie es später erneut.",
                 detail=str(e),
             )
         except BadRequestError as e:
             raise LLMAPIError(
-                f"LLM rejected the request: {e.message}",
+                "Der KI-Anbieter hat die Anfrage abgelehnt.",
+                detail=str(e),
+            )
+        except AuthenticationError as e:
+            raise LLMAPIError(
+                "Der API-Key für das KI-Modell ist ungültig.",
+                detail=str(e),
+            )
+        except InternalServerError as e:
+            raise LLMAPIError(
+                "Das KI-Modell ist gerade überlastet oder nicht erreichbar. "
+                "Bitte versuchen Sie es in einigen Minuten erneut.",
                 detail=str(e),
             )
         except APIError as e:
             raise LLMAPIError(
-                f"LLM API error: {str(e)}",
+                "Der KI-Anbieter meldet einen Fehler. Bitte versuchen Sie es später erneut.",
                 detail=str(e),
             )
         except Exception as e:
             raise LLMAPIError(
-                "Unexpected LLM error.",
+                "Bei der Anfrage an das KI-Modell ist ein unerwarteter Fehler aufgetreten.",
                 detail=str(e),
             )
 
