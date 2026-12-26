@@ -1,17 +1,27 @@
 // src/components/shared/PdfUpload.tsx
 // Drag-and-Drop PDF-Upload Zone mit visuellem Feedback
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePdfUpload } from '../../hooks/shared/usePdfUpload';
 import { ErrorBanner } from './ErrorBanner';
 
 interface PdfUploadProps {
+  extractedText: string | undefined;
   onExtractedText: (text: string) => void;
 }
 
-export const PdfUpload: React.FC<PdfUploadProps> = ({ onExtractedText }) => {
-  const { file, loading, error, wasTruncated, handleFileChange } = usePdfUpload({
+export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtractedText }) => {
+  const { file, loading, error, wasTruncated, uploadFile, reset } = usePdfUpload({
     onExtractedText,
   });
+
+  useEffect(
+    function resetWhenTextWasRemoved() {
+      if (!extractedText) {
+        reset();
+      }
+    },
+    [extractedText, reset]
+  );
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -34,17 +44,17 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ onExtractedText }) => {
     setIsDragOver(false);
 
     const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile && droppedFile.type === 'application/pdf') {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(droppedFile);
-      if (inputRef.current) {
-        inputRef.current.files = dataTransfer.files;
-      }
-      // Call the handler directly with a mock event
-      handleFileChange({
-        target: { files: dataTransfer.files }
-      } as unknown as React.ChangeEvent<HTMLInputElement>);
+    if (droppedFile) {
+      void uploadFile(droppedFile);
     }
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+    // Ohne Leeren meldet der Browser dieselbe Datei beim nächsten Mal nicht als Änderung.
+    e.target.value = '';
+    void uploadFile(selectedFile);
   }
 
   function handleZoneClick() {

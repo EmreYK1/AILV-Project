@@ -387,7 +387,7 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
               Dokumenten-Kontext (PDF)
             </p>
 
-            <PdfUpload onExtractedText={setUploadContext} />
+            <PdfUpload extractedText={formValues.uploadContext} onExtractedText={setUploadContext} />
 
             {formValues.uploadContext && (
                 <div className="form-upload-preview">
@@ -410,6 +410,7 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
                       type="button"
                       className="primary-button danger-button"
                       onClick={() => setUploadContext(undefined)}
+                      disabled={formIsLoading}
                   >
                     PDF-Kontext entfernen
                   </button>

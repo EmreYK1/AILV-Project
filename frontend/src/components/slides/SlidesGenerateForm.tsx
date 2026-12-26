@@ -172,7 +172,7 @@ export const SlidesGenerateForm: React.FC<SlidesGenerateFormProps> = ({ form }) 
           <p className="form-section-title form-section-title--flush">
             Dokumenten-Kontext (PDF)
           </p>
-          <PdfUpload onExtractedText={setUploadContext} />
+          <PdfUpload extractedText={formValues.uploadContext} onExtractedText={setUploadContext} />
 
           {formValues.uploadContext && (
             <div className="form-upload-preview">
