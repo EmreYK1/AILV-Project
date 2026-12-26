@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select
 
-from app.models.sql_models import GeneratedQuestion, GenerationRequest, Job, PromptEntry
+from app.models.sql_models import GeneratedQuestion, GenerationRequest, Job, PromptEntry, PromptTemplate
 from app.services.job_runner import run_questions_job
 from fakes.fake_llm_provider import FakeLLMProvider
 
@@ -253,3 +253,55 @@ async def test_invalid_skeleton_json_retries_only_skeleton_stage(
         "CONTENT": _content(), "IMPROVE": _improved(),
     }
     assert Counter(p.prompt_text for p in prompts) == Counter(fake_llm.prompts)
+
+
+@pytest.mark.parametrize("extends_collection", [False, True])
+async def test_duplicate_across_batches_is_replaced_in_result_and_drafts(
+    client, db_session, db_session_factory, two_users, finalized_archive_factory,
+    question_prompt_templates, fake_llm, monkeypatch, extends_collection,
+):
+    monkeypatch.setattr("app.services.batch_runner.settings.question_batch_size", 2)
+    monkeypatch.setattr("app.services.generation.duplicate_service.random.sample", lambda items, count: list(items))
+    db_session.add(PromptTemplate(
+        stage="DEDUPLICATE", language="de", template="Doppelte Fragen finden: {{ questions_raw }}",
+    ))
+    db_session.flush()
+    replacement = {
+        "number": 3, "duplicate_of": 1, "stem": "Was ist ein Fremdschlüssel?",
+        "choices": ["Ein Verweis", "Ein Index"], "correct_index": 0, "rationale": "Er verweist auf eine Tabelle.",
+    }
+    for response in (_skeleton(), _content(), _improved()) * 2 + (json.dumps({"replacements": [replacement]}),):
+        fake_llm.add_response(response)
+    owner, _ = two_users
+    calls = []
+    route = "archive_extend" if extends_collection else "generate"
+    monkeypatch.setattr(
+        f"app.api.routes_{route}.run_questions_job", lambda *args, **kwargs: calls.append(args)
+    )
+    if extends_collection:
+        request_id = finalized_archive_factory(owner["user"])["request_id"]
+        response = client.post(
+            f"/api/archive/{request_id}/generate-more", headers=owner["headers"], json={"count": 4}
+        )
+    else:
+        response = client.post("/api/generate", headers=owner["headers"], json={**REQUEST, "count": 4})
+    assert response.status_code in (200, 202), response.text
+
+    db_session.close()
+    await run_questions_job(*calls[0], session_factory=db_session_factory)
+
+    job = db_session.get(Job, UUID(response.json()["job_id"]))
+    assert job.status == "completed", job.error_message
+    questions = job.result_data["questions"]
+    assert [q["question"] for q in questions] == [
+        *IMPROVED_STEMS, "Was ist ein Fremdschlüssel?", IMPROVED_STEMS[1],
+    ]
+    assert questions[2]["choices"][questions[2]["correct_index"]] == "Ein Verweis"
+    assert (questions[2]["type"], questions[2]["difficulty"]) == ("SCQ", "easy")
+
+    drafts = db_session.scalars(
+        select(GeneratedQuestion).where(GeneratedQuestion.request_id == UUID(job.result_data["request_id"]))
+    ).all()
+    assert {(str(d.id), d.stem, tuple(d.choices), d.correct_index) for d in drafts} == {
+        (q["id"], q["question"], tuple(q["choices"]), q["correct_index"]) for q in questions
+    }

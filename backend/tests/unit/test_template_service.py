@@ -106,16 +106,16 @@ from pathlib import Path
 
 from app.models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
 
-_SLIDES_SQL = Path(__file__).resolve().parents[3] / "db-init" / "03_slides_templates.sql"
+_DB_INIT = Path(__file__).resolve().parents[3] / "db-init"
 
 
-def _load_slides_templates() -> dict:
-    sql = _SLIDES_SQL.read_text(encoding="utf-8")
+def _load_templates(filename: str) -> dict:
+    sql = (_DB_INIT / filename).read_text(encoding="utf-8")
     pattern = r"INSERT INTO prompt_templates \(stage, language, template\)\s*VALUES \(\s*'(\w+)',\s*'(\w+)',\s*\$\$(.*?)\$\$\s*\);"
     return {(stage, lang): tpl.lstrip("\r\n") for stage, lang, tpl in re.findall(pattern, sql, re.S)}
 
 
-_SLIDES_TEMPLATES = _load_slides_templates()
+_SLIDES_TEMPLATES = _load_templates("03_slides_templates.sql")
 
 _BASE = {
     "topic": "Photosynthese",
@@ -207,3 +207,25 @@ def test_custom_prompt_keeps_everything_else_as_text(text):
 def test_custom_prompt_does_not_fill_placeholders_inside_values():
     context = {"topic": "{{ language }}", "language": "de"}
     assert fill_custom_prompt("{{ topic }}", context) == "{{ language }}"
+
+
+# --- Fragen-Templates aus db-init/02_questions_templates.sql ------------------------------
+
+_QUESTIONS_TEMPLATES = _load_templates("02_questions_templates.sql")
+
+
+@pytest.mark.parametrize(("lang", "heading"), [("de", "=== UNTERLAGEN (BEGINN) ==="), ("en", "=== MATERIALS (BEGIN) ===")])
+@pytest.mark.parametrize("materials", [
+    {"context_text": None, "upload_context": None},
+    {"context_text": "ATP speichert Energie.", "upload_context": None},
+    {"context_text": None, "upload_context": "ATP speichert Energie."},
+])
+def test_deduplicate_template_shows_questions_and_only_existing_materials(lang, heading, materials):
+    questions = '[{"number": 1, "question": "Was ist {{ topic }}?"}]'
+    prompt = render_template(
+        _QUESTIONS_TEMPLATES[("DEDUPLICATE", lang)],
+        {"topic": "Photosynthese", "language": lang, "questions_raw": questions, **materials},
+    )
+    assert questions in prompt
+    assert (heading in prompt) == any(materials.values())
+    assert ("ATP speichert Energie." in prompt) == any(materials.values())

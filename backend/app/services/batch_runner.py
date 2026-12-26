@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from .llm_selection import create_provider
 from ..persistence.job_repository import update_job
+from ..persistence.generated_questions_repo import update_generated_questions
 from ..persistence.generation_repo import create_generation_request_db
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
+from .generation.duplicate_service import generate_duplicate_replacements
 from .generation.orchestrator import generate_questions
 from .generation.slides_orchestrator import generate_slides, generate_slides_outline
 
@@ -55,6 +57,15 @@ def _compute_batches(total: int, batch_size: int) -> list[int]:
         batches.append(remainder)
     return batches
 
+
+def _apply_replacement(question: dict, replacement: dict | None) -> dict:
+    if replacement is None:
+        return question
+    # Der Fragetext heißt im Job-Ergebnis "question", in der Datenbank "stem".
+    content = {field: value for field, value in replacement.items() if field != "stem"}
+    return {**question, **content, "question": replacement["stem"]}
+
+
 async def run_question_batches(
     job_id: UUID,
     req: GenerateRequest,
@@ -73,6 +84,8 @@ async def run_question_batches(
 
     batches = _compute_batches(req.count, settings.question_batch_size)
     n = len(batches)
+    # Die Batches kennen einander nicht. Ab zwei folgt deshalb als letzter Teil die Suche nach doppelten Fragen.
+    part_total = n + 1 if n > 1 else n
     last_stage_label = "Initialisierung"
     # Einmalig vor der Batch-Schleife berechnen, damit alle Batches dieselbe bereinigte Prompt-Map nutzen.
     batch_custom_prompts = _custom_prompts_for_batch(
@@ -107,8 +120,9 @@ async def run_question_batches(
 
         write_batch_status(
             batch_current=i,
-            batch_total=n,
+            batch_total=part_total,
             progress=0,
+            stage_label="Grundstruktur wird erstellt",
         )
 
         last_error = None
@@ -141,7 +155,7 @@ async def run_question_batches(
                         batch_retrying=True,
                         progress=0,
                         stage_label=(
-                            f"Batch {i} von {n} fehlgeschlagen – wird erneut generiert "
+                            f"Teil {i} von {part_total} fehlgeschlagen – wird erneut generiert "
                             f"(Versuch {attempt} von {BATCH_RETRY_MAX})"
                         ),
                     )
@@ -163,6 +177,31 @@ async def run_question_batches(
                 "questions": accumulated_questions,
             },
         )
+
+    if n > 1:
+        write_batch_status(
+            batch_current=part_total,
+            batch_total=part_total,
+            progress=0,
+            stage_label="Doppelte Fragen werden ersetzt",
+        )
+        replacements = await generate_duplicate_replacements(
+            db, shared_request_id, req, accumulated_questions, llm_provider=llm_provider,
+        )
+        if replacements:
+            if before_write is not None:
+                before_write()
+            update_generated_questions(db, shared_request_id, replacements)
+            accumulated_questions = [
+                _apply_replacement(question, replacements.get(question["id"]))
+                for question in accumulated_questions
+            ]
+            write_batch_status(
+                result_data={
+                    "request_id": str(shared_request_id),
+                    "questions": accumulated_questions,
+                },
+            )
 
     return accumulated_questions, shared_request_id
 
@@ -215,7 +254,10 @@ async def run_slide_batches(
     if first_batch > n:
         return accumulated_slides, shared_request_id
 
-    update_job(db, job_id, batch_current=first_batch, batch_total=n, progress=0)
+    update_job(
+        db, job_id, batch_current=first_batch, batch_total=n, progress=0,
+        stage_label="Gliederung wird erstellt",
+    )
     outline = await generate_slides_outline(
         req, db, shared_request_id,
         custom_prompt=custom_prompts.get("SLIDES_OUTLINE"),
@@ -225,7 +267,10 @@ async def run_slide_batches(
 
     for i, batch_size in enumerate(batches[first_batch - 1:], start=first_batch):
         if i > first_batch:
-            update_job(db, job_id, batch_current=i, batch_total=n, progress=0)
+            update_job(
+                db, job_id, batch_current=i, batch_total=n, progress=0,
+                stage_label="Folieninhalte werden generiert",
+            )
 
         offset = (i - 1) * slide_batch_size
         batch_outline = outline[offset:offset + batch_size]
@@ -262,7 +307,7 @@ async def run_slide_batches(
                         batch_retrying=True,
                         progress=0,
                         stage_label=(
-                            f"Batch {i} von {n} fehlgeschlagen – wird erneut generiert "
+                            f"Teil {i} von {n} fehlgeschlagen – wird erneut generiert "
                             f"(Versuch {attempt} von {BATCH_RETRY_MAX})"
                         ),
                     )

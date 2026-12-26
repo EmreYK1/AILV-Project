@@ -91,6 +91,7 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
         selected = object()
         with patch.object(batch_runner, "create_provider", return_value=selected) as factory, \
              patch.object(batch_runner, "update_job"), \
+             patch.object(batch_runner, "generate_duplicate_replacements", return_value={}) as deduplicate, \
              patch.object(batch_runner, "generate_questions", new_callable=AsyncMock) as generate:
             generate.return_value = SimpleNamespace(questions=[])
             await batch_runner.run_question_batches(
@@ -102,6 +103,7 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
         for call in generate.call_args_list:
             self.assertIs(call.kwargs["llm_provider"], selected)
             self.assertEqual(call.args[0].model, "qwen3:8b")
+        self.assertIs(deduplicate.call_args.kwargs["llm_provider"], selected)
 
     async def test_failure_reaches_job_status(self):
         failing_runner = AsyncMock(side_effect=LLMAPIError("Ollama ist nicht erreichbar."))

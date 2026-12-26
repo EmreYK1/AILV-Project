@@ -12,6 +12,7 @@ Netzwerk noch produktive Dateipfade benötigt.
 import importlib
 import inspect
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pymupdf
@@ -304,6 +305,7 @@ async def test_progress_callback_receives_batch_progress_in_order(
         )()
 
     monkeypatch.setattr(batch_runner, "generate_questions", fake_generate_questions)
+    monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", AsyncMock(return_value={}))
     recorder = ProgressRecorder()
 
     questions, _ = await batch_runner.run_question_batches(

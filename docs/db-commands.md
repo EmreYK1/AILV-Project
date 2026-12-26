@@ -173,6 +173,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 006 | `006_slide_deck_courses.up.sql` / `.down.sql` | Tabelle `slide_deck_courses` (Foliendecks Lehrveranstaltungen zuordnen, SCRUM-85; setzt 001 voraus) |
 | 007 | `007_lowercase_emails.up.sql` / `.down.sql` | E-Mail-Adressen klein schreiben; bricht bei Dubletten ohne Änderung ab (#411) |
 | 008 | `008_shuffled_choices.up.sql` / `.down.sql` | Prompt-Vorlage `CONTENT` (de, en): Antworten nicht über ihre Position nennen, weil sie gemischt werden |
+| 009 | `009_deduplicate_template.up.sql` / `.down.sql` | Prompt-Vorlage `DEDUPLICATE` (de, en): doppelte Fragen am Ende ersetzen |
 
 ### Ablauf (UP)
 

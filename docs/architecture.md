@@ -90,6 +90,8 @@ Beide Generierungslinien – Fragen und Folien – folgen demselben Pipeline-Pri
 
 3. **IMPROVE-Stage:** Optimiert die Fragen aus der CONTENT-Stage sprachlich und didaktisch – verbessert Formulierungen, Präzision und Konsistenz, ohne die Kernstruktur (Typ, Schwierigkeit, korrekte Antwort) zu verändern.
 
+Ab 11 Fragen läuft die Generierung in mehreren Batches. Danach prüft die Stage **DEDUPLICATE** in einem Aufruf alle Fragen zusammen und ersetzt inhaltlich doppelte.
+
 ### Folien: SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE
 
 1. **SLIDES_OUTLINE-Stage:** Erstellt die Gliederung der Präsentation – legt Folientitel, Position und Folientyp (`title`, `content`, `closing`) für jede Folie fest. Validiert wird, dass die gewünschte Folienanzahl eingehalten wird.

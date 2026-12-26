@@ -40,7 +40,8 @@ Die Generierung läuft folgendermaßen ab:
 
 6. **Entwürfe speichern:** Nach der letzten Stufe speichert das Backend die verbesserten Inhalte in `generated_questions` bzw. `generated_slides`. Dabei werden sie dem letzten IMPROVE-Prompt zugeordnet. Fehlt dieser Prompt in der Datenbank, wird ein `PromptStateError` ausgelöst.
 7. **Ergebnisse sammeln:** Nach jedem erfolgreichen Batch werden seine Ergebnisse an die bisherigen Ergebnisse angehängt. Die gesamte Sammlung wird anschließend in `jobs.result_data` gespeichert.
-8. **Job abschließen:** Erst nach allen erfolgreichen Batches setzt der Job Runner den Status auf `completed`. Bei einem Fehler versucht er, `failed` und die Fehlermeldung zu speichern. Zum Schluss wird die Datenbanksession geschlossen.
+8. **Doppelte Fragen ersetzen:** Fragen-Batches kennen einander nicht. Bei mehr als einem Batch folgt deshalb am Ende die Stufe `DEDUPLICATE`: Ein KI-Aufruf bekommt alle Fragen und liefert nur für inhaltlich doppelte einen Ersatz mit gleichem Typ und gleicher Schwierigkeit. Mit Unterlagen durchläuft der Ersatz auch `FACT_CHECK`. Entwürfe und `jobs.result_data` werden gemeinsam geändert, die IDs bleiben. Scheitert die Stufe, bleiben die Fragen unverändert und der Job läuft weiter. Sie zählt in `batch_total` als eigener Teil.
+9. **Job abschließen:** Erst nach allen erfolgreichen Batches setzt der Job Runner den Status auf `completed`. Bei einem Fehler versucht er, `failed` und die Fehlermeldung zu speichern. Zum Schluss wird die Datenbanksession geschlossen.
 
 Die Fortschrittswerte **33, 66 und 100 Prozent beziehen sich auf den aktuellen Batch**. Beim nächsten Batch beginnt der Wert wieder bei 0. `batch_current` und `batch_total` zeigen dazu beispielsweise „Batch 2 von 3“ an. Die 100-Prozent-Meldung erfolgt bereits vor dem Speichern der Entwürfe. Erst der Status `completed` bestätigt den Abschluss des gesamten Jobs.
 
