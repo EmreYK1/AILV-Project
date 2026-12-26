@@ -18,7 +18,7 @@ def draft_context(monkeypatch):
     draft = SimpleNamespace(
         id=uuid4(), request_id=request_id, prompt_id=uuid4(), stem="Alte Frage?",
         type="SCQ", difficulty="easy", choices=["A", "B"], correct_index=0,
-        correct_indices=None, answer=None, rationale=None,
+        correct_indices=None, answer=None, rationale=None, fact_check=None,
     )
     load = Mock(return_value=[draft])
     delete = Mock(return_value=1)
@@ -147,6 +147,7 @@ def test_replace_updates_existing_question_preserves_identity_and_courses(draft_
     draft.choices = ["Neu A", "Neu B"]
     draft.correct_index = 1
     draft.rationale = "Neue Begründung"
+    draft.fact_check = {"status": "supported", "evidence": ["Neues Zitat"], "note": None}
 
     course_links = [SimpleNamespace(id=uuid4(), name="Mathematik 1")]
     question = SimpleNamespace(
@@ -154,6 +155,7 @@ def test_replace_updates_existing_question_preserves_identity_and_courses(draft_
         type="SCQ", difficulty="easy", stem="Alte Frage?",
         choices=["Alt A", "Alt B"], correct_index=0, correct_indices=None,
         answer=None, rationale="Alt", courses=course_links,
+        fact_check={"status": "not_supported", "evidence": ["Altes Zitat"], "note": None},
     )
     original_id = question.id
     monkeypatch.setattr(draft_service, "get_question_by_id", Mock(return_value=question))
@@ -171,8 +173,10 @@ def test_replace_updates_existing_question_preserves_identity_and_courses(draft_
     assert question.choices == ["Neu A", "Neu B"]
     assert question.correct_index == 1
     assert question.rationale == "Neue Begründung"
+    assert question.fact_check["evidence"] == ["Neues Zitat"]
     assert updated.id == original_id
     assert updated.question == "Neue Alternativfrage?"
+    assert updated.fact_check.evidence == ["Neues Zitat"]
     db.add.assert_not_called()
     delete.assert_called_once_with(db, request_id, [draft.id])
     db.commit.assert_called_once()

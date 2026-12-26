@@ -189,6 +189,17 @@ def test_double_accept_does_not_create_duplicate_questions(
     assert [q.stem for q in questions].count("Einmaliger Entwurf?") == 1
 
 
+def test_drafts_include_fact_check(client, db_session, two_users, finalized_archive_factory):
+    owner, _ = two_users
+    request_id = finalized_archive_factory(owner["user"])["request_id"]
+    _add_draft(db_session, request_id).fact_check = {"status": "supported", "evidence": ["Zitat"], "note": None}
+    db_session.commit()
+
+    response = client.get(f"/api/archive/{request_id}/drafts", headers=owner["headers"])
+
+    assert response.json()["drafts"][0]["fact_check"]["evidence"] == ["Zitat"]
+
+
 def test_replace_keeps_question_count_and_add_alternative_increases_by_one(
     client, db_session, two_users, finalized_archive_factory,
 ):

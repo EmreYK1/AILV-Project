@@ -41,7 +41,7 @@ def _to_draft_preview(
         id=item.id, question=item.stem, type=item.type, difficulty=item.difficulty,
         choices=item.choices, correct_index=item.correct_index,
         correct_indices=item.correct_indices, answer=item.answer, rationale=item.rationale,
-        duplicate_of=duplicate_of,
+        fact_check=item.fact_check, duplicate_of=duplicate_of,
     )
 
 
@@ -159,6 +159,7 @@ def replace_archive_question(
         question.correct_indices = draft.correct_indices
         question.answer = draft.answer
         question.rationale = draft.rationale
+        question.fact_check = draft.fact_check
 
         _delete_selection(db, question.request_id, [draft.id])
         db.commit()
