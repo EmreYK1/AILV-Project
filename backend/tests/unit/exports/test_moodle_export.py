@@ -200,8 +200,9 @@ class TestMoodleTrueFalseExport:
         root = _parse(build_moodle_xml([q], TOPIC))
         assert _answer_fractions(root.find("question")) == ["100", "0"]
 
-    def test_answer_field_fallback(self):
-        q = {"type": "TRUE_FALSE", "stem": "Aussage?", "answer": "wahr"}
+    @pytest.mark.parametrize("choices", [None, ["Wahr", "Falsch"]])
+    def test_answer_field_fallback(self, choices):
+        q = {"type": "TRUE_FALSE", "stem": "Aussage?", "choices": choices, "answer": "wahr"}
         root = _parse(build_moodle_xml([q], TOPIC))
         assert _answer_fractions(root.find("question")) == ["100", "0"]
 

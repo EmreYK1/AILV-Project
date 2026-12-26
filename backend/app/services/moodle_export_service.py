@@ -162,7 +162,7 @@ def _resolve_correct_is_true(q: dict) -> bool | None:
     choices: list[str] = q.get("choices") or []
     correct_index: int | None = q.get("correct_index")
 
-    if choices:
+    if choices and correct_index is not None:
         if len(choices) != 2 or correct_index not in (0, 1):
             return None
         correct = _parse_boolish(choices[correct_index])
