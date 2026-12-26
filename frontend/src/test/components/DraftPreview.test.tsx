@@ -182,7 +182,7 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
 
     renderDetailView();
 
-    expect(await screen.findByText('Batch 2 von 3')).toBeInTheDocument();
+    expect(await screen.findByText('Teil 2 von 3')).toBeInTheDocument();
     expect(screen.getByText('Neuer Versuch läuft...')).toBeInTheDocument();
     expect(screen.getByText('46%')).toBeInTheDocument();
 

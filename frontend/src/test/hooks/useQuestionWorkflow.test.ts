@@ -247,12 +247,14 @@ describe('useQuestionWorkflow Hook', () => {
       jobControls.updateJob({
         status: 'running',
         progress: 40,
+        batchCurrent: 2,
+        batchTotal: 5,
         stageLabel: 'Fragen werden generiert',
       });
     });
 
     expect(result.current.jobStatus).toBe('running');
-    expect(result.current.jobProgress).toBe(40);
+    expect(result.current.jobProgress).toBe(28);
     expect(result.current.jobStageLabel).toBe('Fragen werden generiert');
     expect(result.current.questions).toHaveLength(0);
   });

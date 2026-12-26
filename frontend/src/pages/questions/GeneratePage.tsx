@@ -4,6 +4,7 @@ import { ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, ExportDropdo
 import { useQuestionWorkflow } from '../../hooks/questions/useQuestionWorkflow';
 import { useGenerateForm } from '../../hooks/questions/useGenerateForm';
 import { useJobContext } from '../../context/JobContext';
+import { getJobPart } from '../../utils/jobProgress';
 import { getPromptPreview, toQuestionsPromptPreviewRequest } from '../../services/promptsApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { RenderedPrompt } from '../../types/prompts';
@@ -177,6 +178,7 @@ export const GeneratePage: React.FC = () => {
               message={activeJob?.stageLabel ?? 'Generierung läuft …'}
               progress={jobProgress ?? undefined}
               stageLabel={jobStageLabel}
+              part={activeJob && !activeJob.batchRetrying ? getJobPart(activeJob) : null}
             />
             <div className="questions-modal-actions">
               <button

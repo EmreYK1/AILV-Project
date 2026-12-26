@@ -11,6 +11,7 @@ import { getGenerationErrorMessage, getUserFriendlyMessage } from '../../error-h
 import { ApiError } from '../../error-handling/AppErrors';
 import { DEFAULT_ERROR_MESSAGES, SUCCESS_MESSAGE_DISPLAY_TIME } from '../../constants/appConstants';
 import { useJobContext } from '../../context/JobContext';
+import { getJobProgress } from '../../utils/jobProgress';
 
 export function useQuestionWorkflow() {
   const { activeJob, addJob, dismissJob } = useJobContext();
@@ -210,7 +211,7 @@ export function useQuestionWorkflow() {
     requestId,
     jobId: persistentJobId ?? questionJob?.jobId ?? null,
     jobStatus: questionJob?.status ?? null,
-    jobProgress: questionJob?.progress ?? null,
+    jobProgress: questionJob ? getJobProgress(questionJob) : null,
     jobStageLabel: questionJob?.stageLabel ?? null,
     errorMessage,
     successMessage,

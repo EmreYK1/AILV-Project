@@ -6,6 +6,7 @@ import { SlidesGenerateForm, SlidesPreview, SlidesSaveDialog } from '../../compo
 import { ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, SlidesExportDropdownButton } from '../../components/shared';
 import { useSlidesGenerateForm } from '../../hooks/slides/useSlidesGenerateForm';
 import { useJobContext } from '../../context/JobContext';
+import { getJobPart } from '../../utils/jobProgress';
 import { getPromptPreview, toSlidesPromptPreviewRequest } from '../../services/promptsApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { SlideDraft, SlidesGenerateResponse } from '../../types/slides';
@@ -194,6 +195,7 @@ export const SlidesGeneratePage: React.FC = () => {
               message={activeJob?.stageLabel ?? 'Generierung läuft …'}
               progress={form.jobProgress ?? undefined}
               stageLabel={form.jobStageLabel}
+              part={activeJob && !activeJob.batchRetrying ? getJobPart(activeJob) : null}
             />
             {isGenerating && (
               <div className="questions-modal-actions">

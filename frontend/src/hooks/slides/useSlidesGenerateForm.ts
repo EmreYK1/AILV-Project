@@ -24,6 +24,7 @@ import {
 } from '../shared/useGenerationModels';
 import { sanitizeToDigitsOnly } from '../../utils/inputSanitizer';
 import { useJobContext } from '../../context/JobContext';
+import { getJobProgress } from '../../utils/jobProgress';
 
 export interface SlidesFormValues {
   topic: string;
@@ -263,7 +264,7 @@ export function useSlidesGenerateForm(
     isSubmitting: base.isLoading,
     jobId: persistentJobId ?? slidesJob?.jobId ?? null,
     jobStatus: slidesJob?.status ?? null,
-    jobProgress: slidesJob?.progress ?? null,
+    jobProgress: slidesJob ? getJobProgress(slidesJob) : null,
     jobStageLabel: slidesJob?.stageLabel ?? null,
     clearJobId,
     hasValidationErrors: Object.keys(base.errors).length > 0,

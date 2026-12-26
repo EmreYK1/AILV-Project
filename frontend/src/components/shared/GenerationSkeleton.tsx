@@ -13,18 +13,8 @@ interface GenerationSkeletonProps {
   progress?: number;
   /** Optionales, vom Backend geliefertes Stage-Label */
   stageLabel?: string | null;
-}
-
-function resolveStepText(progress: number): string {
-  if (progress >= 100) {
-    return 'Schritt 3 von 3';
-  }
-
-  if (progress >= 66) {
-    return 'Schritt 2 von 3';
-  }
-
-  return 'Schritt 1 von 3';
+  /** Laufender Teil bei größeren Aufträgen, z. B. "Teil 2 von 5" */
+  part?: string | null;
 }
 
 export const GenerationSkeleton: React.FC<GenerationSkeletonProps> = ({
@@ -32,14 +22,11 @@ export const GenerationSkeleton: React.FC<GenerationSkeletonProps> = ({
   message = 'KI generiert Inhalte …',
   progress,
   stageLabel,
+  part,
 }) => {
   const normalizedProgress =
     typeof progress === 'number' ? Math.min(100, Math.max(0, Math.round(progress))) : null;
-  const stepText = normalizedProgress !== null ? resolveStepText(normalizedProgress) : null;
-  const progressText =
-    normalizedProgress !== null
-      ? `${stageLabel ?? message} (${stepText})`
-      : message;
+  const progressText = [stageLabel ?? message, part].filter(Boolean).join(' · ');
 
   return (
     <div className="generation-skeleton" role="status" aria-label={progressText}>

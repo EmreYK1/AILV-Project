@@ -25,6 +25,13 @@ describe('JobStatusBar', () => {
     expect(screen.queryByRole('button', { name: 'Ergebnis schließen' })).not.toBeInTheDocument();
   });
 
+  it('zeigt den Fortschritt des ganzen Auftrags und den laufenden Teil', () => {
+    renderBar({ batchCurrent: 2, batchTotal: 5, progress: 50 });
+    expect(screen.getByText('30%')).toBeInTheDocument();
+    expect(screen.getByText('Teil 2 von 5')).toBeInTheDocument();
+    expect(screen.getByText('Fragen werden erstellt')).toBeInTheDocument();
+  });
+
   it('lässt sich nach Abschluss schließen', () => {
     renderBar({ status: 'completed' });
     fireEvent.click(screen.getByRole('button', { name: 'Ergebnis schließen' }));
