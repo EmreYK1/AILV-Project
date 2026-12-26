@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import type { SlideDraft } from '../../types/slides';
+import { useSlideFit } from '../../hooks/slides/useSlideFit';
+import { SlideThumbnail } from './SlideThumbnail';
 
 interface SlidesPreviewProps {
   slides: SlideDraft[];
@@ -7,15 +10,26 @@ interface SlidesPreviewProps {
   onSlideChange?: (index: number, updatedSlide: SlideDraft) => void;
 }
 
-// Mappt den technischen slide_type auf ein lesbares Label und einen Modifier fürs Styling.
-const SLIDE_TYPE_META: Record<string, { label: string; modifier: string }> = {
-  title: { label: 'Titelfolie', modifier: 'slides-preview__frame--title' },
-  content: { label: 'Inhalt', modifier: 'slides-preview__frame--content' },
-  closing: { label: 'Abschluss', modifier: 'slides-preview__frame--closing' },
-};
+const getFrameClassName = (slideType: string): string =>
+  slideType === 'title' || slideType === 'closing'
+    ? `slides-preview__frame--${slideType}`
+    : 'slides-preview__frame--content';
 
 export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing, onSlideChange }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const activeThumbRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(
+    function keepActiveThumbVisible() {
+      const thumb = activeThumbRef.current;
+      const filmstrip = thumb?.parentElement;
+      if (!thumb || !filmstrip) return;
+      // Kein scrollIntoView: das würde am Handy auch den Dialog verschieben.
+      filmstrip.scrollTop = thumb.offsetTop - (filmstrip.clientHeight - thumb.offsetHeight) / 2;
+      filmstrip.scrollLeft = thumb.offsetLeft - (filmstrip.clientWidth - thumb.offsetWidth) / 2;
+    },
+    [currentIndex]
+  );
 
   useEffect(() => {
     if (slides.length === 0) {
@@ -44,19 +58,16 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
     };
   }, [slides.length]);
 
+  const currentSlide = slides[currentIndex];
+  const frameRef = useSlideFit<HTMLDivElement>(currentSlide, isEditing);
+
   if (slides.length === 0) {
     return null;
   }
 
-  const currentSlide = slides[currentIndex];
   const isFirstSlide = currentIndex === 0;
   const isLastSlide = currentIndex === slides.length - 1;
-  const meta = SLIDE_TYPE_META[currentSlide.slide_type] ?? {
-    label: currentSlide.slide_type,
-    modifier: 'slides-preview__frame--content',
-  };
   const isFreetext = typeof currentSlide.body_text === 'string';
-  const progressPercent = ((currentIndex + 1) / slides.length) * 100;
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onSlideChange?.(currentIndex, { ...currentSlide, title: e.target.value });
@@ -95,18 +106,11 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
 
   return (
     <section className="slides-preview" aria-label="Folien-Vorschau">
-      <header className="slides-preview__header">
-        <span className={`slides-preview__badge slides-preview__badge--${currentSlide.slide_type}`}>
-          {meta.label}
-        </span>
-        <p className="slides-preview__counter">
-          Folie {currentIndex + 1} von {slides.length}
-        </p>
-      </header>
-
+      <div className="slides-preview__stage">
       <div
         key={currentIndex}
-        className={`slides-preview__frame ${meta.modifier} ${isEditing ? 'slides-preview__frame--editable' : ''}`}
+        ref={frameRef}
+        className={`slides-preview__frame ${getFrameClassName(currentSlide.slide_type)} ${isEditing ? 'slides-preview__frame--editable' : ''}`}
         role="group"
         aria-roledescription="Folie"
         aria-label={`Folie ${currentIndex + 1} von ${slides.length}: ${currentSlide.title}`}
@@ -115,6 +119,7 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
           {isEditing ? (
             <textarea
               className="slides-preview__title slides-preview__input slides-preview__input--title"
+              aria-label="Folientitel"
               value={currentSlide.title}
               onChange={handleTitleChange}
               rows={2}
@@ -149,18 +154,19 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
                   <div className="slides-preview__bullet-edit-group">
                     <textarea
                       className="slides-preview__input slides-preview__input--bullet"
+                      aria-label={`Punkt ${idx + 1}`}
                       value={bullet}
                       onChange={(e) => handleBulletChange(idx, e.target.value)}
                       rows={2}
                     />
                     <button 
                       type="button" 
-                      className="slides-preview__icon-btn slides-preview__icon-btn--danger"
+                      className="icon-button icon-button--danger"
                       onClick={() => handleRemoveBullet(idx)}
                       title="Punkt löschen"
                       aria-label="Punkt löschen"
                     >
-                      ×
+                      <X aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
@@ -176,7 +182,8 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
                   className="slides-preview__add-btn"
                   onClick={handleAddBullet}
                 >
-                  + Punkt hinzufügen
+                  <Plus size={18} aria-hidden="true" />
+                  Punkt hinzufügen
                 </button>
               </li>
             )}
@@ -192,18 +199,19 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
                     <div className="slides-preview__bullet-edit-group">
                       <textarea
                         className="slides-preview__input slides-preview__input--bullet"
+                        aria-label={`Beispiel ${idx + 1}`}
                         value={example}
                         onChange={(e) => handleExampleChange(idx, e.target.value)}
                         rows={2}
                       />
                       <button
                         type="button"
-                        className="slides-preview__icon-btn slides-preview__icon-btn--danger"
+                        className="icon-button icon-button--danger"
                         onClick={() => handleRemoveExample(idx)}
                         title="Beispiel löschen"
                         aria-label="Beispiel löschen"
                       >
-                        ×
+                        <X aria-hidden="true" />
                       </button>
                     </div>
                   ) : (
@@ -221,58 +229,47 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
         </div>
       </div>
 
-      <div
-        className="slides-preview__progress"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={slides.length}
-        aria-valuenow={currentIndex + 1}
-        aria-label="Fortschritt durch die Folien"
-      >
-        <div
-          className="slides-preview__progress-fill"
-          style={{ width: `${progressPercent}%` }}
-        />
+      <div className="slides-preview__nav">
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={isFirstSlide}
+          onClick={() => setCurrentIndex(currentIndex - 1)}
+        >
+          <ChevronLeft aria-hidden="true" />
+          Zurück
+        </button>
+        <p className="slides-preview__counter">
+          Folie {currentIndex + 1} von {slides.length}
+        </p>
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={isLastSlide}
+          onClick={() => setCurrentIndex(currentIndex + 1)}
+        >
+          Weiter
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
       </div>
 
-      <nav className="slides-preview__dots" aria-label="Direkt zu einer Folie springen">
+      <nav className="slides-preview__filmstrip" aria-label="Folienübersicht">
         {slides.map((slide, index) => (
           <button
             key={slide.position}
+            ref={index === currentIndex ? activeThumbRef : undefined}
             type="button"
-            className={`slides-preview__dot${index === currentIndex ? ' slides-preview__dot--active' : ''}`}
+            className="slides-preview__thumb-button"
             onClick={() => setCurrentIndex(index)}
             aria-label={`Zu Folie ${index + 1} springen`}
             aria-current={index === currentIndex ? 'true' : undefined}
-          />
+          >
+            <span className="slides-preview__thumb-number" aria-hidden="true">{index + 1}</span>
+            <SlideThumbnail slide={slide} frameClassName={getFrameClassName(slide.slide_type)} />
+          </button>
         ))}
       </nav>
-
-      <div className="slides-preview__nav">
-        <button
-          className="secondary-button slides-preview__nav-button"
-          type="button"
-          disabled={isFirstSlide}
-          onClick={() => setCurrentIndex((index) => Math.max(index - 1, 0))}
-        >
-          <span aria-hidden="true">←</span>
-          Zurück
-        </button>
-
-        <p className="slides-preview__hint" aria-hidden="true">
-          Tipp: Mit den Pfeiltasten navigieren
-        </p>
-
-        <button
-          className="primary-button slides-preview__nav-button"
-          type="button"
-          disabled={isLastSlide}
-          onClick={() => setCurrentIndex((index) => Math.min(index + 1, slides.length - 1))}
-        >
-          Weiter
-          <span aria-hidden="true">→</span>
-        </button>
-      </div>
     </section>
   );
 };

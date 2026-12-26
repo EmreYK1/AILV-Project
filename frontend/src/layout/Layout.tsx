@@ -1,41 +1,112 @@
 // src/layout/Layout.tsx
-// Layout-Komponente für die gesamte Anwendung (Header, Navigation, Inhalt)
-import React, { useState, useRef, useEffect } from 'react';
-import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+// Seitenrahmen der Anwendung: Navigation, laufende Generierung und Inhalt.
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ClipboardCheck,
+  FilePlus2,
+  GalleryHorizontalEnd,
+  GraduationCap,
+  KeyRound,
+  Library,
+  LogOut,
+  Menu,
+  Presentation,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { ConfirmDialog, ErrorBoundary, JobStatusBar } from '../components/shared';
+import { ESCAPE_KEY } from '../constants/appConstants';
+import { useAuth } from '../context/AuthContext';
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
+interface NavEntry {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const APP_NAME = 'AI-LV Assistant';
+
+// Reihenfolge wie im Arbeitsablauf: erstellen, wiederfinden, verwalten.
+const NAV_GROUPS: NavEntry[][] = [
+  [
+    { to: '/generate', label: 'Fragen generieren', icon: FilePlus2 },
+    { to: '/slides/generate', label: 'Folien generieren', icon: Presentation },
+  ],
+  [
+    { to: '/archive', label: 'Fragen-Archiv', icon: Library },
+    { to: '/slides/archive', label: 'Folien-Archiv', icon: GalleryHorizontalEnd },
+  ],
+  [
+    { to: '/courses', label: 'Lehrveranstaltungen', icon: GraduationCap },
+    { to: '/evaluation', label: 'Evaluierung', icon: ClipboardCheck },
+  ],
+];
+
+const PASSWORD_ENTRY: NavEntry = { to: '/change-password', label: 'Passwort ändern', icon: KeyRound };
+
+const TITLED_ENTRIES = [
+  ...NAV_GROUPS.flat(),
+  PASSWORD_ENTRY,
+  { to: '/login', label: 'Login' },
+  { to: '/register', label: 'Registrieren' },
+];
+
+function navLinkClass({ isActive }: { isActive: boolean }): string {
+  return `app-nav-link${isActive ? ' app-nav-link--active' : ''}`;
+}
+
+function NavItem({ to, label, icon: Icon }: NavEntry) {
+  return (
+    <li>
+      <NavLink to={to} className={navLinkClass}>
+        <Icon aria-hidden="true" />
+        {label}
+      </NavLink>
+    </li>
+  );
+}
+
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const [logoutPending, setLogoutPending] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const profileRef = useRef<HTMLDivElement>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && active.closest('.app-nav-dropdown')) {
-      active.blur();
-    }
-  }, [location.pathname]);
+  useEffect(
+    function updateDocumentTitle() {
+      const entry = TITLED_ENTRIES.find(({ to }) => pathname.startsWith(to));
+      document.title = entry ? `${entry.label} – ${APP_NAME}` : APP_NAME;
+    },
+    [pathname]
+  );
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
-        setIsProfileOpen(false);
+  useEffect(
+    function closeMenuAfterNavigation() {
+      setIsMenuOpen(false);
+    },
+    [pathname]
+  );
+
+  useEffect(
+    function closeMenuWithEscape() {
+      if (!isMenuOpen) return;
+      function handleKeyDown(event: KeyboardEvent): void {
+        if (event.key === ESCAPE_KEY) setIsMenuOpen(false);
       }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+      document.addEventListener('keydown', handleKeyDown);
+      return () => document.removeEventListener('keydown', handleKeyDown);
+    },
+    [isMenuOpen]
+  );
+
   function handleLogoutRequest(): void {
+    setIsMenuOpen(false);
     setLogoutPending(true);
   }
 
@@ -45,174 +116,75 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     navigate('/login');
   }
 
-  function handleLogoutCancel(): void {
-    setLogoutPending(false);
-  }
+  const layoutClass = [
+    'app-layout',
+    isAuthenticated ? '' : 'app-layout--guest',
+    isMenuOpen ? 'app-layout--menu-open' : '',
+  ].filter(Boolean).join(' ');
 
   return (
-    <div className="app-layout">
+    <div className={layoutClass}>
+      <a href="#inhalt" className="skip-link">Zum Inhalt springen</a>
+
       <header className="app-header">
-        <div className="app-header-inner">
-          <Link to="/" className="app-brand" aria-label="Zur Startseite">
-            <div>
-              <h1 className="app-header-title">AI-LV Assistant</h1>
-              <p className="app-header-subtitle">
-                AI-gestützter Lehrunterlagen-Generator für Lehrende
-              </p>
-            </div>
-          </Link>
-          <nav className="app-nav">
-            <ul className="app-nav-list">
-              <li className="app-nav-item app-nav-dropdown">
-                <button type="button" className="app-nav-link app-nav-dropdown-trigger">
-                  Fragen
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </button>
-                <div className="app-nav-dropdown-menu">
-                  <NavLink
-                    to="/generate"
-                    onClick={(event) => event.currentTarget.blur()}
-                    className={function ({ isActive }) {
-                      return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
-                    }}
-                  >
-                    Neu generieren
-                  </NavLink>
-                  <NavLink
-                    to="/archive"
-                    onClick={(event) => event.currentTarget.blur()}
-                    className={function ({ isActive }) {
-                      return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
-                    }}
-                  >
-                    Archiv
-                  </NavLink>
-                </div>
-              </li>
-              <li className="app-nav-item app-nav-dropdown">
-                <button type="button" className="app-nav-link app-nav-dropdown-trigger">
-                  Folien
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </button>
-                <div className="app-nav-dropdown-menu">
-                  <NavLink
-                    to="/slides/generate"
-                    onClick={(event) => event.currentTarget.blur()}
-                    className={function ({ isActive }) {
-                      return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
-                    }}
-                  >
-                    Neu generieren
-                  </NavLink>
-                  <NavLink
-                    to="/slides/archive"
-                    onClick={(event) => event.currentTarget.blur()}
-                    className={function ({ isActive }) {
-                      return 'app-nav-dropdown-item' + (isActive ? ' app-nav-dropdown-item--active' : '');
-                    }}
-                  >
-                    Archiv
-                  </NavLink>
-                </div>
-              </li>
-              <li className="app-nav-item app-nav-item--link">
-                <NavLink
-                  to="/courses"
-                  className={function ({ isActive }) {
-                    return 'app-nav-link' + (isActive ? ' app-nav-link--active' : '');
-                  }}
-                >
-                  Lehrveranstaltungen
-                </NavLink>
-              </li>
-              <li className="app-nav-item app-nav-item--link">
-                <NavLink
-                  to="/evaluation"
-                  className={function ({ isActive }) {
-                    return 'app-nav-link' + (isActive ? ' app-nav-link--active' : '');
-                  }}
-                >
-                  Evaluierung
-                </NavLink>
-              </li>
-            </ul>
-            <div className="app-auth-actions">
-              {isAuthenticated ? (
-                <div className="profile-dropdown" ref={profileRef}>
-                  <button 
-                    type="button" 
-                    className="profile-dropdown-btn"
-                    onClick={() => setIsProfileOpen(!isProfileOpen)}
-                    aria-expanded={isProfileOpen}
-                    aria-label="Profilmenü"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <Link to="/" className="app-brand" aria-label={`${APP_NAME}, zur Startseite`}>
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <span className="app-brand-name">{APP_NAME}</span>
+        </Link>
+
+        {isAuthenticated ? (
+          <>
+            <button
+              type="button"
+              className="app-menu-button"
+              aria-expanded={isMenuOpen}
+              aria-controls="app-navigation"
+              onClick={() => setIsMenuOpen((open) => !open)}
+            >
+              {isMenuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+              Menü
+            </button>
+
+            <nav id="app-navigation" className="app-nav" aria-label="Hauptnavigation">
+              {NAV_GROUPS.map((entries) => (
+                <ul key={entries[0].to} className="app-nav-list">
+                  {entries.map((entry) => <NavItem key={entry.to} {...entry} />)}
+                </ul>
+              ))}
+              <ul className="app-nav-list app-nav-list--account">
+                <NavItem {...PASSWORD_ENTRY} />
+                <li>
+                  <button type="button" className="app-nav-link" onClick={handleLogoutRequest}>
+                    <LogOut aria-hidden="true" />
+                    Abmelden
                   </button>
-                  {isProfileOpen && (
-                    <div className="profile-dropdown-menu">
-                      <NavLink
-                        to="/change-password"
-                        className={function ({ isActive }) {
-                          return 'profile-dropdown-item' + (isActive ? ' profile-dropdown-item--active' : '');
-                        }}
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        Passwort ändern
-                      </NavLink>
-                      <div className="profile-dropdown-divider"></div>
-                      <button 
-                        type="button" 
-                        className="profile-dropdown-item profile-dropdown-item--danger" 
-                        onClick={() => {
-                          setIsProfileOpen(false);
-                          handleLogoutRequest();
-                        }}
-                      >
-                        Logout
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <NavLink
-                    to="/login"
-                    className={function ({ isActive }) {
-                      return 'app-nav-link' + (isActive ? ' app-nav-link--active' : '');
-                    }}
-                  >
-                    Login
-                  </NavLink>
-                  <NavLink
-                    to="/register"
-                    className={function ({ isActive }) {
-                      return 'app-nav-link' + (isActive ? ' app-nav-link--active' : '');
-                    }}
-                  >
-                    Registrieren
-                  </NavLink>
-                </>
-              )}
-            </div>
+                </li>
+              </ul>
+            </nav>
+          </>
+        ) : (
+          <nav className="app-guest-nav" aria-label="Hauptnavigation">
+            <NavLink to="/login" className={navLinkClass}>Login</NavLink>
+            <NavLink to="/register" className={navLinkClass}>Registrieren</NavLink>
           </nav>
-        </div>
+        )}
       </header>
+
+      <main id="inhalt" className="app-content" tabIndex={-1}>
+        {/* Der Schlüssel setzt die Fehleransicht beim Seitenwechsel zurück. */}
+        <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+      </main>
+
       <JobStatusBar />
 
       <ConfirmDialog
         isOpen={logoutPending}
         title="Abmelden"
-        description="Sind Sie sicher, dass Sie sich abmelden möchten?"
+        description="Möchten Sie sich wirklich abmelden?"
         confirmLabel="Abmelden"
         onConfirm={handleLogoutConfirm}
-        onCancel={handleLogoutCancel}
+        onCancel={() => setLogoutPending(false)}
       />
-
-      <main className="app-content">
-        {/* Der Schlüssel setzt die Fehleransicht beim Seitenwechsel zurück. */}
-        <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
-      </main>
     </div>
   );
 };
-

@@ -9,7 +9,7 @@ import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
-import { ClipboardList } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardList, Pencil, Trash2, X } from 'lucide-react';
 import {
   DraftPreview,
   ExtendCollectionDialog,
@@ -212,43 +212,25 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
   const hasTypeOrDifficultyFilter = selectedTypes.length > 0 || selectedDifficulties.length > 0;
 
   return (
-      <div className="page">
+      <div className="page result-colors">
         <ExtendCollectionDialog
             isOpen={isExtendDialogOpen}
             requestId={selectedRequestId}
             onClose={() => setIsExtendDialogOpen(false)}
         />
-        {/* Button zum Zurückkehren zur Themen-Liste */}
-        <div className="archive-back-button">
-          <button
-              type="button"
-              className="secondary-button"
-              onClick={onBackToList}
-              disabled={isLoadingQuestions || isSaving || isDeleting}
-          >
-            <svg
-                className="archive-back-icon"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-              <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              />
-            </svg>
-            Zurück zur Liste
-          </button>
-        </div>
+        <button
+            type="button"
+            className="back-link"
+            onClick={onBackToList}
+            disabled={isLoadingQuestions || isSaving || isDeleting}
+        >
+          <ArrowLeft aria-hidden="true" />
+          Zurück zur Liste
+        </button>
 
         {/* Titel mit dem Namen des ausgewählten Themas */}
         <h1 className="page-title">
-          Archiv: {selectedTopic || 'Laden...'}
+          {selectedTopic || 'Wird geladen …'}
         </h1>
 
         {activeFilterName && (
@@ -261,7 +243,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         {isLoadingQuestions && (
             <div className="archive-loading-state">
               <div className="archive-loading-spinner" aria-hidden="true"></div>
-              <p>Fragen werden geladen...</p>
+              <p>Fragen werden geladen …</p>
             </div>
         )}
 
@@ -323,31 +305,16 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   <div className="archive-action-bar">
                     <button
                         type="button"
-                        className="primary-button archive-button-with-icon"
+                        className="primary-button"
                         onClick={onStartEdit}
                         disabled={isLoadingQuestions || isSaving || isDeleting}
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6h4.75"
-                        />
-                      </svg>
+                      <Pencil aria-hidden="true" />
                       Bearbeiten
                     </button>
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button"
                         onClick={() => setIsExtendDialogOpen(true)}
                         disabled={isLoadingQuestions || isSaving || isDeleting || hasActiveJob}
                         title={hasActiveJob ? 'Es läuft bereits ein Job.' : undefined}
@@ -361,27 +328,12 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                     />
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button danger-text-button"
                         onClick={() => onRequestDelete(selectedRequestId)}
                         disabled={isLoadingQuestions || isSaving || isDeleting}
                         aria-label="Archiv-Eintrag löschen"
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
+                      <Trash2 aria-hidden="true" />
                       Löschen
                     </button>
                   </div>
@@ -391,7 +343,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   <div className="archive-action-bar archive-action-bar--edit">
                     <button
                         type="button"
-                        className="primary-button archive-button-with-icon"
+                        className="primary-button"
                         onClick={onSaveArchivedQuestions}
                         disabled={isSaving || editableQuestions.length === 0 || isDeleting}
                     >
@@ -402,48 +354,18 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                           </>
                       ) : (
                           <>
-                            <svg
-                                className="archive-btn-icon"
-                                width="18"
-                                height="18"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                              <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
-                              />
-                            </svg>
+                            <Check aria-hidden="true" />
                             Speichern
                           </>
                       )}
                     </button>
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button"
                         onClick={onCancelEdit}
                         disabled={isSaving || isDeleting}
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M6 18 18 6M6 6l12 12"
-                        />
-                      </svg>
+                      <X aria-hidden="true" />
                       Abbrechen
                     </button>
                   </div>

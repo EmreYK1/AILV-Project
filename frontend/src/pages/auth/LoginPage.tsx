@@ -28,10 +28,10 @@ export function LoginPage() {
   });
 
   return (
-    <div className="page">
+    <div className="page page--auth">
       <h1 className="page-title">Login</h1>
       <p className="page-description">
-        Melden Sie sich an, um auf Funktionen wie Generierung und Archiv zuzugreifen.
+        Melden Sie sich an, um Fragen und Folien zu erstellen.
       </p>
 
       {redirectLabel && (
@@ -42,76 +42,69 @@ export function LoginPage() {
         </div>
       )}
 
-      <div className="page-form page-form--narrow">
-        <div className="card">
-          <form className="form" onSubmit={handleSubmit} noValidate autoComplete="on">
-            <div className="form-row">
-              <label className="form-label" htmlFor="username">
-                Benutzername *
-              </label>
+      <div className="card">
+        <form className="form" onSubmit={handleSubmit} noValidate autoComplete="on">
+          <div className="form-row">
+            <label className="form-label" htmlFor="username">
+              Benutzername
+            </label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              className={`form-input${errors.username ? ' form-input--error' : ''}`}
+              value={formValues.username}
+              onChange={handleInputChange}
+              onBlur={handleBlur}
+              autoComplete="username"
+              required
+            />
+            {errors.username && (
+              <p className="form-error-message">{errors.username}</p>
+            )}
+          </div>
+
+          <div className="form-row">
+            <label className="form-label" htmlFor="password">
+              Passwort
+            </label>
+            <div className="form-input-wrapper form-input-wrapper--password">
               <input
-                id="username"
-                name="username"
-                type="text"
-                className={`form-input${errors.username ? ' form-input--error' : ''}`}
-                value={formValues.username}
+                id="password"
+                name="password"
+                type={isPasswordVisible ? 'text' : 'password'}
+                className={`form-input${errors.password ? ' form-input--error' : ''}`}
+                value={formValues.password}
                 onChange={handleInputChange}
                 onBlur={handleBlur}
-                autoComplete="username"
+                autoComplete="current-password"
                 required
               />
-              {errors.username && (
-                <p className="form-error-message">{errors.username}</p>
-              )}
+              <PasswordVisibilityToggle
+                isVisible={isPasswordVisible}
+                onToggle={() => setIsPasswordVisible((prev) => !prev)}
+              />
             </div>
+            {errors.password && (
+              <p className="form-error-message">{errors.password}</p>
+            )}
+          </div>
 
-            <div className="form-row">
-              <label className="form-label" htmlFor="password">
-                Passwort *
-              </label>
-              <div className="form-input-wrapper form-input-wrapper--password">
-                <input
-                  id="password"
-                  name="password"
-                  type={isPasswordVisible ? 'text' : 'password'}
-                  className={`form-input${errors.password ? ' form-input--error' : ''}`}
-                  value={formValues.password}
-                  onChange={handleInputChange}
-                  onBlur={handleBlur}
-                  autoComplete="current-password"
-                  required
-                />
-                <PasswordVisibilityToggle
-                  isVisible={isPasswordVisible}
-                  onToggle={() => setIsPasswordVisible((prev) => !prev)}
-                />
-              </div>
-              {errors.password && (
-                <p className="form-error-message">{errors.password}</p>
-              )}
-            </div>
+          <button
+            type="submit"
+            className="primary-button form-submit-button"
+            disabled={isLoading}
+          >
+            {isLoading ? 'Login läuft …' : 'Einloggen'}
+          </button>
 
-            <button
-              type="submit"
-              className="primary-button form-submit-button"
-              disabled={isLoading}
-            >
-              {isLoading ? 'Login läuft...' : 'Einloggen'}
-            </button>
+          <ErrorBanner message={submitError} />
 
-            <ErrorBanner message={submitError} />
-
-            <p className="form-helper form-helper--flush">
-              <Link to="/forgot-password">Passwort vergessen?</Link>
-            </p>
-            <p className="form-helper form-helper--flush">
-              Noch kein Konto?{' '}
-              <Link to="/register">
-                Zur Registrierung
-              </Link>
-            </p>
-          </form>
-        </div>
+          <div className="auth-links">
+            <Link to="/forgot-password">Passwort vergessen?</Link>
+            <span>Noch kein Konto? <Link to="/register">Zur Registrierung</Link></span>
+          </div>
+        </form>
       </div>
     </div>
   );

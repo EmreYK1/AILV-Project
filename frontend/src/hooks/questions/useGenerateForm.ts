@@ -31,7 +31,6 @@ import type {
 import {
   useGenerationModels,
   type GenerationSelection,
-  type SelectionChangeSource,
 } from '../shared/useGenerationModels';
 
 interface UseGenerateFormProps {
@@ -88,7 +87,6 @@ export interface UseGenerateFormReturn {
   formValues: GenerateRequestFormValues;
   displayValues: DisplayValues;
   errors: ValidationErrors;
-  showSuccessMessage: boolean;
   isLoading: boolean;
 
   handleInputChange: (
@@ -130,7 +128,6 @@ export const useGenerateForm = ({
 
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [validationStarted, setValidationStarted] = useState(false);
-  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
@@ -173,24 +170,16 @@ export const useGenerateForm = ({
     ) => GenerateRequestFormValues,
   ): void => {
     setValidationStarted(true);
-    setShowSuccessMessage(false);
     setFormValues(updater);
   };
 
   // KI-Auswahl (gemeinsam mit dem Folienformular, SCRUM-71).
-  const handleSelectionChange = (
-    next: GenerationSelection,
-    source: SelectionChangeSource,
-  ): void => {
-    const apply = (previous: GenerateRequestFormValues): GenerateRequestFormValues =>
+  const handleSelectionChange = (next: GenerationSelection): void => {
+    setFormValues((previous) =>
       previous.provider === next.provider && previous.model === next.model
         ? previous
-        : { ...previous, provider: next.provider, model: next.model };
-
-    if (source === 'user') {
-      setShowSuccessMessage(false);
-    }
-    setFormValues(apply);
+        : { ...previous, provider: next.provider, model: next.model },
+    );
   };
 
   const generationModels = useGenerationModels({
@@ -236,7 +225,6 @@ export const useGenerateForm = ({
 
   const reloadModels = (): void => {
     if (isLoading || modelsLoading) return;
-    setShowSuccessMessage(false);
     generationModels.reloadModels();
   };
 
@@ -410,7 +398,6 @@ export const useGenerateForm = ({
     if (isLoading) return;
 
     setValidationStarted(true);
-    setShowSuccessMessage(false);
 
     const validationErrors = validate(formValues);
     setErrors(validationErrors);
@@ -427,7 +414,6 @@ export const useGenerateForm = ({
     const submittedValues = structuredClone(formValues);
 
     onSubmit?.(submittedValues);
-    setShowSuccessMessage(true);
   };
 
   const setUploadContext = (
@@ -457,7 +443,6 @@ export const useGenerateForm = ({
     formValues,
     displayValues,
     errors,
-    showSuccessMessage,
     isLoading,
     handleInputChange,
     handleBlur,

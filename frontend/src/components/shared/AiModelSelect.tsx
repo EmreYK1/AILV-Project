@@ -1,9 +1,8 @@
 // src/components/shared/AiModelSelect.tsx
 // KI-Auswahl (Anbieter + Modell) für Fragen- und Folienformular (SCRUM-71).
-// Logik: useGenerationModels. Dezentes Menü, das die aktuelle Wahl zeigt und sich bei Problemen von selbst öffnet.
+// Logik: useGenerationModels. Zeigt zugeklappt die aktuelle Wahl und öffnet sich bei Problemen von selbst.
 
 import React from 'react';
-import { Sparkles } from 'lucide-react';
 
 import type {
   GenerationModel,
@@ -93,24 +92,17 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
   return (
     <details
-      className="form-advanced form-advanced--ai"
+      className="form-advanced"
       open={isOpen}
       onToggle={(event) => setIsOpen(event.currentTarget.open)}
     >
       <summary className="form-advanced-summary">
-        <Sparkles className="form-advanced-icon" aria-hidden="true" />
-        KI-Auswahl
+        Modell wählen
         {summary && <span className="form-advanced-hint">{summary}</span>}
         {needsAttention && <span className="form-advanced-warning">Bitte prüfen</span>}
       </summary>
       <div className="form-advanced-body">
         <div className="form-row">
-          <p className="form-section-title">KI-Auswahl</p>
-
-          <p className="form-helper">
-            Wählen Sie den KI-Anbieter und ein vom Server freigegebenes Modell aus.
-          </p>
-
           {modelsLoading && (
             <p className="form-helper" role="status">
               KI-Anbieter und Modelle werden geladen …
@@ -218,7 +210,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
           <button
             type="button"
-            className="secondary-button form-inline-action"
+            className="secondary-button"
             onClick={reloadModels}
             disabled={disabled || modelsLoading}
           >

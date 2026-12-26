@@ -163,6 +163,10 @@ Fehler beim Rendern fängt `ErrorBoundary` in `layout/Layout.tsx` ab. Kopfzeile 
 
 `styles/main.css` importiert alle Dateien. `base.css` enthält Farben, Abstände und Schriftgrößen als CSS-Variablen. `layout.css`, `forms.css`, `buttons.css`, `modal.css` und `shared.css` gelten überall, Dateien wie `slides.css` oder `archive.css` für einen Bereich. Neue Styles verwenden die Variablen, Regeln für schmale Fenster stehen in derselben Datei.
 
+Das Textmarker-Gelb (`--color-marker`) kennzeichnet richtige Antworten und Belegzitate; auf dunkelblauem Grund setzt es einzelne Symbole ab. Generierte und archivierte Fragen und Folien haben eigene Farben aus `result-colors.css`: Indigo für Aktionen, Grün statt Gelb für richtige Antworten und Belegzitate. Die Klasse `result-colors` setzen `Modal` mit `variant="result"` und die geöffnete Fragensammlung. Jede Lehrveranstaltung hat eine feste Farbe aus `utils/courseColor.ts`, die nur als Punkt oder Folienkante neben dem Namen erscheint. Schatten haben nur Elemente, die über anderen liegen, etwa Menüs und Dialoge. Lange Formulare bestehen aus `FormSection`-Abschnitten.
+
+Ab 1024px Breite steht die Navigation links, darunter öffnet sie sich über „Menü“ in der Kopfzeile. Neue Seiten kommen in `NAV_GROUPS` in `layout/Layout.tsx`; daraus entsteht auch der Fenstertitel.
+
 ### Beispiel: neue Seite „Statistik“
 
 1. `types/statistics.ts`: Typen der API-Antwort
@@ -170,7 +174,7 @@ Fehler beim Rendern fängt `ErrorBoundary` in `layout/Layout.tsx` ab. Kopfzeile 
 3. `hooks/statistics/useStatistics.ts`: Laden, Ladezustand und Fehlermeldung über `getUserFriendlyMessage`
 4. `components/statistics/`: Anzeige, falls sie nicht direkt in die Seite passt
 5. `pages/statistics/StatisticsPage.tsx`: setzt Hook und Komponenten zusammen
-6. Route in `App.tsx`, bei Bedarf in `ProtectedRoute`, und Link in `layout/Layout.tsx`
+6. Route in `App.tsx`, bei Bedarf in `ProtectedRoute`, und Eintrag in `NAV_GROUPS` in `layout/Layout.tsx`
 7. `styles/statistics.css`, falls nötig, mit Import in `main.css`
 8. Tests unter `test/` im passenden Unterordner
 

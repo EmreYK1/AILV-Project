@@ -130,32 +130,32 @@ export const GeneratePage: React.FC = () => {
     <div className="page">
       <h1 className="page-title">Fragen generieren</h1>
       <p className="page-description">
-        Hier können Sie das Eingabeformular für die Generierung von Prüfungsfragen verwenden.
-        Geben Sie Ihre Anforderungen ein und lassen Sie die KI passende Fragen erstellen.
+        Die KI erstellt einen Entwurf. Sie prüfen und bearbeiten ihn, bevor Sie ihn speichern.
       </p>
 
       <div className="page-form">
         <GenerateForm
           form={generateForm}
           submitError={!isModalOpen ? errorMessage : null}
+          secondaryAction={
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleViewPrompts}
+              disabled={isTopicEmpty || promptPreviewLoading}
+              aria-busy={promptPreviewLoading}
+            >
+              {promptPreviewLoading ? (
+                <span className="form-submit-button__loading">
+                  <span className="form-button-spinner" aria-hidden="true" />
+                  Prompts werden geladen …
+                </span>
+              ) : (
+                'Prompts ansehen'
+              )}
+            </button>
+          }
         />
-
-        <button
-          type="button"
-          className="secondary-button page-secondary-action"
-          onClick={handleViewPrompts}
-          disabled={isTopicEmpty || promptPreviewLoading}
-          aria-busy={promptPreviewLoading}
-        >
-          {promptPreviewLoading ? (
-            <span className="form-submit-button__loading">
-              <span className="form-button-spinner" aria-hidden="true" />
-              Prompts werden geladen …
-            </span>
-          ) : (
-            'Prompts ansehen'
-          )}
-        </button>
 
         <ErrorBanner message={promptPreviewError} />
       </div>
@@ -169,7 +169,7 @@ export const GeneratePage: React.FC = () => {
         />
       )}
 
-      <Modal isOpen={isModalOpen} title="Generierte Fragen" onClose={handleModalClose}>
+      <Modal isOpen={isModalOpen} title="Generierte Fragen" onClose={handleModalClose} variant="result">
         {showSkeleton ? (
           <>
             <GenerationSkeleton
@@ -181,7 +181,7 @@ export const GeneratePage: React.FC = () => {
             <div className="questions-modal-actions">
               <button
                 type="button"
-                className="primary-button danger-button"
+                className="secondary-button"
                 onClick={cancelGeneration}
               >
                 Generierung abbrechen
@@ -200,6 +200,9 @@ export const GeneratePage: React.FC = () => {
             />
 
             <div className="questions-modal-actions">
+              {hasQuestions && hasUnsavedChanges && !successMessage && (
+                <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
+              )}
               {successMessage && (
                 <div
                   className="success-banner success-banner--modal"
@@ -210,27 +213,24 @@ export const GeneratePage: React.FC = () => {
               )}
               <button
                 type="button"
-                className="primary-button"
-                onClick={handleFinalizeQuestions}
-                disabled={isLoading || Boolean(successMessage)}
+                className="secondary-button questions-modal-actions-start"
+                onClick={handleModalClose}
+                disabled={isLoading}
               >
-                {isLoading ? 'Wird gespeichert...' : 'Fragen speichern'}
+                Schließen
               </button>
               {hasQuestions && jobId !== null && (
                 <ExportDropdownButton jobId={jobId} disabled={isLoading || hasUnsavedChanges} />
               )}
               <button
                 type="button"
-                className="secondary-button"
-                onClick={handleModalClose}
-                disabled={isLoading}
+                className="primary-button"
+                onClick={handleFinalizeQuestions}
+                disabled={isLoading || Boolean(successMessage)}
               >
-                Schließen
+                {isLoading ? 'Wird gespeichert...' : 'Fragen speichern'}
               </button>
             </div>
-            {hasQuestions && hasUnsavedChanges && !successMessage && (
-              <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
-            )}
           </>
         )}
       </Modal>

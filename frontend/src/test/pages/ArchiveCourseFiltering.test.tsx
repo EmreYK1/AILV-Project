@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { DataRouter } from '../DataRouter';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ArchivePage } from '../../pages/questions/ArchivePage';
@@ -434,5 +435,27 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       { ...QUESTIONS_ALGEBRA_MATH[0], question: 'Was ist eine Spur?' },
       QUESTIONS_ALGEBRA_MATH[1],
     ]));
+  });
+});
+
+describe('ArchivePage über einen Direktlink', () => {
+  it('öffnet die Sammlung aus der Adresse und führt zurück zur Liste', async () => {
+    mockListCourses.mockResolvedValue([]);
+    mockGetArchiveTopics.mockResolvedValue({ topics: [TOPIC_ALGEBRA_ALL] });
+    mockGetArchiveQuestions.mockResolvedValue({
+      request_id: 'req-algebra',
+      topic: 'Lineare Algebra',
+      language: 'de',
+      questions: [],
+    });
+    const router = createMemoryRouter([{ path: '*', element: <ArchivePage /> }], {
+      initialEntries: ['/archive?collection=req-algebra'],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lineare Algebra' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zur Liste' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Fragen-Archiv' })).toBeInTheDocument();
   });
 });

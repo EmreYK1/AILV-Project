@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../context/AuthContext';
@@ -13,6 +13,18 @@ vi.mock('../../services/generationModelsApi');
 vi.mock('../../services/jobsApi');
 
 const EXPORT_HINT = 'Bitte speichern Sie die Änderungen vor dem Export.';
+
+function renderPage() {
+  render(
+    <AuthProvider>
+      <JobContextProvider>
+        <MemoryRouter>
+          <GeneratePage />
+        </MemoryRouter>
+      </JobContextProvider>
+    </AuthProvider>
+  );
+}
 
 describe('GeneratePage', () => {
   beforeEach(() => {
@@ -41,15 +53,7 @@ describe('GeneratePage', () => {
   });
 
   it('sperrt den Export, solange bearbeitete Fragen nicht gespeichert sind', async () => {
-    render(
-      <AuthProvider>
-        <JobContextProvider>
-          <MemoryRouter>
-            <GeneratePage />
-          </MemoryRouter>
-        </JobContextProvider>
-      </AuthProvider>
-    );
+    renderPage();
 
     const questionText = await screen.findByDisplayValue('Was ist SQL?');
     expect(screen.getByRole('button', { name: 'Exportieren' })).toBeEnabled();
@@ -59,5 +63,18 @@ describe('GeneratePage', () => {
 
     expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDisabled();
     expect(screen.getByText(EXPORT_HINT)).toBeInTheDocument();
+  });
+  it('springt nach dem Absenden zum ersten fehlerhaften Feld', async () => {
+    localStorage.removeItem('activeJobId');
+    vi.mocked(getGenerationModels).mockResolvedValue({
+      models: [{ provider: 'openai', model: 'gpt-4o', available: true, reason: null }],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByLabelText('Modell')).toHaveValue('gpt-4o'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fragen generieren' }));
+
+    await waitFor(() => expect(screen.getByLabelText(/^Thema/)).toHaveFocus());
+    expect(screen.getByText('Thema muss mindestens 3 Zeichen lang sein.')).toBeInTheDocument();
   });
 });

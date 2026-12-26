@@ -5,7 +5,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Course } from '../../types/courses';
-import { buildArchiveCourseUrl } from '../../utils/archiveCourseUrl';
+import { buildArchiveCourseUrl } from '../../utils/archiveUrl';
+import { CourseDot } from '../shared';
 import { ESCAPE_KEY } from '../../constants/appConstants';
 import {
   COURSE_NAME_MAX_LENGTH,
@@ -15,6 +16,7 @@ import {
 
 interface CourseListItemProps {
   course: Course;
+  color?: number;
   isEditing: boolean;
   // true, solange für diese LV gerade gespeichert wird
   isSaving: boolean;
@@ -34,6 +36,7 @@ function formatQuestionCount(count: number): string {
 
 export const CourseListItem: React.FC<CourseListItemProps> = ({
   course,
+  color,
   isEditing,
   isSaving,
   actionsDisabled,
@@ -144,6 +147,7 @@ export const CourseListItem: React.FC<CourseListItemProps> = ({
 
   return (
     <li className="course-item">
+      <CourseDot color={color} />
       <div className="course-item-main">
         <h2 className="course-item-name">
           <Link to={buildArchiveCourseUrl(course.id)} className="course-item-link">
@@ -151,12 +155,10 @@ export const CourseListItem: React.FC<CourseListItemProps> = ({
           </Link>
         </h2>
         <div className="course-item-meta">
-          <span className="archive-topic-meta-badge archive-topic-meta-badge--count">
-            {formatQuestionCount(course.question_count)}
-          </span>
+          <span>{formatQuestionCount(course.question_count)}</span>
           {course.created_at && (
             <span className="course-item-date">
-              Angelegt: {formatDate(course.created_at)}
+              Angelegt am {formatDate(course.created_at)}
             </span>
           )}
         </div>

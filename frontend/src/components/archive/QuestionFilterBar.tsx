@@ -2,16 +2,9 @@
 import React from 'react';
 import type { QuestionType } from '../../types/generate';
 import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generatedQuestion';
-import { QUESTION_TYPE_OPTIONS } from '../../constants/formConstants';
+import { getQuestionTypeLabel, QUESTION_TYPE_OPTIONS } from '../../constants/formConstants';
 
 export const DIFFICULTY_OPTIONS: QuestionDifficulty[] = ['easy', 'medium', 'hard'];
-
-const TYPE_CHIP_LABELS: Record<QuestionType, string> = {
-  SCQ: 'SCQ',
-  MCQ: 'MCQ',
-  SHORT_ANSWER: 'Kurzantwort',
-  TRUE_FALSE: 'Wahr/Falsch',
-};
 
 const DIFFICULTY_CHIP_LABELS: Record<QuestionDifficulty, string> = {
   easy: 'Einfach',
@@ -70,7 +63,7 @@ export const QuestionFilterBar: React.FC<QuestionFilterBarProps> = ({
         role="toolbar"
         aria-label="Fragen nach Typ und Schwierigkeit filtern"
       >
-        <span className="archive-filter-label">Fragetyp:</span>
+        <span className="archive-filter-label">Fragetyp</span>
         {QUESTION_TYPE_OPTIONS.map((type) => {
           const active = selectedTypes.includes(type);
           return (
@@ -81,12 +74,12 @@ export const QuestionFilterBar: React.FC<QuestionFilterBarProps> = ({
               aria-pressed={active}
               onClick={() => onTypesChange(toggleValue(selectedTypes, type))}
             >
-              {TYPE_CHIP_LABELS[type]}
+              {getQuestionTypeLabel(type)}
             </button>
           );
         })}
 
-        <span className="archive-filter-label archive-filter-label--spaced">Schwierigkeit:</span>
+        <span className="archive-filter-label archive-filter-label--spaced">Schwierigkeit</span>
         {DIFFICULTY_OPTIONS.map((difficulty) => {
           const active = selectedDifficulties.includes(difficulty);
           return (
@@ -105,7 +98,7 @@ export const QuestionFilterBar: React.FC<QuestionFilterBarProps> = ({
         {hasActiveFilter && (
           <button
             type="button"
-            className="archive-filter-btn"
+            className="archive-filter-reset"
             onClick={() => {
               onTypesChange([]);
               onDifficultiesChange([]);

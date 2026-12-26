@@ -1,419 +1,260 @@
-/* Layout Styles */
+/* Seitenrahmen: am Desktop feste Seitenleiste, darunter eine schmale Kopfzeile mit Menü */
 .app-layout {
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.app-layout--guest {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--spacing-sm);
+  left: var(--spacing-sm);
+  z-index: 200;
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: var(--color-primary);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  color: #ffffff;
+  transform: none;
 }
 
 .app-header {
-  padding: var(--spacing-lg) var(--spacing-xl);
-  box-shadow: var(--shadow-sm);
   position: sticky;
   top: 0;
   z-index: 100;
-  border-bottom: 1px solid var(--color-border);
-  backdrop-filter: blur(10px);
-  background: rgba(255, 255, 255, 0.95);
-}
-
-.app-header-inner {
   display: flex;
-  /* Passt die Navigation nicht mehr neben den Titel, rutscht sie in die nächste Zeile,
-     statt rechts aus dem Bildschirm zu ragen. */
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-md) var(--spacing-xl);
-  max-width: 1560px;
-  margin: 0 auto;
-  width: 100%;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--spacing-lg) 0.75rem var(--spacing-md);
+  overflow-y: auto;
+  background: var(--color-nav-bg);
 }
 
 .app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.625rem;
+  color: #ffffff;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.015em;
   text-decoration: none;
-  flex-shrink: 0;
+  white-space: nowrap;
+  border-radius: var(--radius-lg);
 }
 
-.app-header-title {
-  margin: 0;
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  color: var(--color-text-primary);
-  letter-spacing: -0.025em;
-  background: var(--color-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.app-brand:hover {
+  color: #ffffff;
 }
 
-.app-header-subtitle {
-  margin: var(--spacing-xs) 0 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-  font-weight: 400;
+/* Der blaue Fokusrahmen wäre auf der dunklen Fläche unsichtbar */
+.app-header :focus-visible {
+  outline-color: var(--color-marker);
+}
+
+.app-menu-button {
+  display: none;
 }
 
 .app-nav {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--spacing-xl);
-  margin-left: auto;
-  padding-right: var(--spacing-lg);
-  flex: 1 1 auto;
+  flex: 1;
+  flex-direction: column;
+  margin-top: var(--spacing-xl);
 }
 
 .app-nav-list {
   display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
   list-style: none;
-  margin: 0;
-  padding: 0;
-  gap: var(--spacing-xs);
 }
 
-.app-nav-item {
-  margin: 0;
+.app-nav-list + .app-nav-list {
+  margin-top: var(--spacing-lg);
 }
 
-/* Einfacher Navigationslink ohne Dropdown (z. B. Lehrveranstaltungen) */
-.app-nav-item--link {
-  display: inline-flex;
-  align-items: center;
+.app-nav-list.app-nav-list--account {
+  margin-top: auto;
+  padding-top: var(--spacing-lg);
 }
 
 .app-nav-link {
-  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.375rem 0.625rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-nav-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
   text-decoration: none;
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: 999px;
   cursor: pointer;
-  transition: color var(--transition-base), background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
-  position: relative;
-  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .app-nav-link:hover {
-  color: var(--color-primary);
-  background-color: rgba(79, 70, 229, 0.06);
+  background: var(--color-nav-hover);
+  color: #ffffff;
 }
 
-.app-nav-link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+.app-nav-link svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
-.app-nav-link--active {
-  color: var(--color-primary);
-  animation: nav-flash 600ms ease-out forwards;
+.app-nav-link--active,
+.app-nav-link--active:hover {
+  background: var(--color-nav-active);
+  color: #ffffff;
+  font-weight: var(--font-weight-semibold);
 }
 
-@keyframes nav-flash {
-  0%   { background-color: rgba(79, 70, 229, 0.12); }
-  100% { background-color: transparent; }
-}
-
-/* Nav Dropdown */
-.app-nav-dropdown {
-  position: relative;
-  display: inline-flex;
-}
-
-.app-nav-dropdown-trigger {
-  background: transparent;
-  border: none;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
-
-.app-nav-dropdown-trigger svg {
-  transition: transform 0.2s ease-out;
-}
-
-.app-nav-dropdown:hover .app-nav-dropdown-trigger svg,
-.app-nav-dropdown:focus-within .app-nav-dropdown-trigger svg {
-  transform: rotate(180deg);
-}
-
-.app-nav-dropdown-menu {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%) translateY(10px);
-  opacity: 0;
-  visibility: hidden;
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: var(--spacing-xs) 0;
-  min-width: 180px;
-  z-index: 1000;
-  transition: color 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out, transform 0.2s ease-out, opacity 0.2s ease-out;
-  pointer-events: none;
-}
-
-/* Unsichtbare Brücke, damit das Hover-Event beim Runtergehen mit der Maus nicht abbricht */
-.app-nav-dropdown-menu::before {
-  content: '';
-  position: absolute;
-  top: -20px;
-  left: 0;
-  right: 0;
-  height: 20px;
-  background: transparent;
-}
-
-.app-nav-dropdown:hover .app-nav-dropdown-menu,
-.app-nav-dropdown:focus-within .app-nav-dropdown-menu {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(var(--spacing-sm));
-  pointer-events: auto;
-}
-
-.app-nav-dropdown-item {
-  display: block;
-  padding: var(--spacing-sm) var(--spacing-md);
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: color var(--transition-base), background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
-}
-
-.app-nav-dropdown-item:hover,
-.app-nav-dropdown-item:focus-visible {
-  background-color: var(--color-bg-secondary);
-  color: var(--color-primary);
-  outline: none;
-}
-
-.app-nav-dropdown-item--active {
-  color: var(--color-primary);
-  background-color: rgba(79, 70, 229, 0.06);
-}
-
-.app-auth-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
-/* Profile Dropdown */
-.profile-dropdown {
-  position: relative;
-}
-
-.profile-dropdown-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: #ffffff;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: color var(--transition-base), background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-}
-
-.profile-dropdown-btn:hover {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  border-color: var(--color-primary-border);
-  transform: translateY(-1px);
-}
-
-.profile-dropdown-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.profile-dropdown-menu {
-  position: absolute;
-  top: calc(100% + var(--spacing-sm));
-  right: 0;
-  width: 220px;
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: var(--spacing-xs) 0;
-  z-index: 1000;
-  animation: dropdownIn 0.2s ease-out;
-}
-
-@keyframes dropdownIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.profile-dropdown-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: var(--spacing-sm) var(--spacing-md);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-primary);
-  text-decoration: none;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: background-color var(--transition-base), color var(--transition-base);
-}
-
-.profile-dropdown-item:hover, .profile-dropdown-item:focus-visible {
-  background-color: var(--color-bg-secondary);
-  color: var(--color-primary);
-  outline: none;
-}
-
-.profile-dropdown-item--active {
-  color: var(--color-primary);
-  background-color: rgba(79, 70, 229, 0.06);
-}
-
-.profile-dropdown-item--danger {
-  color: var(--color-error);
-}
-
-.profile-dropdown-item--danger:hover, .profile-dropdown-item--danger:focus-visible {
-  background-color: var(--color-error-bg);
-  color: var(--color-error-hover);
-}
-
-.profile-dropdown-divider {
-  height: 1px;
-  background-color: var(--color-border);
-  margin: var(--spacing-xs) 0;
+.app-nav-link--active svg {
+  color: var(--color-marker);
 }
 
 .app-content {
-  max-width: 1200px;
   width: 100%;
-  margin: var(--spacing-xl) auto;
-  padding: var(--spacing-xl);
-  flex: 1;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2.5rem var(--spacing-2xl) 6rem;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+/* Bekommt nur über den Sprunglink den Fokus */
+.app-content:focus {
+  outline: none;
 }
 
-/* Responsive Layout Styles */
-@media (max-width: 1440px) {
-  .app-content {
-    max-width: 100%;
-    padding: var(--spacing-lg);
-  }
+/* Abgemeldet: Kopfzeile mit Login und Registrieren */
+.app-layout--guest .app-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 var(--spacing-xl);
 }
 
-@media (max-width: 1024px) {
-  .app-content {
-    /* auto statt 100 %: sonst kommen die Seitenränder zur vollen Breite dazu
-       und die Seite lässt sich waagrecht scrollen */
-    width: auto;
-    margin: var(--spacing-lg) var(--spacing-md) 0;
-    padding: var(--spacing-lg);
-  }
+.app-guest-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
 }
 
-@media (max-width: 768px) {
+.app-guest-nav .app-nav-link {
+  width: auto;
+  padding-inline: 0.875rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .app-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
   .app-header {
-    padding: var(--spacing-md) var(--spacing-lg);
-  }
-
-  .app-header-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-md);
-  }
-
-  .app-header-title {
-    font-size: var(--font-size-xl);
-  }
-
-  .app-header-subtitle {
-    font-size: var(--font-size-xs);
-  }
-
-  .app-nav {
-    width: 100%;
+    flex-direction: row;
+    align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    margin-left: 0;
-    padding-right: 0;
+    height: var(--header-height);
+    padding: 0 var(--spacing-md);
+    overflow: visible;
   }
 
-  .app-nav-list {
-    justify-content: flex-start;
+  .app-brand {
+    padding: 0;
   }
 
-  .app-nav-list,
-  .app-auth-actions {
-    width: auto;
-    flex-wrap: wrap;
-  }
-
-  .app-nav-link {
+  .app-menu-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    margin-right: -0.75rem;
+    border: none;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: #ffffff;
     font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
   }
 
-  .app-content {
-    margin: var(--spacing-md) var(--spacing-sm) 0;
-    padding: var(--spacing-md);
-  }
-}
-
-@media (max-width: 480px) {
-  .app-header {
-    padding: var(--spacing-md);
+  .app-menu-button svg {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   .app-nav {
-    gap: var(--spacing-md);
+    display: none;
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    margin: 0;
+    padding: var(--spacing-md);
+    padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-nav-bg);
   }
 
-  .app-nav-list,
-  .app-auth-actions {
-    width: 100%;
+  .app-layout--menu-open .app-nav {
+    display: flex;
   }
 
-  /* Schmalere Links, damit Fragen, Folien und Lehrveranstaltungen in eine Zeile passen */
-  .app-nav-list {
+  /* Verdeckter Inhalt soll per Tab nicht erreichbar sein */
+  .app-layout--menu-open .app-content,
+  .app-layout--menu-open .job-status-bar {
+    visibility: hidden;
+  }
+
+  .app-nav .app-nav-link {
+    min-height: 3rem;
+    font-size: var(--font-size-base);
+  }
+
+  .app-content {
+    padding: var(--spacing-xl) var(--spacing-xl) 6rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-content {
+    padding: var(--spacing-lg) var(--spacing-md) 6rem;
+  }
+
+  .app-layout--guest .app-header {
+    padding: 0 var(--spacing-md);
+  }
+
+  .app-guest-nav {
     gap: 0;
   }
 
-  .app-nav-link {
-    padding: var(--spacing-sm);
-  }
-
-  .app-content {
-    margin: var(--spacing-sm) var(--spacing-xs) 0;
+  .app-guest-nav .app-nav-link {
+    padding-inline: 0.625rem;
   }
 }
 
-@media (max-width: 320px) {
-  .app-content {
-    padding: var(--spacing-sm);
+@media (max-width: 380px) {
+  .app-layout--guest .app-brand-name {
+    display: none;
   }
 }
-

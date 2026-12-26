@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { SlidesPreview } from '../../components/slides';
 import type { SlideDraft } from '../../types/slides';
@@ -10,6 +10,9 @@ const mockSlides: SlideDraft[] = Array.from({ length: 12 }, (_, index) => ({
   bullets: [`Bullet ${index + 1}.1`, `Bullet ${index + 1}.2`],
   examples: [],
 }));
+
+// Die Folientexte stehen auch in den Miniaturen der Übersicht.
+const currentSlide = () => within(screen.getByRole('group'));
 
 describe('SlidesPreview Component', () => {
   it('startet auf Folie 1', () => {
@@ -67,12 +70,22 @@ describe('SlidesPreview Component', () => {
     expect(screen.getByText(/Folie 1 von 12/i)).toBeInTheDocument();
   });
 
+  it('springt über die Folienübersicht zur gewählten Folie', () => {
+    render(<SlidesPreview slides={mockSlides} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zu Folie 5 springen' }));
+
+    expect(screen.getByRole('heading', { name: 'Titel Folie 5' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zu Folie 5 springen' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Zu Folie 1 springen' })).not.toHaveAttribute('aria-current');
+  });
+
   it('zeigt Titel und Bullets getrennt an', () => {
     render(<SlidesPreview slides={mockSlides} />);
   
     expect(screen.getByRole('heading', { name: 'Titel Folie 1' })).toHaveClass('slides-preview__title');
     expect(screen.getByRole('list')).toHaveClass('slides-preview__bullets');
-    expect(screen.getByText('Bullet 1.1')).toBeInTheDocument();
+    expect(currentSlide().getByText('Bullet 1.1')).toBeInTheDocument();
   });
 
   it('zeigt bei Bullet-Folien weder Absatz noch Freitextfeld', () => {
@@ -80,7 +93,7 @@ describe('SlidesPreview Component', () => {
 
     expect(document.querySelector('.slides-preview__body-text')).toBeNull();
     expect(screen.queryByLabelText('Freitext')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ Punkt hinzufügen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Punkt hinzufügen' })).toBeInTheDocument();
   });
 });
 
@@ -103,7 +116,7 @@ describe('SlidesPreview Component – Freitext', () => {
     expect(paragraph?.tagName).toBe('P');
     expect(paragraph?.textContent).toBe('Erster Absatz.\nZweiter Absatz.');
     expect(document.querySelector('.slides-preview__bullets')).toBeNull();
-    expect(screen.getByText('Ein Beispiel')).toBeInTheDocument();
+    expect(currentSlide().getByText('Ein Beispiel')).toBeInTheDocument();
   });
 
   it('zeigt im Bearbeitungsmodus ein Textfeld ohne „Punkt hinzufügen“', () => {

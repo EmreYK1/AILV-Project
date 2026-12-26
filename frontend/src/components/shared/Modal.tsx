@@ -3,6 +3,7 @@
 // ESC-Taste schließt, Klick aufs Overlay schließt. Body wird als children übergeben.
 
 import type { ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { useDialog } from '../../hooks/shared/useDialog';
 
 interface ModalProps {
@@ -14,6 +15,7 @@ interface ModalProps {
   closeOnEscape?: boolean;
   labelledById?: string;
   size?: 'default' | 'large';
+  variant?: 'default' | 'result'; // result: generierte Fragen oder Folien
 }
 
 export function Modal({
@@ -25,10 +27,15 @@ export function Modal({
   closeOnEscape = true,
   labelledById = 'modal-title',
   size = 'default',
+  variant = 'default',
 }: ModalProps) {
   const dialogRef = useDialog(isOpen, closeOnEscape ? onClose : undefined);
 
   if (!isOpen) return null;
+
+  const classNames = ['questions-modal'];
+  if (size === 'large') classNames.push('questions-modal--large');
+  if (variant === 'result') classNames.push('result-colors');
 
   return (
     <div
@@ -41,18 +48,18 @@ export function Modal({
       onClick={closeOnOverlayClick ? onClose : undefined}
     >
       <div
-        className={`questions-modal${size === 'large' ? ' questions-modal--large' : ''}`}
+        className={classNames.join(' ')}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="questions-modal-header">
           <h2 id={labelledById}>{title}</h2>
           <button
             type="button"
-            className="questions-modal-close"
+            className="icon-button questions-modal-close"
             aria-label="Modal schließen"
             onClick={onClose}
           >
-            &times;
+            <X aria-hidden="true" />
           </button>
         </div>
         {children}

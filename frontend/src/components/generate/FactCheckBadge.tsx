@@ -46,7 +46,7 @@ export function FactCheckBadge({ factCheck, questionId }: FactCheckBadgeProps) {
           <div className="fact-check__evidence" aria-label="Wörtliche Belege aus den Unterlagen">
             {factCheck.evidence.map((quote, index) => (
               <blockquote className="fact-check__quote" key={`${questionId}-evidence-${index}`}>
-                {quote}
+                <mark className="marker">{quote}</mark>
               </blockquote>
             ))}
           </div>

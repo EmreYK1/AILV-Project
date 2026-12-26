@@ -37,14 +37,14 @@ export const JobStatusBar: React.FC = () => {
   const stageText = resolveStageText(progress);
   const stageLabel = isCompleted
     ? 'Generierung abgeschlossen'
-    : activeJob.stageLabel ?? 'Verarbeitung läuft...';
+    : activeJob.stageLabel ?? 'Verarbeitung läuft …';
   const { batchCurrent, batchTotal, batchRetrying } = activeJob;
   const hasBatches = batchTotal > 1;
   // batchRetrying kommt vom Backend-Flag und steuert den Retry-Indikator in der Leiste.
   const isRetrying = isRunning && batchRetrying;
   const runningText = activeJob.isReconnecting
     ? 'Verbindung wird wiederhergestellt …'
-    : isRetrying ? stageText : `${stageLabel} - ${stageText}`;
+    : isRetrying ? stageText : `${stageLabel} (${stageText})`;
   const displayProgress = isCompleted
     ? 100
     : hasBatches
@@ -107,7 +107,7 @@ export const JobStatusBar: React.FC = () => {
             {isCompleted ? stageLabel : runningText}
           </p>
           {isCompleted ? (
-            <span className="job-status-bar__action">Ergebnis ansehen &rarr;</span>
+            <span className="job-status-bar__action">Ergebnis ansehen</span>
           ) : (
             <span className="job-status-bar__percent">{displayProgress}%</span>
           )}

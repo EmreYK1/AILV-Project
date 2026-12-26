@@ -5,16 +5,17 @@ import React, { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/shared';
 import { useJobContext } from '../../context/JobContext';
-import { readArchiveCourseIds } from '../../utils/archiveCourseUrl';
+import { readArchiveCollectionId, readArchiveCourseIds } from '../../utils/archiveUrl';
 import { useArchiveWorkflow } from '../../hooks/questions/useArchiveWorkflow';
 import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
 import { ArchiveTopicListView } from './ArchiveTopicListView';
 import { ArchiveQuestionDetailView } from './ArchiveQuestionDetailView';
 
 export const ArchivePage: React.FC = () => {
-  // Von der LV-Verwaltung aus kann das Archiv mit vorgewählter LV geöffnet werden.
+  // Die LV-Verwaltung öffnet das Archiv mit vorgewählter LV, die Startseite direkt eine Sammlung.
   const [searchParams] = useSearchParams();
   const [initialCourseIds] = React.useState(() => readArchiveCourseIds(searchParams));
+  const [initialRequestId] = React.useState(() => readArchiveCollectionId(searchParams));
 
   // Hook verwaltet den kompletten Workflow: Themen laden, Fragen eines Themas anzeigen, Bearbeitung
   const {
@@ -54,7 +55,7 @@ export const ArchivePage: React.FC = () => {
     handleSaveQuestionCourses,
     handleReloadCollection,
     handleDeleteArchiveEntry,
-  } = useArchiveWorkflow(initialCourseIds);
+  } = useArchiveWorkflow(initialCourseIds, initialRequestId);
   const hasUnsavedChanges = isEditMode && JSON.stringify(editableQuestions) !== JSON.stringify(archivedQuestions);
   const { confirmBefore, dialogProps: unsavedChangesDialog } = useUnsavedChanges(hasUnsavedChanges);
   const { activeJob } = useJobContext();

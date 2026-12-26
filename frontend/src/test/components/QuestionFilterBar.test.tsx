@@ -92,7 +92,7 @@ describe('QuestionFilterBar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
     expect(onTypesChange).toHaveBeenCalledWith(['SCQ']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mittel' }));
@@ -158,7 +158,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
     renderDetail();
 
     expect(screen.getByTestId('archive-active-filter')).toHaveTextContent('Filter aktiv: Mathematik 1');
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
 
     expect(screen.getByDisplayValue('SCQ einfach?')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('MCQ mittel?')).not.toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
   it('kombiniert Fragetyp und Schwierigkeit', () => {
     renderDetail();
 
-    fireEvent.click(screen.getByRole('button', { name: 'MCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Multiple Response' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mittel' }));
 
     expect(screen.getByDisplayValue('MCQ mittel?')).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
       archivedQuestions: editable,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
     expect(screen.getByDisplayValue('SCQ einfach?')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('MCQ mittel?')).not.toBeInTheDocument();
 

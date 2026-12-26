@@ -13,11 +13,11 @@ export const QUESTION_TYPE_OPTIONS: QuestionType[] = [
 export const getQuestionTypeLabel = (type: QuestionType | string): string => {
   switch (type) {
     case 'SCQ':
-      return 'SCQ (Single Choice)';
+      return 'Single Choice';
     case 'MCQ':
-      return 'MCQ (Multiple Response)';
+      return 'Multiple Response';
     case 'SHORT_ANSWER':
-      return 'Kurzantwort (Freitext)';
+      return 'Kurzantwort';
     case 'TRUE_FALSE':
       return 'Wahr/Falsch';
     default:

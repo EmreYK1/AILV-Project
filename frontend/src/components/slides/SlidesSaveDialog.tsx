@@ -71,6 +71,7 @@ export function SlidesSaveDialog({
       onClose={onClose}
       closeOnOverlayClick={!isSaving}
       closeOnEscape={!isSaving}
+      variant="result"
     >
       <form onSubmit={handleSubmit} className="slides-save-dialog-form">
         <div className="form-group">

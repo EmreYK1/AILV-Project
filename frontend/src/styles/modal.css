@@ -1,251 +1,274 @@
-/* Modal Styles (Questions Modal auf der Generate-Seite) */
-.questions-modal-overlay {
+.questions-modal-overlay,
+.confirm-dialog-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.75);
+  z-index: 2000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--spacing-lg);
-  z-index: 2000;
+  background: rgba(22, 27, 46, 0.55);
   outline: none; /* bekommt beim Öffnen den Fokus */
-  backdrop-filter: blur(8px);
   animation: fadeIn var(--transition-base);
 }
 
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.questions-modal {
-  width: min(1000px, 100%);
-  max-height: 90vh;
-  overflow-y: auto;
-  background: var(--color-bg-card);
-  border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-2xl);
-  padding: var(--spacing-2xl);
-  position: relative;
-  animation: slideUp var(--transition-slow) ease-out;
-  border: 1px solid var(--color-border);
-}
-
-.questions-modal--large {
-  width: min(1200px, 100%);
-}
-
-.questions-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--spacing-xl);
-  gap: var(--spacing-lg);
-  padding-bottom: var(--spacing-lg);
-  border-bottom: 2px solid var(--color-border-light);
-}
-
-.questions-modal-header h2 {
-  margin: 0;
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  color: var(--color-text-primary);
-  letter-spacing: -0.01em;
-}
-
-.questions-modal-close {
-  border: none;
-  background: transparent;
-  font-size: var(--font-size-3xl);
-  line-height: 1;
-  cursor: pointer;
-  color: var(--color-text-secondary);
-  transition: color var(--transition-base), background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base), opacity var(--transition-base);
-  width: 2.5rem;
-  height: 2.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-}
-
-.questions-modal-close:hover {
-  color: var(--color-primary);
-  background-color: var(--color-primary-light);
-  transform: rotate(90deg);
-}
-
-.questions-modal-close:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.questions-modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--spacing-lg);
-  margin-top: var(--spacing-xl);
-  padding-top: var(--spacing-lg);
-  border-top: 2px solid var(--color-border-light);
-}
-
-/* Gestapelte Modals: Der zweite Overlay liegt über dem ersten */
+/* Gestapelte Dialoge: der zweite liegt über dem ersten */
 .questions-modal-overlay ~ .questions-modal-overlay {
   z-index: 2100;
 }
 
-/* Prompt-Editor-Modal */
+.confirm-dialog-overlay {
+  z-index: 3000;
+}
+
+.questions-modal {
+  --modal-padding: 1.75rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(56rem, 100%);
+  max-height: calc(100vh - 2 * var(--spacing-lg));
+  max-height: calc(100dvh - 2 * var(--spacing-lg));
+  padding: 0 var(--modal-padding) var(--modal-padding);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-dialog);
+}
+
+.questions-modal > * {
+  flex-shrink: 0;
+}
+
+.questions-modal--large {
+  width: min(70rem, 100%);
+}
+
+/* Dialoge, die nur ein kurzes Formular enthalten */
+.questions-modal:has(> form) {
+  width: min(38rem, 100%);
+}
+
+.questions-modal > form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Titel und Aktionen bleiben beim Scrollen sichtbar */
+.questions-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  margin: 0 calc(-1 * var(--modal-padding));
+  padding: 0.75rem 0.75rem 0.75rem var(--modal-padding);
+  background: var(--color-bg-card);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.questions-modal-header h2 {
+  min-width: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.questions-modal-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-padding));
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin: 0 calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding));
+  padding: 0.875rem var(--modal-padding);
+  background: var(--color-bg-card);
+  border-top: 1px solid var(--color-border);
+}
+
+.questions-modal-actions > .success-banner,
+.questions-modal-actions > .form-helper {
+  flex-basis: 100%;
+  max-width: none;
+}
+
+/* Neben-Aktion links, Haupt-Aktionen rechts */
+.questions-modal-actions-start {
+  margin-right: auto;
+}
+
+/* Rückfrage */
+.confirm-dialog {
+  width: min(27rem, 100%);
+  max-height: calc(100vh - 2 * var(--spacing-lg));
+  padding: var(--spacing-lg);
+  overflow-y: auto;
+  background: var(--color-bg-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-dialog);
+}
+
+.confirm-dialog-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.confirm-dialog-description {
+  margin-top: var(--spacing-sm);
+  color: var(--color-text-secondary);
+  /* Lange Namen ohne Leerzeichen sollen im Dialog umbrechen */
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: var(--spacing-lg);
+}
+
+/* Prompts ansehen und anpassen */
 .prompt-editor-modal {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xl);
+  gap: 1.5rem;
 }
 
 .prompt-editor-modal-stage {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: var(--spacing-sm);
 }
 
 .prompt-editor-modal-stage-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: var(--spacing-md);
 }
 
 .prompt-editor-modal-stage-title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.prompt-editor-modal-reset {
-  border: none;
-  background: transparent;
-  padding: 0;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  transition: color var(--transition-base);
-  flex-shrink: 0;
-}
-
-.prompt-editor-modal-reset:hover {
-  color: var(--color-primary);
-}
-
-.prompt-editor-modal-reset:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.prompt-editor-modal-apply {
-  min-width: 8rem;
-}
-
-.prompt-editor-modal-textarea {
-  min-height: 12rem;
-  max-height: 40vh;
-  overflow-y: auto;
-  resize: none;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  transition: border-color var(--transition-base), box-shadow var(--transition-base);
-}
-
-.prompt-editor-modal-textarea--error {
-  border-color: var(--color-error) !important;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
-}
-
-.prompt-editor-modal-error {
-  margin: 0;
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  color: var(--color-error);
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-}
-
-.prompt-editor-modal-placeholder {
-  display: inline-block;
-  padding: 0.1em 0.4em;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono, monospace);
-  font-size: 0.875em;
-  font-weight: 600;
-  color: var(--color-error);
-  letter-spacing: 0.01em;
-}
-
-.prompt-editor-modal-warn-icon {
-  color: var(--color-warning);
-}
-
-.prompt-editor-modal-apply:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* Success-Banner innerhalb eines Modals braucht weniger Außenabstand */
-.success-banner--modal {
-  margin-top: var(--spacing-md);
-  margin-bottom: 0;
-}
-
-/* Responsive Modal Styles */
-@media (max-width: 768px) {
-  .questions-modal {
-    padding: var(--spacing-lg);
-    max-height: 95vh;
-  }
-
-  .questions-modal-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--spacing-md);
-  }
-}
-
-@media (max-width: 480px) {
-  .questions-modal {
-    padding: var(--spacing-md);
-    border-radius: var(--radius-xl);
-  }
-
-  .questions-modal-header h2 {
-    font-size: var(--font-size-xl);
-  }
+  gap: 0.375rem;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
 }
 
 .prompt-editor-modal-warn-icon {
   display: inline-flex;
-  vertical-align: -0.15em;
-  margin-right: var(--spacing-xs);
   color: var(--color-warning);
 }
 
 .prompt-editor-modal-warn-icon svg {
-  width: 1em;
-  height: 1em;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.prompt-editor-modal-reset {
+  min-height: 2.25rem;
+  padding: 0 var(--spacing-xs);
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.prompt-editor-modal-textarea {
+  height: 14rem;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.prompt-editor-modal-textarea--error {
+  border-color: var(--color-error);
+}
+
+.prompt-editor-modal-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-error-text);
+}
+
+.prompt-editor-modal-placeholder {
+  padding: 0.1em 0.4em;
+  border-radius: var(--radius-sm);
+  background: var(--color-error-bg);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* Weitere Fragen generieren: übernommene Einstellungen */
+.extend-collection-parameters {
+  padding: var(--spacing-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  font-size: var(--font-size-sm);
+}
+
+.extend-collection-parameters h3 {
+  margin-bottom: 0.375rem;
+  font-size: var(--font-size-sm);
+}
+
+.extend-collection-parameters ul {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 600px) {
+  .questions-modal-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  /* Auf dem Handy nutzt der Dialog die ganze Breite */
+  .questions-modal {
+    --modal-padding: 1rem;
+
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .questions-modal-header {
+    padding-block: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .questions-modal-actions {
+    padding-bottom: calc(0.875rem + env(safe-area-inset-bottom));
+  }
+
+  .questions-modal-actions > button,
+  .questions-modal-actions > .export-dropdown {
+    flex: 1 1 calc(50% - 0.3125rem);
+    margin-right: 0;
+  }
+
+  .questions-modal-actions .export-dropdown__trigger {
+    width: 100%;
+  }
+
+  .confirm-dialog-footer > button {
+    flex: 1;
+  }
 }

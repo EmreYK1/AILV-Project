@@ -1,5 +1,8 @@
 // Barrel Export: Shared-Komponenten
 export { ErrorBanner } from './ErrorBanner';
+export { CourseDot } from './CourseDot';
+export { DocumentThumb } from './DocumentThumb';
+export { FormSection } from './FormSection';
 export { ErrorBoundary } from './ErrorBoundary';
 export { PdfUpload } from './PdfUpload';
 export { ConfirmDialog } from './ConfirmDialog';

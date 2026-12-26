@@ -120,7 +120,7 @@ describe('ArchivePage UI States', () => {
 
   it('sollte Empty-State anzeigen, wenn keine Themen vorhanden sind', () => {
     render(<ArchivePage />, { wrapper: DataRouter });
-    expect(screen.getByText(/Noch keine archivierten Themen vorhanden/i)).toBeInTheDocument();
+    expect(screen.getByText('Noch keine Fragen gespeichert')).toBeInTheDocument();
   });
 
   it('sollte archivierte Fragen in der Detailansicht anzeigen', () => {
@@ -129,7 +129,7 @@ describe('ArchivePage UI States', () => {
     workflowState.archivedQuestions = [mockQuestion];
     render(<ArchivePage />, { wrapper: DataRouter });
 
-    expect(screen.getByText(/Archiv: Datenbanken/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Datenbanken' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Was ist ein Primärschlüssel?')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Eindeutiger Identifikator')).toBeInTheDocument();
   });

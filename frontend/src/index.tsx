@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import '@fontsource-variable/inter'
+import '@fontsource-variable/inter/opsz.css'
 import { App } from './App'
 import { AuthProvider } from './context/AuthContext'
 import './styles/main.css'

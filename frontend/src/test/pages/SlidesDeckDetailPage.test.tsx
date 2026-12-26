@@ -72,7 +72,7 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
     fireEvent.click(screen.getByRole('button', { name: /bearbeiten/i }));
     fireEvent.change(screen.getByLabelText('Freitext'), { target: { value: 'Verworfen' } });
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-    expect(screen.getByText('Originaltext')).toBeInTheDocument();
+    expect(within(screen.getByRole('group')).getByText('Originaltext')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /bearbeiten/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));

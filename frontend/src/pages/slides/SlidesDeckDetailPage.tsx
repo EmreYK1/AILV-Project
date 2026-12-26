@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import type { DeckSlideItem, SlideDraft } from '../../types/slides';
 import type { Course } from '../../types/courses';
 import { SlidesPreview } from '../../components/slides/SlidesPreview';
@@ -67,7 +68,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
       <div className="page">
         <div className="archive-loading-state">
           <div className="archive-loading-spinner" aria-hidden="true"></div>
-          <p>Foliendeck wird geladen...</p>
+          <p>Foliendeck wird geladen …</p>
         </div>
       </div>
     );
@@ -76,22 +77,10 @@ export const SlidesDeckDetailPage: React.FC = () => {
   if (error && !deck) {
     return (
       <div className="page">
-        <div className="archive-back-button">
-          <button type="button" className="secondary-button" onClick={handleBack}>
-            <svg
-              className="archive-back-icon"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Zurück zum Archiv
-          </button>
-        </div>
+        <button type="button" className="back-link" onClick={handleBack}>
+          <ArrowLeft aria-hidden="true" />
+          Zurück zum Archiv
+        </button>
         <ErrorBanner message={error} />
       </div>
     );
@@ -128,26 +117,15 @@ export const SlidesDeckDetailPage: React.FC = () => {
 
   return (
     <div className="page">
-      <div className="archive-back-button">
-        <button type="button" className="secondary-button" onClick={handleBack} disabled={isDeleting}>
-          <svg
-            className="archive-back-icon"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Zurück zum Archiv
-        </button>
-      </div>
+      <button type="button" className="back-link" onClick={handleBack} disabled={isDeleting}>
+        <ArrowLeft aria-hidden="true" />
+        Zurück zum Archiv
+      </button>
 
       <h1 className="page-title">{deck.name}</h1>
       <p className="page-description">
-        Erstellt am {deck.created_at ? formatDateToGerman(deck.created_at) : 'Unbekannt'} • {deck.slides.length} Folien
+        {deck.slides.length} {deck.slides.length === 1 ? 'Folie' : 'Folien'}
+        {deck.created_at && `, erstellt am ${formatDateToGerman(deck.created_at)}`}
       </p>
 
       {/* Folien-Vorschau im Modal */}
@@ -156,6 +134,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
         title={deck.name}
         onClose={handleBack}
         size="large"
+        variant="result"
         labelledById="deck-preview-title"
       >
         <section className={`archive-question-courses${isEditingCourses ? ' archive-question-courses--editing' : ''}`} aria-label="LV-Zuordnung des Foliendecks">
@@ -188,33 +167,35 @@ export const SlidesDeckDetailPage: React.FC = () => {
         <ErrorBanner message={error} />
 
         {updateSuccess && (
-          <div className="success-banner success-banner--modal" style={{ marginBottom: '1rem' }}>
-            Änderungen erfolgreich gespeichert!
+          <div className="success-banner success-banner--modal" role="status">
+            <strong>Gespeichert:</strong> Die Folien wurden aktualisiert.
           </div>
         )}
 
         <div className="questions-modal-actions">
           <button
             type="button"
-            className="secondary-button archive-button-with-icon"
+            className="secondary-button danger-text-button questions-modal-actions-start"
             onClick={() => setIsDeleteDialogOpen(true)}
             disabled={isDeleting || isUpdating}
-            style={{ marginRight: 'auto' }}
           >
-            <svg
-              className="archive-btn-icon"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
+            <Trash2 aria-hidden="true" />
             Löschen
           </button>
 
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleBack}
+            disabled={isUpdating}
+          >
+            Schließen
+          </button>
+          <SlidesExportDropdownButton
+            jobId={deckId ?? ''}
+            mode="archive"
+            disabled={isDeleting || isUpdating}
+          />
           {isEditing ? (
             <>
               <button
@@ -236,7 +217,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
                 onClick={handleSave}
                 disabled={isUpdating}
               >
-                {isUpdating ? 'Wird gespeichert...' : 'Änderungen speichern'}
+                {isUpdating ? 'Wird gespeichert …' : 'Änderungen speichern'}
               </button>
             </>
           ) : (
@@ -249,29 +230,14 @@ export const SlidesDeckDetailPage: React.FC = () => {
               Folien bearbeiten
             </button>
           )}
-
-          <SlidesExportDropdownButton
-            jobId={deckId ?? ''}
-            mode="archive"
-            disabled={isDeleting || isUpdating}
-          />
-
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handleBack}
-            disabled={isUpdating}
-          >
-            Schließen
-          </button>
         </div>
       </Modal>
 
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
         title="Foliendeck löschen"
-        description={`Möchten Sie das Foliendeck "${deck.name}" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`}
-        confirmLabel={isDeleting ? 'Wird gelöscht...' : 'Endgültig löschen'}
+        description={`Möchten Sie das Foliendeck „${deck.name}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`}
+        confirmLabel={isDeleting ? 'Wird gelöscht …' : 'Endgültig löschen'}
         cancelLabel="Abbrechen"
         onConfirm={handleDeleteConfirm}
         onCancel={() => !isDeleting && setIsDeleteDialogOpen(false)}

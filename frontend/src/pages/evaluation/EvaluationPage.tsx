@@ -248,9 +248,8 @@ export const EvaluationPage: React.FC = () => {
     <div className="page evaluation-page">
       <h1 className="page-title">Evaluierung</h1>
       <p className="page-description">
-        Prüfen Sie, wie gut ein KI-Modell Fragen beantwortet. Ein Test-Set enthält Fragen mit der
-        erwarteten Antwort. Bei einem Testlauf beantwortet das Modell alle Fragen und jede Antwort
-        bekommt einen Übereinstimmungs-Score.
+        Prüfen Sie, wie gut ein KI-Modell antwortet: Es beantwortet alle Fragen eines Test-Sets, und
+        jede Antwort wird mit der erwarteten verglichen.
       </p>
 
       {isLoading && (
@@ -318,7 +317,7 @@ export const EvaluationPage: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="primary-button evaluation-create-button"
+                  className="primary-button courses-create-button"
                   disabled={isBusy}
                 >
                   {isCreating ? 'Wird angelegt…' : 'Anlegen'}
@@ -417,14 +416,10 @@ export const EvaluationPage: React.FC = () => {
                         <p className="evaluation-description">{testSet.description}</p>
                       )}
                       <div className="course-item-meta">
-                        <span className="archive-topic-meta-badge archive-topic-meta-badge--language">
-                          {LANGUAGE_LABELS[testSet.language] ?? testSet.language}
-                        </span>
-                        <span className="archive-topic-meta-badge archive-topic-meta-badge--count">
-                          {formatCount(testSet.item_count, 'Frage', 'Fragen')}
-                        </span>
+                        <span>{LANGUAGE_LABELS[testSet.language] ?? testSet.language}</span>
+                        <span>{formatCount(testSet.item_count, 'Frage', 'Fragen')}</span>
                         <span className="course-item-date">
-                          Angelegt: {formatDateToGerman(testSet.created_at)}
+                          Angelegt am {formatDateToGerman(testSet.created_at)}
                         </span>
                       </div>
                     </div>

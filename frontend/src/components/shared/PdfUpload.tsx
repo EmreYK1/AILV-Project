@@ -125,7 +125,7 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
             <span className="pdf-drop-zone__text">PDF hierher ziehen oder klicken</span>
-            <span className="pdf-drop-zone__hint">Optional: Kontext für die Generierung (max 5000 Zeichen)</span>
+            <span className="pdf-drop-zone__hint">Höchstens 5 MB. Übernommen werden bis zu 5.000 Zeichen.</span>
           </div>
         )}
       </button>

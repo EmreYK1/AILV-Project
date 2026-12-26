@@ -118,7 +118,7 @@ export const EvaluationRunPage: React.FC = () => {
 
   const backTarget = run ? `/evaluation/test-sets/${run.test_set_id}` : '/evaluation';
   const backLink = (
-    <Link to={backTarget} className="evaluation-back-link">
+    <Link to={backTarget} className="back-link">
       <ArrowLeft size={16} aria-hidden="true" />
       {run ? `Zurück zu „${run.test_set_name}“` : 'Alle Test-Sets'}
     </Link>
@@ -178,15 +178,18 @@ export const EvaluationRunPage: React.FC = () => {
 
       <header className="evaluation-header">
         <div className="evaluation-header-main">
-          <p className="evaluation-eyebrow">Testlauf</p>
-          <h1 className="page-title evaluation-title">{run.test_set_name}</h1>
+          <h1 className="page-title evaluation-title">Testlauf „{run.test_set_name}“</h1>
           <div className="course-item-meta">
             <RunStatusBadge status={run.status} />
             <span className="evaluation-meta-text">{formatModel(run.provider, run.model)}</span>
             <span className="course-item-date">
-              Gestartet: {formatDateToGerman(run.created_at)}
-              {run.finished_at && ` · Beendet: ${formatDateToGerman(run.finished_at)}`}
+              Gestartet am {formatDateToGerman(run.created_at)}
             </span>
+            {run.finished_at && (
+              <span className="course-item-date">
+                Beendet am {formatDateToGerman(run.finished_at)}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -194,7 +197,7 @@ export const EvaluationRunPage: React.FC = () => {
       {active && (
         <div className="info-banner evaluation-banner" role="status">
           <div className="info-banner-content">
-            <span className="evaluation-spinner evaluation-spinner--small" aria-hidden="true" />
+            <span className="form-button-spinner" aria-hidden="true" />
             <span>
               Der Testlauf läuft noch: {resultCount} von {total} Fragen beantwortet. Die Seite
               aktualisiert sich automatisch.

@@ -23,7 +23,10 @@ async function fetchTopics(searchTerm: string, filter: ArchiveFilterOptions) {
   return { topics, groupedTopics };
 }
 
-export function useArchiveWorkflow(initialCourseIds: string[] = []) {
+export function useArchiveWorkflow(
+  initialCourseIds: string[] = [],
+  initialRequestId: string | null = null,
+) {
   // State für Lehrveranstaltungen und Filter
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesError, setCoursesError] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   // State für Fragen eines ausgewählten Themas
-  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(initialRequestId);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [archivedQuestions, setArchivedQuestions] = useState<GeneratedQuestion[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);

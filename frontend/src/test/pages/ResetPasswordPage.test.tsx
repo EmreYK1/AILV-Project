@@ -25,8 +25,8 @@ describe('ResetPasswordPage', () => {
         </MemoryRouter>
       </AuthProvider>
     );
-    fireEvent.change(screen.getByLabelText('Neues Passwort *'), { target: { value: 'Neues-Passwort1' } });
-    fireEvent.change(screen.getByLabelText('Passwort bestätigen *'), { target: { value: 'Neues-Passwort1' } });
+    fireEvent.change(screen.getByLabelText('Neues Passwort'), { target: { value: 'Neues-Passwort1' } });
+    fireEvent.change(screen.getByLabelText('Passwort bestätigen'), { target: { value: 'Neues-Passwort1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Passwort speichern' }));
 
     expect(await screen.findByText('Login-Seite')).toBeInTheDocument();

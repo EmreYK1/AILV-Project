@@ -1,6 +1,7 @@
 // src/components/QuestionsList.tsx
 // Container, der alle generierten Fragen anzeigt und verwaltet.
 import React, { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { EditableQuestionCard } from './EditableQuestionCard';
 
@@ -38,8 +39,8 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
     description !== undefined
       ? description
       : readOnly
-        ? 'Archivierte Fragen (nur lesend)'
-        : 'Die Generierung der Prüfungsfragen ist abgeschlossen. Die Inhalte, Schwierigkeitsgrade und Antwortoptionen können nun überprüft, editiert und final gespeichert werden.';
+        ? null
+        : 'Prüfen Sie Inhalte, Schwierigkeit und Antworten. Alle Felder lassen sich direkt bearbeiten.';
   const hasSolution = questions.some(
     (q) => q.type !== 'SHORT_ANSWER' && (q.correct_index != null || Boolean(q.correct_indices?.length)),
   );
@@ -52,10 +53,25 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
         <p className="questions-description">{descriptionContent}</p>
       )}
 
-      {checkedQuestions.length > 0 && (
-        <p className="fact-check-summary" role="status">
-          {supportedCount} von {checkedQuestions.length} {checkedQuestions.length === 1 ? 'geprüften Frage' : 'geprüften Fragen'} belegt
-        </p>
+      {(checkedQuestions.length > 0 || hasSolution) && (
+        <div className="questions-toolbar">
+          {checkedQuestions.length > 0 && (
+            <p className="fact-check-summary" role="status">
+              {supportedCount} von {checkedQuestions.length} {checkedQuestions.length === 1 ? 'geprüften Frage' : 'geprüften Fragen'} belegt
+            </p>
+          )}
+          {hasSolution && (
+            <button
+              type="button"
+              className="secondary-button"
+              aria-pressed={showCorrectAnswer}
+              onClick={() => setShowCorrectAnswer(!showCorrectAnswer)}
+            >
+              {showCorrectAnswer ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              {showCorrectAnswer ? 'Antwort ausblenden' : 'Richtige Antwort anzeigen'}
+            </button>
+          )}
+        </div>
       )}
 
       {/* Für jede Frage wird eine bearbeitbare Karte gerendert */}
@@ -76,18 +92,6 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
           />
         ))}
       </div>
-
-      {hasSolution && (
-        <div className="questions-toggle-wrapper">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => setShowCorrectAnswer(!showCorrectAnswer)}
-          >
-            {showCorrectAnswer ? 'Antwort ausblenden' : 'Richtige Antwort anzeigen'}
-          </button>
-        </div>
-      )}
     </section>
   );
 };

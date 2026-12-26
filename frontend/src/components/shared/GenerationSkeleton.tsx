@@ -38,7 +38,7 @@ export const GenerationSkeleton: React.FC<GenerationSkeletonProps> = ({
   const stepText = normalizedProgress !== null ? resolveStepText(normalizedProgress) : null;
   const progressText =
     normalizedProgress !== null
-      ? `${stageLabel ?? message} - ${stepText}`
+      ? `${stageLabel ?? message} (${stepText})`
       : message;
 
   return (
