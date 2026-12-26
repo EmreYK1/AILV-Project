@@ -1,4 +1,5 @@
 import { resetPassword } from '../../services/authApi';
+import { useAuth } from '../../context/AuthContext';
 import { getResetPasswordErrorMessage } from '../../error-handling/errorMappers';
 import { validateResetPasswordForm } from '../../validators/resetPasswordValidator';
 import { useFormWithTouchedValidation } from '../shared/useFormWithTouchedValidation';
@@ -15,6 +16,8 @@ interface UseResetPasswordFormProps {
 }
 
 export function useResetPasswordForm({ token, onSuccess }: UseResetPasswordFormProps) {
+  const { logout } = useAuth();
+
   return useFormWithTouchedValidation(
     INITIAL_VALUES,
     validateResetPasswordForm,
@@ -22,6 +25,7 @@ export function useResetPasswordForm({ token, onSuccess }: UseResetPasswordFormP
       setIsLoading(true);
       try {
         await resetPassword(token, values.newPassword);
+        logout();
         onSuccess?.();
       } catch (error) {
         setSubmitError(getResetPasswordErrorMessage(error));

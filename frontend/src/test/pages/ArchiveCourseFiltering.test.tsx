@@ -140,7 +140,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
 
     expect(await screen.findByRole('button', { name: 'Alle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ohne LV / Allgemein' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mathematik 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mathematik 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Software Engineering' })).toBeInTheDocument();
 
     // Standardmäßig ist "Alle" aktiv

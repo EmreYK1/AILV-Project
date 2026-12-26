@@ -323,6 +323,7 @@
 /* Archive Action Bar */
 .archive-action-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spacing-md);
   margin-bottom: var(--spacing-lg);
   align-items: center;

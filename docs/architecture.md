@@ -28,16 +28,22 @@ Bevor ein Nutzer Inhalte generieren oder auf sein Archiv zugreifen kann, muss er
 1. **Registrierung:** Der Nutzer sendet Benutzername, E-Mail und Passwort an `POST /api/auth/register`. Das Backend hasht das Passwort mit bcrypt und legt einen neuen Eintrag in der `users`-Tabelle an.
 2. **Login:** `POST /api/auth/login` prüft die Credentials gegen den gespeicherten Hash. Bei Erfolg wird ein JWT ausgestellt, der die `user_id` enthält und vom Frontend bei allen weiteren Requests als Bearer-Token mitgesendet wird.
 3. **Geschützte Endpunkte:** Das Backend extrahiert bei jedem Request die `user_id` aus dem Token und prüft zusätzlich bei Archiv-Operationen, ob der angefragte Datensatz dem eingeloggten User gehört (Owner-Check, 403 bei fremdem Zugriff).
-4. **Passwort-Reset:** Der Nutzer fordert über `POST /api/auth/forgot-password` eine Reset-Mail an. Das Backend erzeugt einen Einmal-Token, speichert ihn in `password_reset_tokens` und sendet ihn per SMTP. Über `POST /api/auth/reset-password` kann der Nutzer mit dem Token ein neues Passwort setzen. Der Token wird danach als `used` markiert.
+4. **Passwort-Reset:** Der Nutzer fordert über `POST /api/auth/forgot-password` eine Reset-Mail an. Das Backend erzeugt einen Einmal-Token, speichert ihn in `password_reset_tokens` und sendet ihn per SMTP. Über `POST /api/auth/reset-password` kann der Nutzer mit dem Token ein neues Passwort setzen. Der Token wird danach als `used` markiert. Nach einem Passwortwechsel sind alle bisherigen Anmeldungen ungültig.
 
 ### PDF-Upload
 
 Vor der Generierung kann der Nutzer optional eine PDF-Datei als Wissensquelle hochladen:
 
 1. Der Nutzer wählt eine PDF-Datei (max. 5 MB) und sendet sie an `POST /api/upload/pdf`.
-2. Das Backend prüft Magic Bytes (`%PDF`) und Dateigröße. Verschlüsselte PDFs werden abgelehnt.
+2. Das Backend prüft Dateigröße und Magic Bytes (`%PDF`). nginx lässt dafür in Produktion bis zu 6 MB durch. Verschlüsselte PDFs werden abgelehnt.
 3. PyMuPDF extrahiert den Rohtext seitenweise. Bei sehr langen Dokumenten wird der Text gekürzt, um das Token-Limit des LLM nicht zu überschreiten (`was_truncated`-Flag in der Response).
 4. Das Frontend erhält den extrahierten Text zurück und bindet ihn als `upload_context` in den nachfolgenden Generierungsrequest ein.
+
+### Generierungsjobs
+
+Die Generierung läuft im Hintergrund. `POST /api/generate` und `POST /api/slides/generate` antworten sofort mit einer `job_id`, das Frontend fragt den Stand über `GET /api/jobs/{job_id}` ab (siehe Abschnitt 6). Ergebnis oder Fehlermeldung stehen im Job.
+
+Während ein Job läuft, hält sein Prozess eine Sperre in PostgreSQL (`persistence/job_lock.py`). Beim Start des Backends markiert `services/job_recovery.py` unfertige Jobs ohne Sperre als fehlgeschlagen. Sie werden nicht fortgesetzt, der Nutzer startet sie neu.
 
 ### Fragegenerierung
 
@@ -45,18 +51,18 @@ Vor der Generierung kann der Nutzer optional eine PDF-Datei als Wissensquelle ho
 2. Das Backend validiert die Eingaben über den `GenerateRequestValidator` (z. B. Summe der Schwierigkeitsverteilung = 100 %).
 3. Ein neuer `GenerationRequest`-Eintrag wird in der Datenbank angelegt (`request_type = 'questions'`). Ab diesem Punkt ist der Request persistent – auch wenn die Generierung später fehlschlägt.
 4. Der Orchestrator startet die **3-Stage-Pipeline** (siehe Abschnitt 4).
-5. Nach erfolgreichem Abschluss aller Stages enthält `generated_questions` die fertigen Fragen der letzten Stage (IMPROVE). Das Backend gibt sie ans Frontend zurück.
-6. Der Nutzer kann die Fragen im Frontend bearbeiten und einzelne entfernen oder anpassen.
+5. Nach erfolgreichem Abschluss aller Stages enthält `generated_questions` die fertigen Fragen der letzten Stage (IMPROVE). Das Frontend erhält sie mit dem Jobergebnis.
+6. Der Nutzer kann die Fragen im Frontend bearbeiten. Der Export ist gesperrt, bis die Änderungen gespeichert sind.
 7. Klickt der Nutzer auf „Speichern", sendet das Frontend `POST /api/finalize`. Das Backend prüft die Ownership, verschiebt die Fragen von `generated_questions` nach `questions` und löscht die temporären Einträge.
 
 ### Foliengenerierung
 
-1. Der Nutzer gibt Thema, Sprache, Folienanzahl und optionalen Kontext an und sendet `POST /api/slides/generate`.
+1. Der Nutzer gibt Thema, Sprache, Folienanzahl, Inhaltsmodus (Stichpunkte oder Freitext) und optionalen Kontext an und sendet `POST /api/slides/generate`.
 2. Das Backend validiert die Eingaben (`SlidesGenerateRequestValidator`) und legt einen `GenerationRequest`-Eintrag an (`request_type = 'slides'`, `slide_count` gesetzt).
 3. Der Slides-Orchestrator startet die **3-Stage-Pipeline** (siehe Abschnitt 4). Alle Zwischenergebnisse werden in `generated_slides` gespeichert.
-4. Das Frontend erhält die fertig generierten Folien und zeigt eine Vorschau.
-5. Der Nutzer kann Folien bearbeiten und dem Deck einen Namen geben.
-6. `POST /api/slides/finalize` überträgt die Folien aus `generated_slides` in `slide_decks` und `slides`. Ein Deck pro Request, eine Zeile in `slides` pro Folie.
+4. Das Frontend erhält die Folien mit dem Jobergebnis und zeigt eine Vorschau.
+5. Der Nutzer kann Folien bearbeiten und dem Deck einen Namen geben. Bis zum Speichern ist der Export bearbeiteter Folien gesperrt.
+6. `POST /api/slides/finalize` erhält den Namen, die LV-Auswahl und die bearbeiteten Folien und speichert sie in `slide_decks` und `slides`. Fehlen die Folien in der Anfrage, werden die Entwürfe aus `generated_slides` übernommen. Ein Deck pro Request, eine Zeile in `slides` pro Folie.
 
 ### Archiv-Zugriff (Fragen)
 
@@ -109,15 +115,69 @@ Beide Generierungslinien – Fragen und Folien – folgen demselben Pipeline-Pri
 - Automatische Retry-Logik bei Validierungsfehlern (max. 3 Versuche pro Stage)
 - Fehlerfeedback wird in den nächsten Prompt-Versuch eingebunden
 
+## 6. Aufbau des Frontends
 
-## Anbieterwahl f?r Fragen (SCRUM-5)
+### Schichten
 
-Die Generate-Route l?st Anbieter und Modell gegen die Serverkonfiguration auf
-und speichert beide im vorhandenen JSON-Feld `Job.request_data`.
-`llm_selection.py` erstellt pro Auftragsausf?hrung einen Provider.
-Der Batch-Runner reicht dieselbe Instanz ?ber den Orchestrator und die drei
-Stage-Services an `run_stage` weiter. Parallele Auftr?ge ?ndern keine globale
-Anbieterauswahl. Folien verwenden weiterhin den bestehenden OpenAI-Standard.
-`ollama_provider.py` spricht Ollamas `/api/generate` an und wandelt Verbindungs-,
-Timeout- und Antwortfehler in `LLMAPIError` um. Der Job-Runner meldet Fehler im
-Jobstatus. Prompts, Validierungen und bisherige Wiederholungen bleiben bestehen.
+Alle Pfade beziehen sich auf `frontend/src`. Jede Schicht verwendet nur die darunterliegenden:
+
+| Schicht | Aufgabe | Beispiel |
+|---|---|---|
+| `pages/` | Setzt eine Seite aus Hooks und Komponenten zusammen, eine Datei pro Route | `pages/slides/SlidesGeneratePage.tsx` |
+| `components/` | Zeigt an und meldet Eingaben nach oben, ruft kein `fetch` auf | `components/slides/SlidesPreview.tsx` |
+| `hooks/` | Hält Zustand und Abläufe einer Seite | `hooks/slides/useSlidesGenerateForm.ts` |
+| `validators/` | Prüft Formulare vor dem Absenden | `validators/slidesGenerateValidator.ts` |
+| `services/` | Eine Datei pro API-Bereich, übersetzt zwischen Formular- und API-Feldern | `services/slidesApi.ts` |
+| `services/apiClient.ts` | Setzt den Auth-Header, liest JSON und wirft die Fehlerklassen | `apiCall` |
+
+`services/exportApi.ts` ruft `fetch` selbst auf, weil Exporte Dateien statt JSON liefern. Die Routen stehen in `App.tsx`. `ProtectedRoute` verlangt eine Anmeldung, `GuestRoute` leitet angemeldete Nutzer auf die Startseite.
+
+### Contexts
+
+**`context/AuthContext.tsx`** hält das JWT und speichert es im `localStorage` unter `authToken`. Beim Laden wird ein abgelaufener Token verworfen. Antwortet das Backend mit `401`, ruft `apiClient` das hier registrierte `logout` auf.
+
+**`context/JobContext.tsx`** verfolgt den zuletzt gestarteten Job:
+
+- `addJob` merkt sich Job-ID, Jobtyp und LV-Auswahl im `localStorage` unter `activeJobId`. Dadurch wird der Job nach einem Neuladen wieder aufgenommen.
+- Alle zwei Sekunden wird `GET /api/jobs/{job_id}` abgefragt, bis der Job `completed` oder `failed` ist.
+- Bei Netzwerk- und Serverfehlern läuft die Abfrage weiter und zeigt „Verbindung wird wiederhergestellt“. Nach 15 Fehlversuchen in Folge gilt der Job in der Oberfläche als fehlgeschlagen.
+- Ein fertiger Job bleibt erhalten, bis das Ergebnis gespeichert oder geschlossen wird. `dismissJob` und das Abmelden entfernen ihn.
+
+`JobStatusBar` zeigt den Stand auf allen Seiten. Die Hooks der Seiten lesen `activeJob` und übernehmen nur Ergebnisse ihres eigenen Jobtyps.
+
+### Fehlerbehandlung
+
+1. `error-handling/apiErrorParser.ts` macht aus der HTTP-Antwort einen `ApiError` mit Status und Fehlercode. Weitere Klassen wie `NetworkError` stehen in `AppErrors.ts`.
+2. `error-handling/errorMappers.ts` übersetzt den Fehler in eine deutsche Meldung. Bekannte Codes des Backends stehen in `errorCodes.ts`, unbekannte bekommen eine allgemeine Meldung je Status.
+3. Hooks speichern die Meldung, `ErrorBanner` zeigt sie an.
+
+Fehler beim Rendern fängt `ErrorBoundary` in `layout/Layout.tsx` ab. Kopfzeile und Navigation bleiben dabei benutzbar.
+
+### Styles
+
+`styles/main.css` importiert alle Dateien. `base.css` enthält Farben, Abstände und Schriftgrößen als CSS-Variablen. `layout.css`, `forms.css`, `buttons.css`, `modal.css` und `shared.css` gelten überall, Dateien wie `slides.css` oder `archive.css` für einen Bereich. Neue Styles verwenden die Variablen, Regeln für schmale Fenster stehen in derselben Datei.
+
+### Beispiel: neue Seite „Statistik“
+
+1. `types/statistics.ts`: Typen der API-Antwort
+2. `services/statisticsApi.ts`: Aufruf über `apiCall`
+3. `hooks/statistics/useStatistics.ts`: Laden, Ladezustand und Fehlermeldung über `getUserFriendlyMessage`
+4. `components/statistics/`: Anzeige, falls sie nicht direkt in die Seite passt
+5. `pages/statistics/StatisticsPage.tsx`: setzt Hook und Komponenten zusammen
+6. Route in `App.tsx`, bei Bedarf in `ProtectedRoute`, und Link in `layout/Layout.tsx`
+7. `styles/statistics.css`, falls nötig, mit Import in `main.css`
+8. Tests unter `test/` im passenden Unterordner
+
+### `VITE_API_BASE`
+
+Die Adresse des Backends **ohne** `/api`. Vite baut den Wert beim Build fest in das JavaScript ein, eine Änderung braucht deshalb einen neuen Build. Fehlt er, bricht `apiClient.ts` beim Laden ab.
+
+| Umgebung | Wert | Gesetzt in |
+|---|---|---|
+| Entwicklung | `http://localhost:8000` | `docker-compose.yml` |
+| Tests und CI | beliebige Testadresse, z. B. `http://ailv-test.invalid` | Kommandozeile bzw. Workflow |
+| Produktion | `FRONTEND_BASE_URL`, da nginx `/api/` an das Backend weiterleitet | Build-Argument in `docker-compose.prod.yml` |
+
+## 7. Anbieterwahl
+
+Die Generate-Routen für Fragen und Folien lösen Anbieter und Modell gegen die Serverkonfiguration auf und speichern beide im JSON-Feld `Job.request_data`. `llm_selection.py` erstellt pro Auftrag einen Provider, den der Batch-Runner bis zu `run_stage` weiterreicht. Parallele Aufträge ändern deshalb keine globale Anbieterauswahl. `ollama_provider.py` spricht Ollamas `/api/generate` an und wandelt Verbindungs-, Timeout- und Antwortfehler in `LLMAPIError` um. Der Job-Runner meldet Fehler im Jobstatus.

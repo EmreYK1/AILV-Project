@@ -98,9 +98,10 @@
   overflow: hidden;
   border-radius: var(--radius-lg);
   padding: clamp(1.5rem, 4vw, 3rem);
-  aspect-ratio: 16 / 9;
+  padding-bottom: 4rem; /* Platz für die Fußzeile */
   width: 100%;
-  max-height: 70vh;
+  /* Etwa 16:9, wächst aber mit dem Inhalt, damit nichts abgeschnitten wird. */
+  min-height: clamp(16rem, 45vw, 70vh);
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-lg), 0 20px 40px -10px rgba(0, 0, 0, 0.1);
@@ -189,7 +190,7 @@
 }
 
 .slides-preview__frame--title .slides-preview__title {
-  font-size: clamp(3.5rem, 10vw, 5.5rem);
+  font-size: clamp(2rem, 10vw, 5.5rem);
   line-height: 1.06;
   background: var(--color-primary);
   -webkit-background-clip: text;

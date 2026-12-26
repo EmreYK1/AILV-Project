@@ -11,6 +11,7 @@ import type { RenderedPrompt } from '../../types/prompts';
 export const GeneratePage: React.FC = () => {
   const {
     questions,
+    originalQuestions,
     jobId,
     jobStatus,
     jobProgress,
@@ -47,6 +48,8 @@ export const GeneratePage: React.FC = () => {
   const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
 
   const hasQuestions = questions.length > 0;
+  // Der Export liefert die generierte Fassung, nicht die Änderungen im Dialog.
+  const hasUnsavedChanges = questions !== originalQuestions;
   const isGenerating = jobStatus === 'pending' || jobStatus === 'running';
   const isTopicEmpty = !generateForm.formValues.topic.trim();
 
@@ -214,7 +217,7 @@ export const GeneratePage: React.FC = () => {
                 {isLoading ? 'Wird gespeichert...' : 'Fragen speichern'}
               </button>
               {hasQuestions && jobId !== null && (
-                <ExportDropdownButton jobId={jobId} disabled={isLoading} />
+                <ExportDropdownButton jobId={jobId} disabled={isLoading || hasUnsavedChanges} />
               )}
               <button
                 type="button"
@@ -225,6 +228,9 @@ export const GeneratePage: React.FC = () => {
                 Schließen
               </button>
             </div>
+            {hasQuestions && hasUnsavedChanges && !successMessage && (
+              <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
+            )}
           </>
         )}
       </Modal>

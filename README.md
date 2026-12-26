@@ -289,6 +289,7 @@ Weitere Informationen finden Sie in:
 
 - [Architektur-Übersicht](docs/architecture.md) - Systemarchitektur und Datenfluss
 - [API-Referenz](docs/api.md) - Alle Endpunkte, Request- und Response-Formate
+- [Abnahme im Produktions-Setup](docs/sprint6_abnahme.md) - Geprüfte Abläufe und offene Punkte
 - [Datenbank-Dokumentation](docs/database.md) - Schema und Tabellenstruktur
 - [Datenbankbefehle](docs/db-commands.md) - Nützliche SQL- und psql-Befehle
 
