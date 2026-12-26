@@ -57,6 +57,7 @@ Inhalt aus hochgeladenem Dokument:
 {% endif %}
 
 Regeln:
+- rationale und choices nennen den Inhalt einer Antwortoption, nie ihre Nummer oder ihren Buchstaben. Die Reihenfolge der Optionen wird später gemischt.
 - Schreibe jede Frage in der Sprache: {{language}}
 - type bestimmt das Format:
   - SCQ (Single Choice Question): 1 Frage + 4-5 Antwortoptionen, GENAU 1 richtig.
@@ -74,7 +75,7 @@ Regeln:
 
 Antwortformat: JSON-Array mit Objekten:
 - SCQ:         { "stem": "Fragetext...", "type": "SCQ", "choices": ["A","B","C","D"], "correct_index": 2, "rationale": "Begründung...", "difficulty": "..."}
-- MCQ:         { "stem": "Fragetext...", "type": "MCQ", "choices": ["A","B","C","D","E"], "correct_indices": [0, 2], "rationale": "A und C sind korrekt, weil...", "difficulty": "..."}
+- MCQ:         { "stem": "Fragetext...", "type": "MCQ", "choices": ["A","B","C","D","E"], "correct_indices": [0, 2], "rationale": "Beide Aussagen sind korrekt, weil...", "difficulty": "..."}
 - SHORT_ANSWER: { "stem": "Fragetext...", "type": "SHORT_ANSWER", "answer": "Korrekte Antwort hier", "difficulty": "..."}
 - TRUE_FALSE:  { "stem": "Fragetext...", "type": "TRUE_FALSE", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Begründung...", "difficulty": "..."}
 
@@ -180,6 +181,7 @@ Input from uploaded document:
 {% endif %}
 
 Rules:
+- rationale and choices name the content of an answer option, never its number or letter. The order of the options is shuffled later.
 - Write each question in the language: {{language}}
 - type determines the format:
   - SCQ (Single Choice Question): 1 question + 4-5 answer options, EXACTLY 1 correct.
@@ -195,7 +197,7 @@ Rules:
 
 Response format: JSON array with objects:
 - SCQ:          { "stem": "Question text...", "type": "SCQ", "choices": ["A","B","C","D"], "correct_index": 2, "rationale": "Explanation...", "difficulty": "..."}
-- MCQ:          { "stem": "Question text...", "type": "MCQ", "choices": ["A","B","C","D","E"], "correct_indices": [0, 2], "rationale": "A and C are correct because...", "difficulty": "..."}
+- MCQ:          { "stem": "Question text...", "type": "MCQ", "choices": ["A","B","C","D","E"], "correct_indices": [0, 2], "rationale": "Both statements are correct because...", "difficulty": "..."}
 - Short answer: { "stem": "Question text...", "type": "SHORT_ANSWER", "answer": "Correct answer here", "difficulty": "..."}
 - TRUE_FALSE:   { "stem": "Question text...", "type": "TRUE_FALSE", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Explanation...", "difficulty": "..."}
 

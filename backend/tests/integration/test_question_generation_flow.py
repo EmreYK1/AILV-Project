@@ -192,8 +192,9 @@ def _assert_completed_and_stored(client, db_session, job, fake):
     assert len(stored) == 2
     assert {q.stage for q in stored} == {"IMPROVE"}
     assert sorted(q.stem for q in stored) == sorted(IMPROVED_STEMS)
-    assert {q.correct_index for q in stored} == {1}
-    assert {q.choices[0] for q in stored} == {"Richtig"}
+    # Die Antworten werden gemischt, die Lösung bleibt dieselbe.
+    assert all(sorted(q.choices) == ["Falsch", "Richtig"] for q in stored)
+    assert {q.choices[q.correct_index] for q in stored} == {"Falsch"}
     assert {str(q.id) for q in stored} == {q["id"] for q in result["questions"]}
 
     improve_prompts = [

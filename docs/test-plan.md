@@ -36,6 +36,8 @@ Die Generierung läuft folgendermaßen ab:
    | Fragen | Grundstruktur erstellen (`SKELETON`) | Fragen ausformulieren (`CONTENT`) | Fragen verbessern (`IMPROVE`) |
    | Folien | Gliederung erstellen (`SLIDES_OUTLINE`) | Folien ausformulieren (`SLIDES_CONTENT`) | Folien verbessern (`SLIDES_IMPROVE`) |
 
+   Nach `IMPROVE` werden die Antworten von SCQ und MCQ gemischt, außer ein Text verweist auf ihre Position („Antwort B“).
+
 6. **Entwürfe speichern:** Nach der letzten Stufe speichert das Backend die verbesserten Inhalte in `generated_questions` bzw. `generated_slides`. Dabei werden sie dem letzten IMPROVE-Prompt zugeordnet. Fehlt dieser Prompt in der Datenbank, wird ein `PromptStateError` ausgelöst.
 7. **Ergebnisse sammeln:** Nach jedem erfolgreichen Batch werden seine Ergebnisse an die bisherigen Ergebnisse angehängt. Die gesamte Sammlung wird anschließend in `jobs.result_data` gespeichert.
 8. **Job abschließen:** Erst nach allen erfolgreichen Batches setzt der Job Runner den Status auf `completed`. Bei einem Fehler versucht er, `failed` und die Fehlermeldung zu speichern. Zum Schluss wird die Datenbanksession geschlossen.

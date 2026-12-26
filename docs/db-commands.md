@@ -172,6 +172,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 005 | `005_eval_answer_template.up.sql` / `.down.sql` | Prompt-Vorlage `EVAL_ANSWER` (de, en) in `prompt_templates` (Testläufe der Evaluierung, SCRUM-73) |
 | 006 | `006_slide_deck_courses.up.sql` / `.down.sql` | Tabelle `slide_deck_courses` (Foliendecks Lehrveranstaltungen zuordnen, SCRUM-85; setzt 001 voraus) |
 | 007 | `007_lowercase_emails.up.sql` / `.down.sql` | E-Mail-Adressen klein schreiben; bricht bei Dubletten ohne Änderung ab (#411) |
+| 008 | `008_shuffled_choices.up.sql` / `.down.sql` | Prompt-Vorlage `CONTENT` (de, en): Antworten nicht über ihre Position nennen, weil sie gemischt werden |
 
 ### Ablauf (UP)
 

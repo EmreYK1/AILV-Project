@@ -10,6 +10,7 @@ from ...models.generate_models import (
     GenerateRequest
 )
 from .skeleton_service import generate_valid_skeleton
+from .choice_shuffler import shuffle_choices
 from .content_service import generate_valid_content
 from .improve_service import generate_valid_improved_content
 from .fact_check_service import apply_fact_check, has_fact_check_context
@@ -103,6 +104,7 @@ async def generate_questions(
         llm_provider=llm_provider,
         on_prompt_used=record_improve_prompt,
     )
+    improved = [shuffle_choices(question) for question in improved]
     if on_progress:
         on_progress(progress_steps[2], "Fragen werden optimiert")
 
