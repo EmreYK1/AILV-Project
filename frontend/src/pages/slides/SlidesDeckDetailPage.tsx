@@ -6,6 +6,7 @@ import { SlidesPreview } from '../../components/slides/SlidesPreview';
 import { ErrorBanner, ConfirmDialog, Modal, SlidesExportDropdownButton } from '../../components/shared';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { useDeckDetail } from '../../hooks/slides/useDeckDetail';
+import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
 import { listCourses } from '../../services/coursesApi';
 import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 
@@ -55,6 +56,11 @@ export const SlidesDeckDetailPage: React.FC = () => {
       setEditedSlides(toDrafts(deck.slides));
     }
   }, [deck]);
+
+  const hasUnsavedChanges =
+    isEditing && !isDeleting && deck !== null &&
+    JSON.stringify(editedSlides) !== JSON.stringify(toDrafts(deck.slides));
+  const { dialogProps: unsavedChangesDialog } = useUnsavedChanges(hasUnsavedChanges);
 
   if (isLoading) {
     return (
@@ -271,6 +277,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
         onCancel={() => !isDeleting && setIsDeleteDialogOpen(false)}
         isLoading={isDeleting}
       />
+      <ConfirmDialog {...unsavedChangesDialog} />
     </div>
   );
 };

@@ -153,6 +153,12 @@ Alle Pfade beziehen sich auf `frontend/src`. Jede Schicht verwendet nur die daru
 
 Fehler beim Rendern fängt `ErrorBoundary` in `layout/Layout.tsx` ab. Kopfzeile und Navigation bleiben dabei benutzbar.
 
+### Dialoge und ungespeicherte Änderungen
+
+`Modal` und `ConfirmDialog` verwenden `hooks/shared/useDialog.ts`: Der Fokus bleibt im Dialog und kehrt danach zum Auslöser zurück, Escape schließt nur den obersten Dialog, die Seite dahinter scrollt nicht. Neue Dialoge bauen auf einer der beiden Komponenten auf.
+
+`hooks/shared/useUnsavedChanges.ts` fragt nach, bevor Änderungen durch einen Seitenwechsel oder das Schließen des Tabs verloren gehen. Der Hook nutzt `useBlocker` und braucht deshalb den Data-Router aus `index.tsx`. In Tests ersetzt ihn `test/DataRouter.tsx`.
+
 ### Styles
 
 `styles/main.css` importiert alle Dateien. `base.css` enthält Farben, Abstände und Schriftgrößen als CSS-Variablen. `layout.css`, `forms.css`, `buttons.css`, `modal.css` und `shared.css` gelten überall, Dateien wie `slides.css` oder `archive.css` für einen Bereich. Neue Styles verwenden die Variablen, Regeln für schmale Fenster stehen in derselben Datei.

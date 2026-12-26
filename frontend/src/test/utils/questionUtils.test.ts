@@ -22,4 +22,14 @@ describe('questionUtils', () => {
     expect(result[0].stem).toBe('Geänderte Frage'); //
     expect(result[0].difficulty).toBeUndefined(); // Feld wurde nicht geändert
   });
+
+  it('sendet eine geleerte Begründung als leeren Text', () => {
+    const original: GeneratedQuestion = {
+      id: 'uuid-1', question: 'Frage', type: 'SHORT_ANSWER', difficulty: 'easy', rationale: 'Alte Begründung',
+    };
+
+    const [result] = calculateQuestionDiff([{ ...original, rationale: '' }], [original]);
+
+    expect(result).toEqual({ generated_question_id: 'uuid-1', rationale: '' });
+  });
 });

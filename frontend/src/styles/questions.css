@@ -3,14 +3,6 @@
   margin-top: var(--spacing-lg);
 }
 
-.questions-title {
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-  margin-bottom: var(--spacing-xs);
-  color: var(--color-text-primary);
-  letter-spacing: -0.01em;
-}
-
 .questions-description {
   font-size: var(--font-size-base);
   color: var(--color-text-secondary);
@@ -294,16 +286,6 @@
   white-space: nowrap;
 }
 
-.question-type {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-family: var(--font-family);
-  line-height: 1.5;
-}
-
 .question-difficulty-select {
   appearance: none;
   border: none;
@@ -564,24 +546,6 @@
 
 .question-choice-input--correct {
   padding-right: calc(var(--spacing-md) + 100px);
-}
-
-.question-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-md);
-}
-
-.question-tag {
-  font-size: var(--font-size-xs);
-  padding: var(--spacing-xs) var(--spacing-md);
-  border-radius: var(--radius-full);
-  background: rgba(79, 70, 229, 0.1);
-  border: 1px solid rgba(79, 70, 229, 0.2);
-  color: var(--color-primary-hover);
-  font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 /* Question Choice Correct Answer Highlighting */

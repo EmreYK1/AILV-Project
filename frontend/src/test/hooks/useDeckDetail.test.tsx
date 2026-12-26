@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { SlidesDeckDetailPage } from '../../pages/slides/SlidesDeckDetailPage';
 import * as slidesApi from '../../services/slidesApi';
 import { NetworkError } from '../../error-handling/AppErrors';
@@ -29,13 +29,11 @@ describe('SlidesDeckDetailPage – Fehler beim Speichern und Löschen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(slidesApi.getDeck).mockResolvedValue(deck);
-    render(
-      <MemoryRouter initialEntries={['/slides/archive/deck-1']}>
-        <Routes>
-          <Route path="/slides/archive/:deckId" element={<SlidesDeckDetailPage />} />
-        </Routes>
-      </MemoryRouter>,
+    const router = createMemoryRouter(
+      [{ path: '/slides/archive/:deckId', element: <SlidesDeckDetailPage /> }],
+      { initialEntries: ['/slides/archive/deck-1'] },
     );
+    render(<RouterProvider router={router} />);
   });
 
   it('bleibt nach einem Speicherfehler im Bearbeitungsmodus und speichert beim zweiten Versuch', async () => {

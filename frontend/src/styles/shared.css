@@ -1,5 +1,4 @@
 /* Confirm Dialog – wiederverwendbar für Logout, Delete, etc. */
-/* Ersetzt die duplizierten logout-modal-* Klassen */
 .confirm-dialog-overlay {
   position: fixed;
   inset: 0;
@@ -9,6 +8,7 @@
   justify-content: center;
   padding: var(--spacing-lg);
   z-index: 3000;
+  outline: none; /* bekommt beim Öffnen den Fokus */
   backdrop-filter: blur(8px);
   animation: fadeIn var(--transition-base);
 }
@@ -278,11 +278,6 @@
   border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
-}
-
-.pdf-upload-extract-button {
-  margin-top: var(--spacing-md);
-  width: 100%;
 }
 
 /* Questions toggle button wrapper */

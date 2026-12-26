@@ -112,6 +112,11 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
     reportQuestionChange(updated);
   };
 
+  const handleRationaleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (readOnly || !onQuestionChange) return;
+    reportQuestionChange({ ...localQuestion, rationale: e.target.value });
+  };
+
   // Automatische Höhenanpassung für Textareas
   const textareaRefs = useRef<{ [key: string]: HTMLTextAreaElement | null }>({});
 
@@ -133,6 +138,11 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
   const isSCQ = localQuestion.type === 'SCQ' || localQuestion.type === 'TRUE_FALSE';
   const isMCQ = localQuestion.type === 'MCQ';
   const hasChoices = (isSCQ || isMCQ) && localQuestion.choices && localQuestion.choices.length > 0;
+
+  // Beim Bearbeiten bleibt auch ein geleertes Feld stehen.
+  const hasRationale = readOnly ? Boolean(localQuestion.rationale) : localQuestion.rationale != null;
+  // Kurzantworten zeigen ihre Lösung immer, deshalb auch die Begründung.
+  const showRationale = hasRationale && (showCorrectAnswer || !readOnly || localQuestion.type === 'SHORT_ANSWER');
 
   return (
     <article className="question-card">
@@ -342,6 +352,26 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
             readOnly={readOnly}
             className="question-answer-input"
             placeholder="Erwartete Antwort eingeben..."
+            rows={2}
+          />
+        </div>
+      )}
+      {showRationale && (
+        <div className="question-answer-container">
+          <label htmlFor={`rationale-${localQuestion.id}`} className="question-answer-label">
+            Begründung:
+          </label>
+          <textarea
+            ref={(el) => {
+              textareaRefs.current[`rationale-${localQuestion.id}`] = el;
+              if (el) adjustTextareaHeight(el);
+            }}
+            id={`rationale-${localQuestion.id}`}
+            value={localQuestion.rationale ?? ''}
+            onChange={handleRationaleChange}
+            readOnly={readOnly}
+            className="question-answer-input"
+            placeholder="Begründung eingeben..."
             rows={2}
           />
         </div>

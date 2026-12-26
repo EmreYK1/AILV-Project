@@ -338,9 +338,7 @@
 }
 
 /* Erklärtexte, die das Label schon sagt, ausblenden */
-.form--generate .form-helper--normal.form-helper--spaced,
-.form--generate .form-context-grid > .form-row:first-child > .form-section-title,
-.form--generate .form-context-grid > .form-row:first-child > .form-helper {
+.form--generate .form-helper--normal.form-helper--spaced {
   display: none;
 }
 

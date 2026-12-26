@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../components/shared';
 import { useJobContext } from '../../context/JobContext';
 import { readArchiveCourseIds } from '../../utils/archiveCourseUrl';
 import { useArchiveWorkflow } from '../../hooks/questions/useArchiveWorkflow';
+import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
 import { ArchiveTopicListView } from './ArchiveTopicListView';
 import { ArchiveQuestionDetailView } from './ArchiveQuestionDetailView';
 
@@ -54,6 +55,8 @@ export const ArchivePage: React.FC = () => {
     handleReloadCollection,
     handleDeleteArchiveEntry,
   } = useArchiveWorkflow(initialCourseIds);
+  const hasUnsavedChanges = isEditMode && JSON.stringify(editableQuestions) !== JSON.stringify(archivedQuestions);
+  const { confirmBefore, dialogProps: unsavedChangesDialog } = useUnsavedChanges(hasUnsavedChanges);
   const { activeJob } = useJobContext();
   const openedCompletedJobIdRef = useRef<string | null>(null);
 
@@ -73,15 +76,15 @@ export const ArchivePage: React.FC = () => {
 
   useEffect(() => {
     function handleOpenActiveJob(): void {
-      if (completedExtensionRequestId) {
-        handleTopicSelect(completedExtensionRequestId);
+      if (completedExtensionRequestId && completedExtensionRequestId !== selectedRequestId) {
+        confirmBefore(() => handleTopicSelect(completedExtensionRequestId));
       }
     }
     window.addEventListener('open-active-job-modal', handleOpenActiveJob);
     return () => {
       window.removeEventListener('open-active-job-modal', handleOpenActiveJob);
     };
-  }, [completedExtensionRequestId]);
+  }, [completedExtensionRequestId, selectedRequestId, hasUnsavedChanges]);
 
   const activeFilterName = React.useMemo(() => {
     let base: string | null = null;
@@ -152,7 +155,7 @@ export const ArchivePage: React.FC = () => {
           editableQuestions={filteredEditableQuestions}
           isSaving={isSaving}
           isDeleting={isDeleting}
-          onBackToList={handleBackToList}
+          onBackToList={() => confirmBefore(handleBackToList)}
           onStartEdit={handleStartEdit}
           onArchivedQuestionChange={handleArchivedQuestionChange}
           onCancelEdit={handleCancelEdit}
@@ -195,6 +198,7 @@ export const ArchivePage: React.FC = () => {
         onConfirm={confirmDelete}
         onCancel={closeDeleteDialog}
       />
+      <ConfirmDialog {...unsavedChangesDialog} />
     </>
   );
 };

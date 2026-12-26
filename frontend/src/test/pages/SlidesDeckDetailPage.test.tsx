@@ -1,12 +1,28 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { SlidesDeckDetailPage } from '../../pages/slides/SlidesDeckDetailPage';
 import * as slidesHook from '../../hooks/slides/useDeckDetail';
 import * as coursesApi from '../../services/coursesApi';
+import * as slidesApi from '../../services/slidesApi';
+import type { DeckSlideItem } from '../../types/slides';
 
 vi.mock('../../hooks/slides/useDeckDetail', () => ({ useDeckDetail: vi.fn() }));
 vi.mock('../../services/coursesApi', () => ({ listCourses: vi.fn() }));
+vi.mock('../../services/slidesApi', () => ({
+  getDeck: vi.fn(), updateDeck: vi.fn(), deleteDeck: vi.fn(), setDeckCourses: vi.fn(),
+}));
+
+function renderDeckPage() {
+  const router = createMemoryRouter(
+    [
+      { path: '/slides/archive', element: <p>Folienarchiv</p> },
+      { path: '/slides/archive/:deckId', element: <SlidesDeckDetailPage /> },
+    ],
+    { initialEntries: ['/slides/archive/deck-1'] },
+  );
+  render(<RouterProvider router={router} />);
+}
 
 describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
   const handleUpdateCourses = vi.fn();
@@ -29,9 +45,7 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
   });
 
   it('zeigt die Zuordnung und speichert eine geänderte Auswahl', async () => {
-    render(<MemoryRouter initialEntries={['/slides/archive/deck-1']}><Routes>
-      <Route path="/slides/archive/:deckId" element={<SlidesDeckDetailPage />} />
-    </Routes></MemoryRouter>);
+    renderDeckPage();
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Allgemein')).toBeInTheDocument();
@@ -53,9 +67,7 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
       deck: { ...deck, slides: [slide] },
       handleUpdateDeck,
     });
-    render(<MemoryRouter initialEntries={['/slides/archive/deck-1']}><Routes>
-      <Route path="/slides/archive/:deckId" element={<SlidesDeckDetailPage />} />
-    </Routes></MemoryRouter>);
+    renderDeckPage();
 
     fireEvent.click(screen.getByRole('button', { name: /bearbeiten/i }));
     fireEvent.change(screen.getByLabelText('Freitext'), { target: { value: 'Verworfen' } });
@@ -67,5 +79,80 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
     await waitFor(() => expect(handleUpdateDeck).toHaveBeenCalledWith([
       expect.objectContaining({ body_text: 'Originaltext' }),
     ]));
+  });
+});
+
+describe('SlidesDeckDetailPage – ungespeicherte Änderungen', () => {
+  const slide: DeckSlideItem = {
+    id: 'slide-1', position: 1, slide_type: 'content', title: 'Einführung',
+    bullets: [], body_text: 'Originaltext', examples: [], created_at: null,
+  };
+  const deck = {
+    id: 'deck-1', request_id: 'req-1', name: 'Grundlagen', created_at: null, course_ids: [], slides: [slide],
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const { useDeckDetail } = await vi.importActual<typeof slidesHook>('../../hooks/slides/useDeckDetail');
+    vi.mocked(slidesHook.useDeckDetail).mockImplementation(useDeckDetail);
+    vi.mocked(coursesApi.listCourses).mockResolvedValue([]);
+    vi.mocked(slidesApi.getDeck).mockResolvedValue(deck);
+    vi.mocked(slidesApi.updateDeck).mockResolvedValue({ ...deck, slides: [{ ...slide, body_text: 'Neuer Text' }] });
+  });
+
+  async function openEditedDeck() {
+    renderDeckPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Folien bearbeiten' }));
+    fireEvent.change(screen.getByLabelText('Freitext'), { target: { value: 'Neuer Text' } });
+  }
+
+  const closeActions: [string, () => void][] = [
+    ['„Schließen“', () => fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))],
+    ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+    ['Klick neben das Modal', () => fireEvent.click(screen.getByRole('dialog', { name: 'Grundlagen' }))],
+  ];
+
+  it.each(closeActions)('schließt ohne Änderungen direkt: %s', async (_name, close) => {
+    renderDeckPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Folien bearbeiten' }));
+    close();
+
+    expect(await screen.findByText('Folienarchiv')).toBeInTheDocument();
+  });
+
+  it.each(closeActions)('fragt nach und behält Änderungen mit „Weiter bearbeiten“: %s', async (_name, close) => {
+    await openEditedDeck();
+    close();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Weiter bearbeiten' }));
+    expect(screen.queryByText('Änderungen verwerfen?')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Freitext')).toHaveValue('Neuer Text');
+  });
+
+  it('verlässt die Seite nach „Verwerfen“', async () => {
+    await openEditedDeck();
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen' }));
+
+    expect(await screen.findByText('Folienarchiv')).toBeInTheDocument();
+  });
+
+  it('warnt beim Schließen des Tabs nur bei Änderungen', async () => {
+    const closeTab = () => fireEvent(window, new Event('beforeunload', { cancelable: true }));
+    renderDeckPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Folien bearbeiten' }));
+    expect(closeTab()).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Freitext'), { target: { value: 'Neuer Text' } });
+    expect(closeTab()).toBe(false);
+  });
+
+  it('fragt nach dem Speichern nicht mehr nach', async () => {
+    await openEditedDeck();
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await screen.findByRole('button', { name: 'Folien bearbeiten' });
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+
+    expect(await screen.findByText('Folienarchiv')).toBeInTheDocument();
   });
 });

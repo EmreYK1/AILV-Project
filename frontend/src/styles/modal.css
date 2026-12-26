@@ -8,6 +8,7 @@
   justify-content: center;
   padding: var(--spacing-lg);
   z-index: 2000;
+  outline: none; /* bekommt beim Öffnen den Fokus */
   backdrop-filter: blur(8px);
   animation: fadeIn var(--transition-base);
 }

@@ -2,8 +2,8 @@
 // Wiederverwendbarer Modal-Container: Overlay, Header mit Titel + Close-Button,
 // ESC-Taste schließt, Klick aufs Overlay schließt. Body wird als children übergeben.
 
-import { useEffect, type ReactNode } from 'react';
-import { ESCAPE_KEY } from '../../constants/appConstants';
+import type { ReactNode } from 'react';
+import { useDialog } from '../../hooks/shared/useDialog';
 
 interface ModalProps {
   isOpen: boolean;
@@ -26,23 +26,14 @@ export function Modal({
   labelledById = 'modal-title',
   size = 'default',
 }: ModalProps) {
-  useEffect(() => {
-    if (!isOpen || !closeOnEscape) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === ESCAPE_KEY) {
-        onClose();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, closeOnEscape, onClose]);
+  const dialogRef = useDialog(isOpen, closeOnEscape ? onClose : undefined);
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="questions-modal-overlay"
       role="dialog"
       aria-modal="true"

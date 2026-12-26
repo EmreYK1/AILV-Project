@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { DataRouter } from '../DataRouter';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ArchivePage } from '../../pages/questions/ArchivePage';
 import { listCourses, setQuestionCourses } from '../../services/coursesApi';
@@ -136,7 +136,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('1. Filter-Auswahl: zeigt Alle, Ohne LV / Allgemein und eigene Lehrveranstaltungen an', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
 
     expect(await screen.findByRole('button', { name: 'Alle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ohne LV / Allgemein' })).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('2. Filterwechsel auf Ohne LV / Allgemein ruft Backend mit unassigned=true auf', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Alle' });
 
     const btnUnassigned = screen.getByRole('button', { name: 'Ohne LV / Allgemein' });
@@ -164,7 +164,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('3. Filterwechsel auf eine Lehrveranstaltung ruft Backend mit course_id auf', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     const btnMath = screen.getByRole('button', { name: 'Mathematik 1' });
@@ -181,7 +181,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('4. Mehrfachauswahl mit ODER-Logik: zeigt mehrere Gruppen mit passenden Themen an', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     // Beide LVs auswählen
@@ -214,7 +214,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       return { topics: [TOPIC_ALGEBRA_ALL] };
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
@@ -231,7 +231,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       questions: QUESTIONS_ALGEBRA_MATH,
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     // Filter setzen
@@ -284,7 +284,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       ],
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
@@ -329,7 +329,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       return { question_id: 'q-1', course_ids: courseIds };
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
     const topicCard = await screen.findByRole('button', { name: /Thema Lineare Algebra öffnen/i });
@@ -353,7 +353,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   ];
 
   async function renderWithFilter(buttons: string[], visibleCards: number) {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
     buttons.forEach((name) => fireEvent.click(screen.getByRole('button', { name })));
     await waitFor(() => expect(topicCards()).toHaveLength(visibleCards));
@@ -416,7 +416,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   it('12. Eine Frage bleibt beim Bearbeiten sichtbar, auch wenn der Suchbegriff verschwindet', async () => {
     const collection = { request_id: 'req-algebra', topic: 'Lineare Algebra', language: 'de' };
     mockGetArchiveQuestions.mockResolvedValue({ ...collection, questions: QUESTIONS_ALGEBRA_MATH });
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     fireEvent.change(await screen.findByPlaceholderText(/Nach Thema oder Frageinhalt suchen/i), {
       target: { value: 'Rang' },
     });

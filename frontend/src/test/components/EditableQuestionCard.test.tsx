@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EditableQuestionCard } from '../../components/generate';
+import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
 describe('EditableQuestionCard Interactions', () => {
   const mockQuestion = {
@@ -61,5 +62,43 @@ describe('EditableQuestionCard Interactions', () => {
         note: 'Frage wurde manuell nachbearbeitet. Bitte erneut prüfen.',
       },
     }));
+  });
+});
+
+describe('EditableQuestionCard – Begründung', () => {
+  const question: GeneratedQuestion = {
+    id: 'q2',
+    question: 'Welche Sprache fragt Datenbanken ab?',
+    type: 'SCQ',
+    difficulty: 'easy',
+    choices: ['SQL', 'CSS'],
+    correct_index: 0,
+    rationale: 'SQL ist eine Abfragesprache.',
+  };
+
+  it('zeigt die Begründung erst zusammen mit der richtigen Antwort', () => {
+    const { rerender } = render(<EditableQuestionCard question={question} readOnly />);
+    expect(screen.queryByLabelText('Begründung:')).not.toBeInTheDocument();
+
+    rerender(<EditableQuestionCard question={question} readOnly showCorrectAnswer />);
+    expect(screen.getByLabelText('Begründung:')).toHaveValue('SQL ist eine Abfragesprache.');
+    expect(screen.getByLabelText('Begründung:')).toHaveAttribute('readOnly');
+  });
+
+  it('gibt geänderte und geleerte Begründungen weiter', () => {
+    const onQuestionChange = vi.fn();
+    render(<EditableQuestionCard question={question} onQuestionChange={onQuestionChange} />);
+
+    fireEvent.change(screen.getByLabelText('Begründung:'), { target: { value: 'Neu' } });
+    expect(onQuestionChange).toHaveBeenLastCalledWith(expect.objectContaining({ rationale: 'Neu' }));
+
+    fireEvent.change(screen.getByLabelText('Begründung:'), { target: { value: '' } });
+    expect(onQuestionChange).toHaveBeenLastCalledWith(expect.objectContaining({ rationale: '' }));
+    expect(screen.getByLabelText('Begründung:')).toBeInTheDocument();
+  });
+
+  it.each([undefined, ''])('zeigt ohne Begründung (%j) keinen leeren Abschnitt', (rationale) => {
+    render(<EditableQuestionCard question={{ ...question, rationale }} readOnly showCorrectAnswer />);
+    expect(screen.queryByLabelText('Begründung:')).not.toBeInTheDocument();
   });
 });

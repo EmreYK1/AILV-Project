@@ -279,23 +279,26 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
             </div>
         )}
 
-        <DraftPreview
-          drafts={drafts}
-          selectedDraftIds={selectedDraftIds}
-          selectedCourseIds={draftCourseIds}
-          courses={courses}
-          targetQuestion={targetQuestion}
-          isLoading={isLoadingDrafts}
-          isSubmitting={isSubmittingDrafts}
-          error={draftsError}
-          onToggleDraft={toggleDraftSelection}
-          onDraftChange={updateDraft}
-          onToggleCourse={toggleDraftCourseSelection}
-          onAccept={() => acceptSelectedDrafts(onReloadCollection)}
-          onReplace={() => replaceTargetQuestion(onReloadCollection)}
-          onAddAlternative={() => addAlternativeQuestion(onReloadCollection)}
-          onDiscard={() => discardAllDrafts(onReloadCollection)}
-        />
+        {/* Übernehmen lädt die Sammlung neu und würde laufende Änderungen verwerfen. */}
+        {!isEditMode && (
+          <DraftPreview
+            drafts={drafts}
+            selectedDraftIds={selectedDraftIds}
+            selectedCourseIds={draftCourseIds}
+            courses={courses}
+            targetQuestion={targetQuestion}
+            isLoading={isLoadingDrafts}
+            isSubmitting={isSubmittingDrafts}
+            error={draftsError}
+            onToggleDraft={toggleDraftSelection}
+            onDraftChange={updateDraft}
+            onToggleCourse={toggleDraftCourseSelection}
+            onAccept={() => acceptSelectedDrafts(onReloadCollection)}
+            onReplace={() => replaceTargetQuestion(onReloadCollection)}
+            onAddAlternative={() => addAlternativeQuestion(onReloadCollection)}
+            onDiscard={() => discardAllDrafts(onReloadCollection)}
+          />
+        )}
 
         {/* Empty-State wenn keine Fragen gefunden wurden */}
         {!isLoadingQuestions && !questionsError && archivedQuestions.length === 0 && (

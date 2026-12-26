@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestionDetailView';
 import { JobContextProvider, type ActiveJob } from '../../context/JobContext';
 import { ApiError } from '../../error-handling/AppErrors';
+import { getArchiveDrafts } from '../../services/questionsApi';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
@@ -54,6 +55,7 @@ const QUESTION: GeneratedQuestion = {
 const renderDetail = (
   onSaveQuestionCourses = vi.fn().mockResolvedValue(undefined),
   question: GeneratedQuestion = QUESTION,
+  isEditMode = false,
 ) => render(
   <JobContextProvider>
   <ArchiveQuestionDetailView
@@ -68,8 +70,8 @@ const renderDetail = (
     courses={COURSES}
     onSaveQuestionCourses={onSaveQuestionCourses}
     saveSuccess={false}
-    isEditMode={false}
-    editableQuestions={[]}
+    isEditMode={isEditMode}
+    editableQuestions={isEditMode ? [question] : []}
     isSaving={false}
     isDeleting={false}
     onBackToList={vi.fn()}
@@ -155,6 +157,21 @@ describe('Archivfrage: Fact-Check-Ergebnis', () => {
     fireEvent.click(screen.getByText('Belege und Hinweis anzeigen'));
     expect(screen.getByText('Wörtliches Archivzitat.')).toBeInTheDocument();
     expect(screen.getByText('Belegt durch die Unterlagen.')).toBeInTheDocument();
+  });
+});
+
+describe('Archivfrage: Entwürfe während der Bearbeitung', () => {
+  it.each([[false, 1], [true, 0]])('Bearbeitungsmodus %s: %i Entwurfsvorschau', async (isEditMode, expectedPreviews) => {
+    vi.mocked(getArchiveDrafts).mockResolvedValueOnce({
+      request_id: 'request-1',
+      drafts: [{ ...QUESTION, id: 'draft-1', question: 'Was ist ein Vektor?' }],
+    });
+    renderDetail(undefined, QUESTION, isEditMode);
+
+    await waitFor(() => expect(getArchiveDrafts).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryAllByRole('region', { name: 'Vorschau neuer Fragen' })).toHaveLength(expectedPreviews),
+    );
   });
 });
 
