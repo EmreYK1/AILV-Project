@@ -1,8 +1,8 @@
 from uuid import UUID
 from pydantic import BaseModel, Field
-from typing import Optional, Literal, Dict
+from typing import Optional, Literal
 
-from .generate_models import Language
+from .generate_models import CustomPrompts, Language
 
 
 ContentMode = Literal["bullets", "freetext"]
@@ -24,7 +24,7 @@ class SlidesGenerateRequest(BaseModel):
     language: Language = Field(Language.de, description="Sprache (ISO-Code), z.B. 'de' oder 'en'")
     context_text: Optional[str] = None
     upload_context: Optional[str] = None
-    custom_prompts: Optional[Dict[str, str]] = None
+    custom_prompts: Optional[CustomPrompts] = None
 
 class SlideOutlineItem(BaseModel):
     position: int

@@ -1,6 +1,8 @@
 """Ungültige Eingaben ergeben 4xx und verändern keine Daten."""
 import pytest
 
+from app.models.generate_models import MAX_CUSTOM_PROMPT_LENGTH, GenerateRequest
+from app.models.slides_models import SlidesGenerateRequest
 from app.models.sql_models import GeneratedQuestion, Job, PromptEntry, Question, Slide, SlideDeck
 from app.persistence import course_repo
 
@@ -229,3 +231,24 @@ def test_upload_returns_text_of_a_pdf(client, test_user, auth_headers):
 
     assert response.status_code == 200
     assert response.json()["extracted_text"] == "Relationale Datenbanken"
+
+
+@pytest.mark.parametrize("path, stage", [("/api/generate", "CONTENT"), ("/api/slides/generate", "SLIDES_CONTENT")])
+def test_too_long_custom_prompt_starts_no_job(client, db_session, test_user, auth_headers, path, stage):
+    response = client.post(
+        path,
+        json={"topic": "Datenbanken", "custom_prompts": {stage: "x" * (MAX_CUSTOM_PROMPT_LENGTH + 1)}},
+        headers=auth_headers(test_user),
+    )
+
+    assert response.status_code == 422
+    assert db_session.query(Job).count() == 0
+
+
+@pytest.mark.parametrize("request_model", [GenerateRequest, SlidesGenerateRequest])
+def test_custom_prompt_with_maximum_length_is_accepted(request_model):
+    prompt = "x" * MAX_CUSTOM_PROMPT_LENGTH
+
+    request = request_model(topic="Datenbanken", custom_prompts={"CONTENT": prompt})
+
+    assert request.custom_prompts == {"CONTENT": prompt}

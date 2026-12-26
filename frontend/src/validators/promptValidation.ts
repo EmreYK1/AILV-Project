@@ -1,6 +1,8 @@
 // src/validators/promptValidation.ts
 // Client-seitige Validierung für Custom Prompts (spiegelt custom_prompt_validator.py).
 
+export const MAX_PROMPT_LENGTH = 30000; // wie MAX_CUSTOM_PROMPT_LENGTH im Backend
+
 // Pflicht-Platzhalter pro Stage — ohne diese schlägt die Generierung fehl
 const REQUIRED_PLACEHOLDERS: Record<string, string[]> = {
   CONTENT: ['{{skeleton_data}}'],
