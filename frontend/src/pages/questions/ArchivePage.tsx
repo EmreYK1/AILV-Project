@@ -114,20 +114,11 @@ export const ArchivePage: React.FC = () => {
     });
   }, [archivedQuestions, searchTerm, selectedTopic]);
 
+  // Die gespeicherte Fassung entscheidet, damit eine Frage beim Bearbeiten nicht verschwindet.
   const filteredEditableQuestions = React.useMemo(() => {
-    const term = (searchTerm || '').trim().toLowerCase();
-    if (!term) return editableQuestions;
-    if (selectedTopic && selectedTopic.toLowerCase().includes(term)) {
-      return editableQuestions;
-    }
-    return editableQuestions.filter((q) => {
-      const inQuestion = q.question?.toLowerCase().includes(term);
-      const inAnswer = q.answer?.toLowerCase().includes(term);
-      const inRationale = q.rationale?.toLowerCase().includes(term);
-      const inChoices = q.choices?.some((c) => c.toLowerCase().includes(term));
-      return inQuestion || inAnswer || inRationale || inChoices;
-    });
-  }, [editableQuestions, searchTerm, selectedTopic]);
+    const visibleIds = new Set(filteredArchivedQuestions.map((q) => q.id));
+    return editableQuestions.filter((q) => visibleIds.has(q.id));
+  }, [editableQuestions, filteredArchivedQuestions]);
 
   const [deleteDialogRequestId, setDeleteDialogRequestId] = React.useState<string | null>(null);
 

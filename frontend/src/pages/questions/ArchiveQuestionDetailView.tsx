@@ -205,11 +205,13 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     }
   }, [activeJob?.jobId, activeJob?.jobType, activeJob?.status, loadDrafts]);
 
-  const sourceQuestions = isEditMode ? editableQuestions : archivedQuestions;
-  const visibleQuestions = useMemo(
-    () => filterQuestionsByTypeAndDifficulty(sourceQuestions, selectedTypes, selectedDifficulties),
-    [sourceQuestions, selectedTypes, selectedDifficulties],
-  );
+  const visibleQuestions = useMemo(() => {
+    const filtered = filterQuestionsByTypeAndDifficulty(archivedQuestions, selectedTypes, selectedDifficulties);
+    if (!isEditMode) return filtered;
+    // Die gespeicherte Fassung entscheidet, damit eine Frage beim Bearbeiten nicht verschwindet.
+    const visibleIds = new Set(filtered.map((question) => question.id));
+    return editableQuestions.filter((question) => visibleIds.has(question.id));
+  }, [isEditMode, archivedQuestions, editableQuestions, selectedTypes, selectedDifficulties]);
   const hasTypeOrDifficultyFilter = selectedTypes.length > 0 || selectedDifficulties.length > 0;
 
   return (
@@ -454,7 +456,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   onTypesChange={setSelectedTypes}
                   onDifficultiesChange={setSelectedDifficulties}
                   visibleCount={visibleQuestions.length}
-                  totalCount={sourceQuestions.length}
+                  totalCount={archivedQuestions.length}
               />
 
               {visibleQuestions.length === 0 ? (
