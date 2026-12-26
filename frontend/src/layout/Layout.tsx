@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ConfirmDialog, JobStatusBar } from '../components/shared';
+import { ConfirmDialog, ErrorBoundary, JobStatusBar } from '../components/shared';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -209,7 +209,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       />
 
       <main className="app-content">
-        {children}
+        {/* Der Schlüssel setzt die Fehleransicht beim Seitenwechsel zurück. */}
+        <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
       </main>
     </div>
   );

@@ -4,6 +4,7 @@ import { Routes, Route } from 'react-router-dom';
 import { ProtectedRoute, GuestRoute } from './components/routing';
 import { Layout } from './layout/Layout';
 import { HomePage } from './pages/core/HomePage';
+import { NotFoundPage } from './pages/core/NotFoundPage';
 import { GeneratePage } from './pages/questions/GeneratePage';
 import { SlidesGeneratePage } from './pages/slides/SlidesGeneratePage';
 import { ArchivePage } from './pages/questions/ArchivePage';
@@ -125,6 +126,7 @@ export const App: React.FC = () => {
               </GuestRoute>
             }
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>
     </JobContextProvider>
