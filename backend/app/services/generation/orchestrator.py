@@ -18,6 +18,14 @@ from .persistence import QuestionGenerationPersistence, SqlQuestionGenerationPer
 from .stage_runner import StageRunner
 from ...core.exceptions import PromptStateError
 
+def _difficulty_counts(count: int, distribution: dict[str, int]) -> dict[str, int]:
+    counts = {difficulty: count * percent // 100 for difficulty, percent in distribution.items()}
+    by_remainder = sorted(distribution, key=lambda difficulty: -(count * distribution[difficulty] % 100))
+    for difficulty in by_remainder[:count - sum(counts.values())]:
+        counts[difficulty] += 1
+    return counts
+
+
 async def generate_questions(
     req: GenerateRequest,
     db: Session,
@@ -38,13 +46,16 @@ async def generate_questions(
         db, req=req, user_id=user_id, existing_request_id=existing_request_id,
     )
 
+    distribution = {"easy": 0, "medium": 0, "hard": 0, **req.difficulty_distribution}
     base_context = {
         "topic": req.topic,
         "count": req.count,
         "types": req.types,
-        "difficulty_distribution": {
-            "easy": 0, "medium": 0, "hard": 0, **req.difficulty_distribution,
-        },
+        "difficulty_distribution": distribution,
+        # Bei großen Batches verrechnet sich die KI mit Prozentwerten.
+        "difficulty_counts": ", ".join(
+            f"{number} {difficulty}" for difficulty, number in _difficulty_counts(req.count, distribution).items()
+        ),
         "language": req.language.value
     }
 

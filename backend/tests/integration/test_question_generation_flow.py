@@ -262,15 +262,17 @@ async def test_duplicate_across_batches_is_replaced_in_result_and_drafts(
 ):
     monkeypatch.setattr("app.services.batch_runner.settings.question_batch_size", 2)
     monkeypatch.setattr("app.services.generation.duplicate_service.random.sample", lambda items, count: list(items))
-    db_session.add(PromptTemplate(
-        stage="DEDUPLICATE", language="de", template="Doppelte Fragen finden: {{ questions_raw }}",
-    ))
+    db_session.add_all([
+        PromptTemplate(stage="DEDUPLICATE", language="de", template="Doppelte Fragen finden: {{ questions_raw }}"),
+        PromptTemplate(stage="REPLACE_DUPLICATES", language="de", template="Fragen ersetzen: {{ questions_raw }}"),
+    ])
     db_session.flush()
+    notes = [{"number": number, "knowledge": text} for number, text in enumerate(["A", "B", "A", "C"], start=1)]
     replacement = {
-        "number": 3, "duplicate_of": 1, "stem": "Was ist ein Fremdschlüssel?",
+        "number": 1, "knowledge": "D", "stem": "Was ist ein Fremdschlüssel?",
         "choices": ["Ein Verweis", "Ein Index"], "correct_index": 0, "rationale": "Er verweist auf eine Tabelle.",
     }
-    for response in (_skeleton(), _content(), _improved()) * 2 + (json.dumps({"replacements": [replacement]}),):
+    for response in (_skeleton(), _content(), _improved()) * 2 + (json.dumps(notes), json.dumps([replacement])):
         fake_llm.add_response(response)
     owner, _ = two_users
     calls = []

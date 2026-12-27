@@ -180,7 +180,7 @@ Speichert alle Anfragen zur Fragen- und Folien-Generierung. Dieselbe Tabelle wir
 
 ### prompt_templates
 
-Speichert Jinja2-Templates für die Generierungs-Stages (z. B. SKELETON, CONTENT, IMPROVE, DEDUPLICATE) in verschiedenen Sprachen (de, en).
+Speichert Jinja2-Templates für die Generierungs-Stages (z. B. SKELETON, CONTENT, IMPROVE, DEDUPLICATE, REPLACE_DUPLICATES) in verschiedenen Sprachen (de, en).
 
 **Hauptfelder:** `id`, `stage`, `language`, `template`
 
@@ -268,9 +268,10 @@ Die `prompt_templates`-Tabelle enthält vordefinierte Jinja2-Templates. Die Zuor
 - **SKELETON** (`de` / `en`): Erstellt Strukturgerüst mit Fragetypen und Schwierigkeitsgraden
 - **CONTENT** (`de` / `en`): Generiert vollständige Fragen auf Basis des Gerüsts
 - **IMPROVE** (`de` / `en`): Optimiert Fragen sprachlich und didaktisch
-- **DEDUPLICATE** (`de` / `en`): Ersetzt am Ende inhaltlich doppelte Fragen aus mehreren Batches
+- **DEDUPLICATE** (`de` / `en`): Sucht am Ende inhaltlich doppelte Fragen aus mehreren Batches
+- **REPLACE_DUPLICATES** (`de` / `en`): Schreibt neue Fragen als Ersatz für die doppelten
 
-Gebräuchliche Variablen: `{{topic}}`, `{{count}}`, `{{types}}`, `{{difficulty_distribution}}`, `{{skeleton_data}}`, `{{questions_raw}}`, `{{language}}`, optional `{{context_text}}` / `{{upload_context}}`.
+Gebräuchliche Variablen: `{{topic}}`, `{{count}}`, `{{types}}`, `{{difficulty_distribution}}`, `{{difficulty_counts}}`, `{{skeleton_data}}`, `{{questions_raw}}`, `{{language}}`, optional `{{context_text}}` / `{{upload_context}}`.
 
 ### Folien
 

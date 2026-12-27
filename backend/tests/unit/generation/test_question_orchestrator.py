@@ -42,6 +42,15 @@ def make_request(**overrides):
     return GenerateRequest(topic="Datenbanken", count=1, types=["SCQ"], **overrides)
 
 
+@pytest.mark.parametrize("count, distribution, expected", [
+    (30, {"easy": 40, "medium": 40, "hard": 20}, {"easy": 12, "medium": 12, "hard": 6}),
+    (10, {"easy": 33, "medium": 33, "hard": 34}, {"easy": 3, "medium": 3, "hard": 4}),
+    (1, {"easy": 50, "medium": 30, "hard": 20}, {"easy": 1, "medium": 0, "hard": 0}),
+])
+def test_difficulty_counts_add_up_to_the_number_of_questions(count, distribution, expected):
+    assert orchestrator._difficulty_counts(count, distribution) == expected
+
+
 async def test_successful_flow_runs_stages_in_order_and_reports_progress():
     prompt_id = uuid4()
     runner = FakeStageRunner([
@@ -57,6 +66,7 @@ async def test_successful_flow_runs_stages_in_order_and_reports_progress():
     )
 
     assert [call.stage for call in runner.calls] == ["SKELETON", "CONTENT", "IMPROVE"]
+    assert runner.calls[0].context["difficulty_counts"] == "1 easy, 0 medium, 0 hard"
     assert runner.calls[0].context["difficulty_distribution"] == {
         "easy": 100, "medium": 0, "hard": 0,
     }

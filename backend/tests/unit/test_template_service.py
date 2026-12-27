@@ -214,18 +214,29 @@ def test_custom_prompt_does_not_fill_placeholders_inside_values():
 _QUESTIONS_TEMPLATES = _load_templates("02_questions_templates.sql")
 
 
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_skeleton_template_names_the_exact_number_per_difficulty(lang):
+    prompt = render_template(_QUESTIONS_TEMPLATES[("SKELETON", lang)], {
+        "topic": "Photosynthese", "count": 30, "types": ["SCQ"], "language": lang,
+        "difficulty_distribution": {"easy": 40, "medium": 40, "hard": 20},
+        "difficulty_counts": "12 easy, 12 medium, 6 hard",
+    })
+    assert "12 easy, 12 medium, 6 hard" in prompt
+
+
 @pytest.mark.parametrize(("lang", "heading"), [("de", "=== UNTERLAGEN (BEGINN) ==="), ("en", "=== MATERIALS (BEGIN) ===")])
 @pytest.mark.parametrize("materials", [
     {"context_text": None, "upload_context": None},
     {"context_text": "ATP speichert Energie.", "upload_context": None},
     {"context_text": None, "upload_context": "ATP speichert Energie."},
 ])
-def test_deduplicate_template_shows_questions_and_only_existing_materials(lang, heading, materials):
-    questions = '[{"number": 1, "question": "Was ist {{ topic }}?"}]'
+def test_replacement_template_shows_questions_and_only_existing_materials(lang, heading, materials):
+    questions = '[{"number": 1, "type": "{{ topic }}"}]'
     prompt = render_template(
-        _QUESTIONS_TEMPLATES[("DEDUPLICATE", lang)],
-        {"topic": "Photosynthese", "language": lang, "questions_raw": questions, **materials},
+        _QUESTIONS_TEMPLATES[("REPLACE_DUPLICATES", lang)],
+        {"topic": "Photosynthese", "language": lang, "questions_raw": questions, "covered_knowledge": "- Ort", **materials},
     )
     assert questions in prompt
+    assert "- Ort" in prompt
     assert (heading in prompt) == any(materials.values())
     assert ("ATP speichert Energie." in prompt) == any(materials.values())

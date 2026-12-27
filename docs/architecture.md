@@ -90,7 +90,7 @@ Beide Generierungslinien – Fragen und Folien – folgen demselben Pipeline-Pri
 
 3. **IMPROVE-Stage:** Optimiert die Fragen aus der CONTENT-Stage sprachlich und didaktisch – verbessert Formulierungen, Präzision und Konsistenz, ohne die Kernstruktur (Typ, Schwierigkeit, korrekte Antwort) zu verändern.
 
-Ab 11 Fragen läuft die Generierung in mehreren Batches. Danach prüft die Stage **DEDUPLICATE** in einem Aufruf alle Fragen zusammen und ersetzt inhaltlich doppelte.
+Ab 11 Fragen läuft die Generierung in mehreren Batches. Danach sucht die Stage **DEDUPLICATE** in einem Aufruf unter allen Fragen nach inhaltlich doppelten. **REPLACE_DUPLICATES** schreibt den Ersatz in Paketen von der Größe eines Batches.
 
 ### Folien: SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE
 

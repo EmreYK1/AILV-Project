@@ -11,6 +11,9 @@ from .llm_provider import LLMProvider
 
 logger = logging.getLogger(__name__)
 
+# Große Batches und die Suche nach doppelten Fragen brauchen für eine Antwort bis zu einer Minute und mehr.
+REQUEST_TIMEOUT_SECONDS = 180.0
+
 class OpenAILLMProvider:
     def __init__(self, model: str | None = None) -> None:
         self.model = model or settings.openai_model_name
@@ -26,7 +29,7 @@ class OpenAILLMProvider:
 
             self._client = AsyncOpenAI(
                 api_key=settings.openai_api_key,
-                timeout=60.0,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
 
         return self._client

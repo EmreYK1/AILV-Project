@@ -20,12 +20,13 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
 
     if req.request_type == "questions":
         if stage == "SKELETON":
-            # {{count}} wörtlich lassen – bei Batching wird pro Batch neu gerendert.
+            # Anzahlen wörtlich lassen – bei Batching wird pro Batch neu gerendert.
             return {
                 "topic": req.topic,
                 "count": "{{count}}",
                 "types": types_str,
                 "difficulty_distribution": req.difficulty_distribution,
+                "difficulty_counts": "{{difficulty_counts}}",
                 "language": language,
             }
         if stage == "CONTENT":

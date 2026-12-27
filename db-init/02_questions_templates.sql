@@ -16,6 +16,7 @@ Gib für jede Frage nur folgende Informationen an:
   easy: {{difficulty_distribution.easy}}%
   medium: {{difficulty_distribution.medium}}%
   hard: {{difficulty_distribution.hard}}%
+  Das sind genau: {{difficulty_counts}}
 
 Keine vollständigen Fragen erzeugen, nur ein Strukturgerüst!
 Antwortformat: JSON-Array mit Objekten der Form:
@@ -142,6 +143,7 @@ For each question, provide only the following information:
   easy: {{difficulty_distribution.easy}}%
   medium: {{difficulty_distribution.medium}}%
   hard: {{difficulty_distribution.hard}}%
+  That is exactly: {{difficulty_counts}}
 
 Do not generate complete questions, only a structural skeleton!
            Response format: JSON array with objects of the form:
@@ -247,10 +249,36 @@ VALUES (
            'DEDUPLICATE',
            'de',
            $$
-Du prüfst eine Fragensammlung zum Thema "{{ topic }}" auf doppelte Fragen und ersetzt sie.
+Du suchst in einer Fragensammlung zum Thema "{{ topic }}" nach doppelten Fragen.
 
 Alle Fragen (JSON, eine pro Zeile):
 {{ questions_raw }}
+
+Gehe die Fragen der Reihe nach durch. Notiere zu jeder in "knowledge" in höchstens acht Wörtern, welches Wissen sie abfragt.
+Fragt sie dasselbe Wissen ab wie eine frühere Frage, auch anders formuliert oder mit anderem Fragetyp, nenne deren Nummer in "duplicate_of", sonst null. Fragen zum selben Begriff, die Verschiedenes abfragen, sind nicht doppelt.
+
+Antworte NUR mit einem JSON-Array, das alle Fragen enthält:
+[{ "number": 1, "knowledge": "...", "duplicate_of": null }, ...]
+{% if previous_error is defined and previous_error %}
+
+FEEDBACK ZUM LETZTEN VERSUCH:
+{{ previous_error }}
+
+Dies ist Versuch Nummer {{ attempt }}. Bitte korrigiere den Fehler und halte dich strikt an das JSON-Format.
+{% endif %}
+$$
+);
+
+-- REPLACE_DUPLICATES (de)
+INSERT INTO prompt_templates (stage, language, template)
+VALUES (
+           'REPLACE_DUPLICATES',
+           'de',
+           $$
+Du schreibst neue Prüfungsfragen zum Thema "{{ topic }}". Sie ersetzen doppelte Fragen einer Sammlung.
+
+Dieses Wissen fragt die Sammlung schon ab:
+{{ covered_knowledge }}
 
 {% if context_text or upload_context %}
 === UNTERLAGEN (BEGINN) ===
@@ -264,28 +292,23 @@ Alle Fragen (JSON, eine pro Zeile):
 === UNTERLAGEN (ENDE) ===
 
 {% endif %}
-Vorgehen:
-1. Notiere zu jeder Frage in "tested" in höchstens acht Wörtern, welches Wissen sie abfragt. Dasselbe Wissen bekommt denselben Text.
-2. Vergleiche diese Notizen. Eine Frage ist doppelt, wenn sie dasselbe Wissen abfragt wie eine frühere Frage, auch wenn sie anders formuliert ist oder einen anderen Fragetyp hat. Fragen zum selben Begriff, die Verschiedenes abfragen, sind nicht doppelt.
-3. Schreibe für jede doppelte Frage eine neue Frage als Ersatz. Die frühere Frage bleibt. Alle anderen Fragen bleiben unverändert und kommen nicht in "replacements" vor.
+Schreibe für jede dieser Vorgaben eine Frage (JSON, eine pro Zeile):
+{{ questions_raw }}
 
-Regeln für den Ersatz:
-- Er fragt einen Aspekt ab, der noch in keiner anderen Frage vorkommt, auch nicht in einem anderen Ersatz.
-- type und difficulty sind dieselben wie bei der ersetzten Frage.
+Regeln:
+- Jede Frage prüft Wissen, das oben nicht vorkommt und auch von keiner anderen neuen Frage geprüft wird. Sind die naheliegenden Themen vergeben, nimm speziellere.
+- number, type und difficulty stammen aus der Vorgabe.
 {% if context_text or upload_context %}
-- Die richtige Antwort steht in den UNTERLAGEN. Enthalten sie keine weitere Angabe, die noch nicht abgefragt wird, lass die doppelte Frage ohne Ersatz.
+- Die richtige Antwort steht in den UNTERLAGEN. Enthalten sie nichts mehr, das noch nicht abgefragt wird, lass die Vorgabe aus.
 {% endif %}
 - Schreibe in der Sprache: {{ language }}
 - rationale und choices nennen den Inhalt einer Antwortoption, nie ihre Nummer oder ihren Buchstaben.
 
-Antworte NUR mit einem JSON-Objekt:
-{ "tested": [{ "number": 1, "knowledge": "..." }, ...], "replacements": [...] }
-"tested" enthält alle Fragen, "replacements" nur die Ersatzfragen. Dort ist "number" die Nummer der ersetzten Frage und "duplicate_of" die Nummer der früheren Frage. Je nach type:
-- SCQ (4-5 Optionen, genau 1 richtig): { "number": 12, "duplicate_of": 3, "type": "SCQ", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Begründung..." }
-- MCQ (4-6 Optionen, mindestens 2 richtig): { "number": 12, "duplicate_of": 3, "type": "MCQ", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_indices": [0, 2], "rationale": "Begründung..." }
-- SHORT_ANSWER: { "number": 12, "duplicate_of": 3, "type": "SHORT_ANSWER", "stem": "Fragetext...", "answer": "Korrekte Antwort" }
-- TRUE_FALSE: { "number": 12, "duplicate_of": 3, "type": "TRUE_FALSE", "stem": "Aussage...", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Begründung..." }
-Gibt es keine doppelten Fragen, ist "replacements" [].
+Antworte NUR mit einem JSON-Array. "knowledge" nennt in höchstens acht Wörtern, welches Wissen die Frage prüft. Je nach type:
+- SCQ (4-5 Optionen, genau 1 richtig): { "number": 1, "knowledge": "...", "type": "SCQ", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Begründung..." }
+- MCQ (4-6 Optionen, mindestens 2 richtig): { "number": 1, "knowledge": "...", "type": "MCQ", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_indices": [0, 2], "rationale": "Begründung..." }
+- SHORT_ANSWER: { "number": 1, "knowledge": "...", "type": "SHORT_ANSWER", "stem": "Fragetext...", "answer": "Korrekte Antwort" }
+- TRUE_FALSE: { "number": 1, "knowledge": "...", "type": "TRUE_FALSE", "stem": "Aussage...", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Begründung..." }
 {% if previous_error is defined and previous_error %}
 
 FEEDBACK ZUM LETZTEN VERSUCH:
@@ -302,10 +325,36 @@ VALUES (
            'DEDUPLICATE',
            'en',
            $$
-You check a collection of exam questions on the topic "{{ topic }}" for duplicates and replace them.
+You look for duplicate questions in a collection of exam questions on the topic "{{ topic }}".
 
 All questions (JSON, one per line):
 {{ questions_raw }}
+
+Go through the questions in order. For each one, note in "knowledge" in at most eight words which knowledge it tests.
+If it tests the same knowledge as an earlier question, even if worded differently or with another question type, give the number of that question in "duplicate_of", otherwise null. Questions about the same term that test different things are not duplicates.
+
+Respond ONLY with a JSON array that contains all questions:
+[{ "number": 1, "knowledge": "...", "duplicate_of": null }, ...]
+{% if previous_error is defined and previous_error %}
+
+FEEDBACK ON THE LAST ATTEMPT:
+{{ previous_error }}
+
+This is attempt number {{ attempt }}. Please fix the error and strictly follow the JSON format.
+{% endif %}
+$$
+);
+
+-- REPLACE_DUPLICATES (en)
+INSERT INTO prompt_templates (stage, language, template)
+VALUES (
+           'REPLACE_DUPLICATES',
+           'en',
+           $$
+You write new exam questions on the topic "{{ topic }}". They replace duplicate questions of a collection.
+
+The collection already tests this knowledge:
+{{ covered_knowledge }}
 
 {% if context_text or upload_context %}
 === MATERIALS (BEGIN) ===
@@ -319,28 +368,23 @@ All questions (JSON, one per line):
 === MATERIALS (END) ===
 
 {% endif %}
-Procedure:
-1. For each question, note in "tested" in at most eight words which knowledge it tests. The same knowledge gets the same text.
-2. Compare these notes. A question is a duplicate if it tests the same knowledge as an earlier question, even if it is worded differently or has another question type. Questions about the same term that test different things are not duplicates.
-3. Write a new question as a replacement for each duplicate. The earlier question stays. All other questions stay unchanged and do not appear in "replacements".
+Write one question for each of these specifications (JSON, one per line):
+{{ questions_raw }}
 
-Rules for the replacement:
-- It covers an aspect that no other question covers yet, including the other replacements.
-- type and difficulty are the same as those of the replaced question.
+Rules:
+- Each question tests knowledge that is not listed above and that no other new question tests. If the obvious topics are taken, choose more specific ones.
+- number, type and difficulty come from the specification.
 {% if context_text or upload_context %}
-- The correct answer is stated in the MATERIALS. If they contain no further detail that is not tested yet, leave the duplicate without a replacement.
+- The correct answer is stated in the MATERIALS. If they contain nothing more that is not tested yet, leave the specification out.
 {% endif %}
 - Write in the language: {{ language }}
 - rationale and choices name the content of an answer option, never its number or letter.
 
-Respond ONLY with a JSON object:
-{ "tested": [{ "number": 1, "knowledge": "..." }, ...], "replacements": [...] }
-"tested" contains all questions, "replacements" only the replacements. There, "number" is the number of the replaced question and "duplicate_of" the number of the earlier question. Depending on type:
-- SCQ (4-5 options, exactly 1 correct): { "number": 12, "duplicate_of": 3, "type": "SCQ", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Explanation..." }
-- MCQ (4-6 options, at least 2 correct): { "number": 12, "duplicate_of": 3, "type": "MCQ", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_indices": [0, 2], "rationale": "Explanation..." }
-- SHORT_ANSWER: { "number": 12, "duplicate_of": 3, "type": "SHORT_ANSWER", "stem": "Question text...", "answer": "Correct answer" }
-- TRUE_FALSE: { "number": 12, "duplicate_of": 3, "type": "TRUE_FALSE", "stem": "Statement...", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Explanation..." }
-If there are no duplicates, "replacements" is [].
+Respond ONLY with a JSON array. "knowledge" states in at most eight words which knowledge the question tests. Depending on type:
+- SCQ (4-5 options, exactly 1 correct): { "number": 1, "knowledge": "...", "type": "SCQ", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Explanation..." }
+- MCQ (4-6 options, at least 2 correct): { "number": 1, "knowledge": "...", "type": "MCQ", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_indices": [0, 2], "rationale": "Explanation..." }
+- SHORT_ANSWER: { "number": 1, "knowledge": "...", "type": "SHORT_ANSWER", "stem": "Question text...", "answer": "Correct answer" }
+- TRUE_FALSE: { "number": 1, "knowledge": "...", "type": "TRUE_FALSE", "stem": "Statement...", "choices": ["TRUE","FALSE"], "correct_index": 0, "rationale": "Explanation..." }
 {% if previous_error is defined and previous_error %}
 
 FEEDBACK ON THE LAST ATTEMPT:

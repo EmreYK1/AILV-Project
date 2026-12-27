@@ -12,7 +12,7 @@ from ..persistence.generated_questions_repo import update_generated_questions
 from ..persistence.generation_repo import create_generation_request_db
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
-from .generation.duplicate_service import generate_duplicate_replacements
+from .generation.duplicate_service import STAGE_LABEL as DUPLICATE_STAGE_LABEL, generate_duplicate_replacements
 from .generation.orchestrator import generate_questions
 from .generation.slides_orchestrator import generate_slides, generate_slides_outline
 
@@ -183,10 +183,10 @@ async def run_question_batches(
             batch_current=part_total,
             batch_total=part_total,
             progress=0,
-            stage_label="Doppelte Fragen werden ersetzt",
+            stage_label=DUPLICATE_STAGE_LABEL,
         )
         replacements = await generate_duplicate_replacements(
-            db, shared_request_id, req, accumulated_questions, llm_provider=llm_provider,
+            db, shared_request_id, req, accumulated_questions, on_progress_wrapped, llm_provider=llm_provider,
         )
         if replacements:
             if before_write is not None:
