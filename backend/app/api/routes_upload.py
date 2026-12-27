@@ -25,11 +25,10 @@ def upload_pdf(
     if not data.startswith(PDF_MAGIC_BYTES):
         raise UploadInvalidTypeError()
 
-    text, was_truncated = extract_text_from_pdf(data, filename=file.filename or "upload.pdf")
+    text = extract_text_from_pdf(data, filename=file.filename or "upload.pdf")
 
     return PDFUploadResponse(
         filename=file.filename or "upload.pdf",
         char_count=len(text),
         extracted_text=text,
-        was_truncated=was_truncated,
     )

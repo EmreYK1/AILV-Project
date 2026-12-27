@@ -1,7 +1,7 @@
 """Ungültige Eingaben ergeben 4xx und verändern keine Daten."""
 import pytest
 
-from app.models.generate_models import MAX_CUSTOM_PROMPT_LENGTH, GenerateRequest
+from app.models.generate_models import MAX_CONTEXT_TEXT_LENGTH, MAX_CUSTOM_PROMPT_LENGTH, GenerateRequest
 from app.models.slides_models import SlidesGenerateRequest
 from app.models.sql_models import GeneratedQuestion, Job, PromptEntry, Question, Slide, SlideDeck
 from app.persistence import course_repo
@@ -232,6 +232,28 @@ def test_upload_returns_text_of_a_pdf(client, test_user, auth_headers):
 
     assert response.status_code == 200
     assert response.json()["extracted_text"] == "Relationale Datenbanken"
+
+
+@pytest.mark.parametrize("length, status", [(MAX_CONTEXT_TEXT_LENGTH, 200), (MAX_CONTEXT_TEXT_LENGTH + 1, 422)])
+def test_pdf_with_too_much_text_is_rejected_instead_of_shortened(client, test_user, auth_headers, length, status):
+    import pymupdf
+
+    document = pymupdf.open()
+    # Jeder Zeilenumbruch zählt als ein Leerzeichen, 99 Buchstaben ergeben also 100 Zeichen.
+    lines = ["x" * 99] * (length // 100 - 1) + ["x" * (100 + length % 100)]
+    for start in range(0, len(lines), 25):
+        document.new_page(width=900).insert_text((20, 40), lines[start:start + 25])
+
+    response = client.post(
+        "/api/upload/pdf", files={"file": ("skript.pdf", document.tobytes(), "application/pdf")},
+        headers=auth_headers(test_user),
+    )
+
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()["char_count"] == length
+    else:
+        assert response.json()["error"] == "upload_text_too_long"
 
 
 @pytest.mark.parametrize("path, stage", [("/api/generate", "CONTENT"), ("/api/slides/generate", "SLIDES_CONTENT")])

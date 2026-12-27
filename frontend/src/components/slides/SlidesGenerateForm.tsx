@@ -75,30 +75,11 @@ export const SlidesGenerateForm: React.FC<SlidesGenerateFormProps> = ({ form, se
           title="Unterlagen"
           description="Optional. Mit Unterlagen stützt sich die KI auf Ihre Inhalte."
         >
-          <PdfUpload extractedText={formValues.uploadContext} onExtractedText={setUploadContext} />
-
-          {formValues.uploadContext && (
-            <div className="form-upload-preview">
-              <label className="form-label" htmlFor="slides-upload-context-preview">
-                Extrahierter Text
-              </label>
-              <textarea
-                id="slides-upload-context-preview"
-                className="form-input form-input--readonly"
-                readOnly
-                rows={5}
-                value={formValues.uploadContext}
-              />
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setUploadContext(undefined)}
-                disabled={isSubmitting}
-              >
-                PDF-Kontext entfernen
-              </button>
-            </div>
-          )}
+          <PdfUpload
+            extractedText={formValues.uploadContext}
+            onExtractedText={setUploadContext}
+            disabled={isSubmitting}
+          />
 
           {/* Öffnet sich von selbst, wenn dort ein Fehler steht */}
           <details className="form-advanced" open={Boolean(errors.contextText)}>

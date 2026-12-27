@@ -8,11 +8,12 @@ import { ErrorBanner } from './ErrorBanner';
 
 interface PdfUploadProps {
   extractedText: string | undefined;
-  onExtractedText: (text: string) => void;
+  onExtractedText: (text: string | undefined) => void;
+  disabled?: boolean;
 }
 
-export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtractedText }) => {
-  const { file, loading, error, wasTruncated, uploadFile, reset } = usePdfUpload({
+export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtractedText, disabled = false }) => {
+  const { file, loading, error, uploadFile, reset } = usePdfUpload({
     onExtractedText,
   });
 
@@ -63,16 +64,11 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
     inputRef.current?.click();
   }
 
-  const hasFile = Boolean(file);
+  const hasPdf = Boolean(extractedText);
 
   return (
     <div className="pdf-upload-container">
       <ErrorBanner message={error} />
-      {wasTruncated && (
-        <div className="warning-banner" role="status">
-          Der PDF-Text wurde auf {formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen gekürzt.
-        </div>
-      )}
 
       {/* Verstecktes File-Input */}
       <input
@@ -93,7 +89,7 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
         className={
           'pdf-drop-zone' +
           (isDragOver ? ' pdf-drop-zone--drag-over' : '') +
-          (hasFile && !error ? ' pdf-drop-zone--has-file' : '') +
+          (hasPdf ? ' pdf-drop-zone--has-file' : '') +
           (loading ? ' pdf-drop-zone--loading' : '')
         }
         onClick={handleZoneClick}
@@ -106,9 +102,9 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
         {loading ? (
           <div className="pdf-drop-zone__content">
             <span className="pdf-drop-zone__spinner" aria-hidden="true" />
-            <span className="pdf-drop-zone__text">Text wird extrahiert …</span>
+            <span className="pdf-drop-zone__text">PDF wird gelesen …</span>
           </div>
-        ) : hasFile && !error ? (
+        ) : hasPdf ? (
           <div className="pdf-drop-zone__content">
             <svg className="pdf-drop-zone__icon pdf-drop-zone__icon--file" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -116,8 +112,8 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
               <line x1="16" y1="13" x2="8" y2="13" />
               <line x1="16" y1="17" x2="8" y2="17" />
             </svg>
-            <span className="pdf-drop-zone__filename">{file!.name}</span>
-            <span className="pdf-drop-zone__hint">Erfolgreich extrahiert. Klicken zum Ändern.</span>
+            <span className="pdf-drop-zone__filename">{file?.name ?? 'PDF'}</span>
+            <span className="pdf-drop-zone__hint">Text übernommen. Klicken zum Ändern.</span>
           </div>
         ) : (
           <div className="pdf-drop-zone__content">
@@ -128,11 +124,22 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
             </svg>
             <span className="pdf-drop-zone__text">PDF hierher ziehen oder klicken</span>
             <span className="pdf-drop-zone__hint">
-              Höchstens {MAX_PDF_SIZE_MB} MB. Übernommen werden bis zu {formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen.
+              Höchstens {MAX_PDF_SIZE_MB} MB und {formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen Text.
             </span>
           </div>
         )}
       </button>
+
+      {hasPdf && (
+        <button
+          type="button"
+          className="secondary-button pdf-upload-remove"
+          onClick={() => onExtractedText(undefined)}
+          disabled={disabled || loading}
+        >
+          PDF entfernen
+        </button>
+      )}
     </div>
   );
 };

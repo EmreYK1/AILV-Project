@@ -17,7 +17,11 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   validation_error: 'Bitte prüfen Sie Ihre Eingaben und versuchen Sie es erneut.',
   context_text_too_long: `Der Kontexttext ist zu lang. Bitte auf maximal ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen kürzen.`,
   upload_invalid_type: 'Nur PDF-Dateien sind erlaubt.',
-  upload_file_too_large: `Die Datei überschreitet die maximale Größe von ${MAX_PDF_SIZE_MB} MB.`,
+  upload_file_too_large: `Diese Datei ist zu groß. Erlaubt sind höchstens ${MAX_PDF_SIZE_MB} MB. Bitte laden Sie eine kleinere Datei hoch.`,
+  upload_text_too_long: `Dieses PDF enthält zu viel Text. Erlaubt sind höchstens ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen. Bitte laden Sie nur den passenden Teil hoch, zum Beispiel ein einzelnes Kapitel.`,
+  upload_no_text: 'In diesem PDF wurde kein Text gefunden. Eingescannte Seiten können nicht gelesen werden.',
+  pdf_encrypted: 'Dieses PDF ist mit einem Passwort geschützt. Bitte laden Sie eine ungeschützte Datei hoch.',
+  pdf_extraction_error: 'Dieses PDF konnte nicht gelesen werden. Möglicherweise ist die Datei beschädigt.',
   // Archiv
   archive_not_found: 'Keine archivierten Fragen zu diesem Thema gefunden.',
   archive_service_error: 'Archiv konnte nicht geladen werden. Bitte später erneut versuchen.',

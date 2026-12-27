@@ -122,30 +122,11 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
           title="Unterlagen"
           description="Optional. Mit Unterlagen stützt sich die KI auf Ihre Inhalte und nennt Belege."
         >
-          <PdfUpload extractedText={formValues.uploadContext} onExtractedText={setUploadContext} />
-
-          {formValues.uploadContext && (
-            <div className="form-upload-preview">
-              <label className="form-label" htmlFor="upload-context-preview">
-                Extrahierter Text
-              </label>
-              <textarea
-                id="upload-context-preview"
-                className="form-input form-input--readonly"
-                readOnly
-                rows={5}
-                value={formValues.uploadContext}
-              />
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setUploadContext(undefined)}
-                disabled={formIsLoading}
-              >
-                PDF-Kontext entfernen
-              </button>
-            </div>
-          )}
+          <PdfUpload
+            extractedText={formValues.uploadContext}
+            onExtractedText={setUploadContext}
+            disabled={formIsLoading}
+          />
 
           {/* Öffnet sich von selbst, wenn dort ein Fehler steht */}
           <details className="form-advanced" open={Boolean(errors.contextText)}>

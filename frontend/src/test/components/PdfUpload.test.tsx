@@ -2,18 +2,26 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PdfUpload } from '../../components/shared';
+import { ApiError } from '../../error-handling/AppErrors';
 import { uploadPdf } from '../../services/uploadApi';
 
 vi.mock('../../services/uploadApi', () => ({ uploadPdf: vi.fn() }));
 
 const pdf = new File(['%PDF'], 'skript.pdf', { type: 'application/pdf' });
+const MAX_PDF_SIZE = 20 * 1024 * 1024;
+
+function pdfOfSize(size: number): File {
+  const file = new File(['%PDF'], 'buch.pdf', { type: 'application/pdf' });
+  Object.defineProperty(file, 'size', { value: size });
+  return file;
+}
 
 function Form() {
   const [text, setText] = useState<string | undefined>('');
   return (
     <>
       <PdfUpload extractedText={text} onExtractedText={setText} />
-      <button type="button" onClick={() => setText(undefined)}>Entfernen</button>
+      <output data-testid="context">{text}</output>
     </>
   );
 }
@@ -21,24 +29,25 @@ function Form() {
 describe('PdfUpload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(uploadPdf).mockResolvedValue({ extracted_text: 'Text', was_truncated: true } as never);
+    vi.mocked(uploadPdf).mockResolvedValue({ filename: 'skript.pdf', char_count: 11, extracted_text: 'Inhalt' });
     render(<Form />);
   });
 
   const input = () => document.querySelector<HTMLInputElement>('#pdf-upload')!;
   const zone = () => screen.getByRole('button', { name: 'PDF-Datei hochladen' });
+  const upload = (file: File) => fireEvent.change(input(), { target: { files: [file] } });
 
   it('zeigt nach dem Entfernen den Ausgangszustand und nimmt dieselbe Datei erneut an', async () => {
-    fireEvent.change(input(), { target: { files: [pdf] } });
+    upload(pdf);
     expect(await screen.findByText('skript.pdf')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('gekürzt');
+    expect(screen.getByTestId('context')).toHaveTextContent('Inhalt');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'PDF entfernen' }));
     expect(zone()).toHaveTextContent('PDF hierher ziehen oder klicken');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('context')).toBeEmptyDOMElement();
     expect(input().value).toBe('');
 
-    fireEvent.change(input(), { target: { files: [pdf] } });
+    upload(pdf);
     expect(await screen.findByText('skript.pdf')).toBeInTheDocument();
     expect(uploadPdf).toHaveBeenCalledTimes(2);
   });
@@ -53,5 +62,35 @@ describe('PdfUpload', () => {
     fireEvent.drop(zone(), { dataTransfer: { files: [image] } });
     expect(screen.getByRole('alert')).toHaveTextContent('Nur PDF-Dateien sind erlaubt.');
     expect(uploadPdf).not.toHaveBeenCalled();
+  });
+
+  it('lehnt eine zu große Datei ab, ohne sie hochzuladen', async () => {
+    upload(pdfOfSize(MAX_PDF_SIZE + 1));
+    expect(screen.getByRole('alert')).toHaveTextContent('Diese Datei ist zu groß. Erlaubt sind höchstens 20 MB.');
+    expect(uploadPdf).not.toHaveBeenCalled();
+
+    upload(pdfOfSize(MAX_PDF_SIZE));
+    expect(await screen.findByText('buch.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('erklärt, wenn ein PDF zu viel Text enthält, und behält das bisherige PDF', async () => {
+    upload(pdf);
+    await screen.findByText('skript.pdf');
+    vi.mocked(uploadPdf).mockRejectedValue(new ApiError('too long', 422, 'upload_text_too_long'));
+
+    upload(pdfOfSize(100));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dieses PDF enthält zu viel Text. Erlaubt sind höchstens 50.000 Zeichen.');
+    expect(zone()).toHaveTextContent('skript.pdf');
+    expect(screen.getByTestId('context')).toHaveTextContent('Inhalt');
+  });
+
+  it('meldet ein PDF ohne lesbaren Text', async () => {
+    vi.mocked(uploadPdf).mockResolvedValue({ filename: 'scan.pdf', char_count: 0, extracted_text: '' });
+    upload(pdf);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('In diesem PDF wurde kein Text gefunden.');
+    expect(zone()).toHaveTextContent('PDF hierher ziehen oder klicken');
   });
 });

@@ -886,15 +886,14 @@ Extrahiert den Text aus einer PDF-Datei und gibt ihn zurück. Der Text kann ansc
 
 - Maximalgröße: **20 MB**
 - Verschlüsselte PDFs werden abgelehnt
-- Ab 50.000 Zeichen wird der Text gekürzt (`was_truncated: true`)
+- PDFs mit mehr als 50.000 Zeichen Text werden abgelehnt (`422`, `upload_text_too_long`)
 
 **Response:**
 ```json
 {
   "filename": "skript.pdf",
   "char_count": 12400,
-  "extracted_text": "...",
-  "was_truncated": false
+  "extracted_text": "..."
 }
 ```
 

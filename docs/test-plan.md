@@ -134,7 +134,7 @@ Die Exportdateien werden vollständig im Arbeitsspeicher erzeugt und anschließe
 
 Beim **PDF-Upload** liest das Backend die gesamte Datei ein. Es prüft die PDF-Kennung `%PDF` und eine maximale Größe von 20 MiB. Verschlüsselte oder beschädigte Dateien werden abgelehnt.
 
-PyMuPDF extrahiert den Text. Das Backend bereinigt überflüssige Leerzeichen und Zeilenumbrüche und kürzt den Text bei Bedarf auf 50.000 Zeichen. Der Client erhält diesen Text zurück und kann ihn als `upload_context` bei einer Generierungsanfrage mitsenden. Erst dadurch wird er Teil des gespeicherten Auftrags und der LLM-Anfrage.
+PyMuPDF extrahiert den Text. Das Backend bereinigt überflüssige Leerzeichen und Zeilenumbrüche und lehnt PDFs mit mehr als 50.000 Zeichen Text ab. Der Client erhält diesen Text zurück und kann ihn als `upload_context` bei einer Generierungsanfrage mitsenden. Erst dadurch wird er Teil des gespeicherten Auftrags und der LLM-Anfrage.
 
 ### 2.6 Authentifizierung, Passwort-Reset und Benutzertrennung
 
@@ -189,7 +189,7 @@ Die **Benutzertrennung** wird an unterschiedlichen Stellen geprüft: teilweise i
 | C16 | `services/pdf_export_service.py` | U + I | P1 | U: Labels, Lösungen nur im normalen Modus, keine markierten Antworten im Klausurmodus. I: echtes PDF öffnen/Text prüfen, eindeutige Lösungsmarker fehlen in Klausur, Unicode, lange Texte und Seitenumbrüche. |
 | C17 | `services/pptx_export_service.py` | U + I | P1 | U: Sortierung und Layoutauswahl. I: echte PPTX erneut öffnen, Folienanzahl, Titel/Bullets/Beispiele, leere Liste, doppelte Positionen. Layout-Stichprobe bei langen Texten. |
 | C18 | `services/moodle_export_service.py` | U + I | P1 | U: SCQ/MCQ-Punkte, TRUE_FALSE-Reihenfolge/Fallback, Kurzantwort, übersprungene Typen. I: erzeugtes XML erneut parsen, Zeichen/Escaping und HTTP-Ausgabe prüfen. Moodle-Import als separater manueller Vertragstest. |
-| C19 | `api/routes_upload.py`, `context_upload/pdf_service.py`, Upload-Modell | U + I | P1 | U: Whitespace-Normalisierung, Kürzung und Fehler-Mapping. I: authentifizierter Multipart-Upload, 5-MiB-Grenze, falsche Magic Bytes, beschädigte/verschlüsselte/leere PDFs, Parser-Freigabe und 5.000-Zeichen-Ergebnis. |
+| C19 | `api/routes_upload.py`, `context_upload/pdf_service.py`, Upload-Modell | U + I | P1 | U: Whitespace-Normalisierung, Längengrenze und Fehler-Mapping. I: authentifizierter Multipart-Upload, 5-MiB-Grenze, falsche Magic Bytes, beschädigte/verschlüsselte/leere PDFs, Parser-Freigabe und 5.000-Zeichen-Ergebnis. |
 | C20 | `core/auth_utils.py`, `models/auth_models.py` | U + I | P0 | U: Hash/Verify, JWT-Inhalt/Ablauf, Passwortregeln. I: fehlendes/ungültiges/abgelaufenes Token, falsche Signatur, fehlendes oder ungültiges UUID-`sub`, gelöschter Benutzer. Echte Auth-Abhängigkeit verwenden. |
 | C21 | `services/auth/auth_service.py`, `api/routes_authentification.py` | U + I | P0 | U: Fehlerzweige mit fester Uhr und Tokenquelle. I: Registrierung/Login/Passwortwechsel, Unique-Rennen, Reset-Ablauf/Einmaligkeit/Parallelität, Datenbank-Zeitzone und SMTP-Ausfall nach Commit. |
 | C22 | `core/email_utils.py` | U + I | P1 | Nachricht, Empfänger, Reset-Link, lokaler SMTP-Versand, TLS-/Auth- und Verbindungsfehler. Festen localhost-Link als bestehenden Vertrag und Konfigurationsbedarf kennzeichnen. |

@@ -36,7 +36,7 @@ Vor der Generierung kann der Nutzer optional eine PDF-Datei als Wissensquelle ho
 
 1. Der Nutzer wählt eine PDF-Datei (max. 20 MB) und sendet sie an `POST /api/upload/pdf`.
 2. Das Backend prüft Dateigröße und Magic Bytes (`%PDF`). nginx lässt dafür in Produktion bis zu 21 MB durch. Verschlüsselte PDFs werden abgelehnt.
-3. PyMuPDF extrahiert den Rohtext seitenweise. Ab 50.000 Zeichen wird der Text gekürzt, um das Token-Limit des LLM nicht zu überschreiten (`was_truncated`-Flag in der Response).
+3. PyMuPDF extrahiert den Rohtext seitenweise. Enthält das PDF mehr als 50.000 Zeichen, wird es abgelehnt (`upload_text_too_long`), damit kein Teil der Unterlage unbemerkt fehlt.
 4. Das Frontend erhält den extrahierten Text zurück und bindet ihn als `upload_context` in den nachfolgenden Generierungsrequest ein.
 
 ### Generierungsjobs

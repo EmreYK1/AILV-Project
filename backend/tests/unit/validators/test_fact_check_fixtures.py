@@ -30,8 +30,7 @@ def test_expected_results_are_valid_for_txt(name):
 @pytest.mark.parametrize("name", NAMES)
 def test_expected_results_are_valid_for_pdf_text(name):
     _, questions, expected = _load(name)
-    text, truncated = extract_text_from_pdf((FIXTURES / f"doc_{name}.pdf").read_bytes())
-    assert not truncated
+    text = extract_text_from_pdf((FIXTURES / f"doc_{name}.pdf").read_bytes())
     validate_fact_check(expected, questions, text)
 
 

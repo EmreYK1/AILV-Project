@@ -2,8 +2,11 @@
 // Kapselt die Logik und den State für das Hochladen von PDF-Dateien
 import { useCallback, useState } from 'react';
 import { uploadPdf } from '../../services/uploadApi';
+import { MAX_PDF_SIZE_MB } from '../../constants/formConstants';
 import { ERROR_CODE_MESSAGES } from '../../error-handling/errorCodes';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+
+const MAX_PDF_SIZE = MAX_PDF_SIZE_MB * 1024 * 1024;
 
 interface UsePdfUploadProps {
   onExtractedText: (text: string) => void;
@@ -18,12 +21,10 @@ export const usePdfUpload = ({ onExtractedText }: UsePdfUploadProps) => {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [wasTruncated, setWasTruncated] = useState(false);
 
   const reset = useCallback(() => {
     setFile(null);
     setError(null);
-    setWasTruncated(false);
   }, []);
 
   const uploadFile = async (selectedFile: File) => {
@@ -32,13 +33,21 @@ export const usePdfUpload = ({ onExtractedText }: UsePdfUploadProps) => {
       return;
     }
 
-    reset();
-    setFile(selectedFile);
+    if (selectedFile.size > MAX_PDF_SIZE) {
+      setError(ERROR_CODE_MESSAGES.upload_file_too_large);
+      return;
+    }
+
+    setError(null);
     setLoading(true);
 
     try {
       const response = await uploadPdf(selectedFile);
-      setWasTruncated(response.was_truncated);
+      if (!response.extracted_text) {
+        setError(ERROR_CODE_MESSAGES.upload_no_text);
+        return;
+      }
+      setFile(selectedFile);
       onExtractedText(response.extracted_text);
     } catch (err: unknown) {
       setError(getUserFriendlyMessage(err));
@@ -51,7 +60,6 @@ export const usePdfUpload = ({ onExtractedText }: UsePdfUploadProps) => {
     file,
     loading,
     error,
-    wasTruncated,
     uploadFile,
     reset,
   };
