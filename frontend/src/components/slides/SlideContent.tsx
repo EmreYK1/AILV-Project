@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import type { SlideColumn, SlideDraft } from '../../types/slides';
-import { FormattedText } from './FormattedText';
+import { FormattedText } from '../shared/FormattedText';
 
 interface EditableTextProps {
   value: string;

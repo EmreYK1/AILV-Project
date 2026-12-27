@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
-from ..json_utils import parse_slides_json
+from ..json_utils import parse_json_with_formulas
 from ...core.exceptions import LLMJSONError, SlidesContentValidationError
 from ..validators.slides_content_validator import LAYOUT_RULES, validate_slides_content
 from .stage_runner import StageRunner, run_stage
@@ -77,7 +77,7 @@ async def generate_valid_slides_content(
         )
 
         try:
-            content = _align_with_outline(parse_slides_json(llm_response), outline)
+            content = _align_with_outline(parse_json_with_formulas(llm_response), outline)
             validate_slides_content(content, outline, content_mode)
             apply_layouts(content, outline)
             return content

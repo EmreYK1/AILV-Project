@@ -73,6 +73,7 @@ Regeln:
     Verwende "correct_index" (Integer) für die richtige Antwort.
     Die rationale enthält eine Begründung.
 - difficulty beachten (Komplexität & Umfang)
+- Formeln stehen in LaTeX zwischen einfachen Dollarzeichen, auch in choices, answer und rationale, zum Beispiel "$\\frac{a}{b}$". Im JSON jeden Backslash verdoppeln. Text und Geldbeträge gehören nicht zwischen Dollarzeichen.
 
 Antwortformat: JSON-Array mit Objekten:
 - SCQ:         { "stem": "Fragetext...", "type": "SCQ", "choices": ["A","B","C","D"], "correct_index": 2, "rationale": "Begründung...", "difficulty": "..."}
@@ -104,6 +105,7 @@ VALUES (
 Optimierungsregeln:
 - klare, eindeutige Formulierungen
 - Fachterminologie korrekt und konsistent
+- Formeln stehen in LaTeX zwischen einfachen Dollarzeichen, auch in choices, answer und rationale, zum Beispiel "$\\frac{a}{b}$". Im JSON jeden Backslash verdoppeln. Text und Geldbeträge gehören nicht zwischen Dollarzeichen.
 - SCQ/MCQ-Optionen plausibel und unterscheidbar
 - Rationale präzisieren, kurz und evidenzbasiert
 - Bei MCQ-Fragen: correct_indices als Array beibehalten, nie auf correct_index wechseln
@@ -196,6 +198,7 @@ Rules:
   - TRUE_FALSE: 1 question + 2 options (TRUE and FALSE), exactly 1 correct.
     Use "correct_index" (integer) for the correct answer.
 - Consider difficulty (complexity & scope)
+- Formulas are written in LaTeX between single dollar signs, also in choices, answer and rationale, for example "$\\frac{a}{b}$". Double every backslash in the JSON. Text and amounts of money do not belong between dollar signs.
 
 Response format: JSON array with objects:
 - SCQ:          { "stem": "Question text...", "type": "SCQ", "choices": ["A","B","C","D"], "correct_index": 2, "rationale": "Explanation...", "difficulty": "..."}
@@ -225,6 +228,7 @@ VALUES (
 Optimization rules:
 - clear, unambiguous formulations
 - correct and consistent terminology
+- Formulas are written in LaTeX between single dollar signs, also in choices, answer and rationale, for example "$\\frac{a}{b}$". Double every backslash in the JSON. Text and amounts of money do not belong between dollar signs.
 - plausible and distinguishable SCQ/MCQ options
 - refine rationale, brief and evidence-based
 - For MCQ questions: keep correct_indices as an array, never switch to correct_index
@@ -303,6 +307,7 @@ Regeln:
 {% endif %}
 - Schreibe in der Sprache: {{ language }}
 - rationale und choices nennen den Inhalt einer Antwortoption, nie ihre Nummer oder ihren Buchstaben.
+- Formeln stehen in LaTeX zwischen einfachen Dollarzeichen, auch in choices, answer und rationale, zum Beispiel "$\\frac{a}{b}$". Im JSON jeden Backslash verdoppeln. Text und Geldbeträge gehören nicht zwischen Dollarzeichen.
 
 Antworte NUR mit einem JSON-Array. "knowledge" nennt in höchstens acht Wörtern, welches Wissen die Frage prüft. Je nach type:
 - SCQ (4-5 Optionen, genau 1 richtig): { "number": 1, "knowledge": "...", "type": "SCQ", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Begründung..." }
@@ -379,6 +384,7 @@ Rules:
 {% endif %}
 - Write in the language: {{ language }}
 - rationale and choices name the content of an answer option, never its number or letter.
+- Formulas are written in LaTeX between single dollar signs, also in choices, answer and rationale, for example "$\\frac{a}{b}$". Double every backslash in the JSON. Text and amounts of money do not belong between dollar signs.
 
 Respond ONLY with a JSON array. "knowledge" states in at most eight words which knowledge the question tests. Depending on type:
 - SCQ (4-5 options, exactly 1 correct): { "number": 1, "knowledge": "...", "type": "SCQ", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Explanation..." }
@@ -444,6 +450,7 @@ Regeln:
 {% endif %}
 - Schreibe in der Sprache {{ language }}, außer eine ANMERKUNG verlangt eine andere.
 - rationale und choices nennen den Inhalt einer Antwortoption, nie ihre Nummer oder ihren Buchstaben.
+- Formeln stehen in LaTeX zwischen einfachen Dollarzeichen, auch in choices, answer und rationale, zum Beispiel "$\\frac{a}{b}$". Im JSON jeden Backslash verdoppeln. Text und Geldbeträge gehören nicht zwischen Dollarzeichen.
 
 Antworte NUR mit einem JSON-Array. difficulty ist easy, medium oder hard. Je nach type:
 - SCQ (4-5 Optionen, genau 1 richtig): { "number": 1, "type": "SCQ", "difficulty": "easy", "stem": "Fragetext...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Begründung..." }
@@ -509,6 +516,7 @@ Rules:
 {% endif %}
 - Write in the language {{ language }} unless a NOTE asks for another one.
 - rationale and choices name the content of an answer option, never its number or letter.
+- Formulas are written in LaTeX between single dollar signs, also in choices, answer and rationale, for example "$\\frac{a}{b}$". Double every backslash in the JSON. Text and amounts of money do not belong between dollar signs.
 
 Respond ONLY with a JSON array. difficulty is easy, medium or hard. Depending on type:
 - SCQ (4-5 options, exactly 1 correct): { "number": 1, "type": "SCQ", "difficulty": "easy", "stem": "Question text...", "choices": ["...","...","...","..."], "correct_index": 2, "rationale": "Explanation..." }

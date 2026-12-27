@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import { ConfirmDialog, ErrorBanner } from '../shared';
+import { FormattedText } from '../shared/FormattedText';
 import type { Alternative, ArchiveDraft } from '../../types/collectionExtension';
 import { AlternativeComparisonDialog } from './AlternativeComparisonDialog';
 
@@ -50,7 +51,7 @@ export const AlternativesPreview: React.FC<AlternativesPreviewProps> = ({
           <p className="draft-preview__subtitle">
             {hasMultiple
               ? 'Vergleichen Sie jede neue Fassung mit der bisherigen Frage oder ersetzen Sie alle auf einmal.'
-              : alternatives[0].question.question}
+              : <FormattedText text={alternatives[0].question.question} />}
           </p>
           {unrevisedCount > 0 && (
             <p className="draft-preview__subtitle">

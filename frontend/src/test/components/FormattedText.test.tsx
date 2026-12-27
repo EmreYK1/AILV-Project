@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FormattedText } from '../../components/slides/FormattedText';
+import { FormattedText } from '../../components/shared/FormattedText';
 
 const renderText = (text: string) => render(<p><FormattedText text={text} /></p>).container;
 
@@ -10,6 +10,16 @@ describe('FormattedText', () => {
 
     expect(container.querySelectorAll('.katex mfrac')).toHaveLength(1);
     expect(container.textContent).toMatch(/^Es gilt .* immer$/);
+  });
+
+  it.each(['\\frac{P(A \\cap B)}{P(B)}', 'P(A) \\cdot P(B)'])('setzt eine Formel auch ohne Dollarzeichen: %s', (text) => {
+    expect(renderText(text).querySelectorAll('.katex')).toHaveLength(1);
+  });
+
+  it.each(['C:\\log\\in', '\\d+\\w', 'Der Befehl \\frac setzt einen Bruch'])('lässt Text mit Backslash unverändert: %s', (text) => {
+    const container = renderText(text);
+    expect(container.querySelector('.katex')).toBeNull();
+    expect(container.textContent).toBe(text);
   });
 
   it.each(['Karten kosten $20 und $30', 'Von $10 bis US$ 20', 'Nur ein $ Zeichen'])('zeigt Geldbeträge als Text: %s', (text) => {

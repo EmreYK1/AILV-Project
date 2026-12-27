@@ -4,6 +4,8 @@ import re
 import xml.etree.ElementTree as ET
 from html import escape
 
+from .slide_text import split_formulas
+
 # Mapping von unseren internen Typen auf das, was Moodle im XML erwartet
 # SCQ  → multichoice (single=true):  genau 1 richtige Antwort
 # MCQ  → multichoice (single=false): mehrere richtige Antworten (Multiple Response)
@@ -37,7 +39,9 @@ def build_moodle_xml(questions: list[dict], topic: str) -> str:
 
 
 def _to_html(text: str) -> str:
-    return f"<p>{escape(text, quote=False)}</p>"
+    # Moodle setzt Formeln zwischen \( und \).
+    marked = "".join(rf"\({part}\)" if is_formula else part for part, is_formula in split_formulas(text))
+    return f"<p>{escape(marked, quote=False)}</p>"
 
 
 def _append_feedback(answer_el: ET.Element, rationale: str) -> None:

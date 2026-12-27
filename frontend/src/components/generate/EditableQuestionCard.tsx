@@ -7,6 +7,8 @@ import { getQuestionTypeLabel } from '../../constants/formConstants';
 import { Check, Circle, CircleDot, GripVertical, Pencil, RefreshCw, Square, SquareCheck, Trash2 } from 'lucide-react';
 import { useChoiceDrag } from '../../hooks/questions/useChoiceDrag';
 import { moveChoice } from '../../utils/questionUtils';
+import { hasFormula } from '../../utils/formulaText';
+import { FormattedText } from '../shared/FormattedText';
 import { FactCheckBadge } from './FactCheckBadge';
 
 // Interface für die Props dieser Komponente
@@ -32,6 +34,19 @@ interface EditableQuestionCardProps {
 function ChoiceIcon({ isMultiple, isSelected }: { isMultiple: boolean; isSelected: boolean }) {
   if (isMultiple) return isSelected ? <SquareCheck aria-hidden="true" /> : <Square aria-hidden="true" />;
   return isSelected ? <CircleDot aria-hidden="true" /> : <Circle aria-hidden="true" />;
+}
+
+// Ein Textfeld kann keine Formeln setzen.
+function QuestionField(props: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  if (props.readOnly && hasFormula(props.value)) {
+    return <div className={`${props.className} question-formula-text`}><FormattedText text={props.value} /></div>;
+  }
+  return <textarea rows={1} {...props} />;
+}
+
+function FormulaPreview({ text, isEditing }: { text: string; isEditing: boolean }) {
+  if (!isEditing || !hasFormula(text)) return null;
+  return <p className="question-formula-preview"><FormattedText text={text} /></p>;
 }
 
 // Ein Klick auf eine Beschriftung löst einen zweiten auf ihrem Feld aus, deshalb zählt nur dieser.
@@ -280,15 +295,15 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
         <label htmlFor={`${fieldId}-text`} className="sr-only">
           Fragetext
         </label>
-        <textarea
+        <QuestionField
           id={`${fieldId}-text`}
           value={localQuestion.question}
           onChange={handleQuestionTextChange}
           readOnly={readOnly}
           className="question-text-input"
-          rows={1}
           placeholder="Frage eingeben …"
         />
+        <FormulaPreview text={localQuestion.question} isEditing={!readOnly} />
       </div>
 
       {hasChoices && (
@@ -339,19 +354,19 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
                       <GripVertical aria-hidden="true" />
                     </button>
                   )}
-                  <textarea
+                  <QuestionField
                     id={choiceId}
                     value={choice}
                     onChange={(e) => handleChoiceChange(index, e.target.value)}
                     readOnly={readOnly}
                     className="question-choice-input"
                     placeholder={`Antwortmöglichkeit ${index + 1}`}
-                    rows={1}
                   />
                   {isCorrect && (
                     <span className="question-correct-badge"><Check aria-hidden="true" />Korrekt</span>
                   )}
                 </div>
+                <FormulaPreview text={choice} isEditing={!readOnly} />
               </div>
             );
           })}
@@ -367,15 +382,15 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
           >
             Erwartete Antwort:
           </label>
-          <textarea
+          <QuestionField
             id={`${fieldId}-answer`}
             value={localQuestion.answer || ''}
             onChange={handleAnswerChange}
             readOnly={readOnly}
             className="question-answer-input"
             placeholder="Erwartete Antwort eingeben …"
-            rows={1}
           />
+          <FormulaPreview text={localQuestion.answer || ''} isEditing={!readOnly} />
         </div>
       )}
       {showRationale && (
@@ -383,15 +398,15 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
           <label htmlFor={`${fieldId}-rationale`} className="question-answer-label">
             Begründung:
           </label>
-          <textarea
+          <QuestionField
             id={`${fieldId}-rationale`}
             value={localQuestion.rationale ?? ''}
             onChange={handleRationaleChange}
             readOnly={readOnly}
             className="question-answer-input"
             placeholder="Begründung eingeben …"
-            rows={1}
           />
+          <FormulaPreview text={localQuestion.rationale ?? ''} isEditing={!readOnly} />
         </div>
       )}
       <FactCheckBadge factCheck={localQuestion.fact_check} questionId={localQuestion.id} />

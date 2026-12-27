@@ -4,7 +4,7 @@ import { useSlideRegeneration } from '../../hooks/slides/useSlideRegeneration';
 import { INSTRUCTION_MAX_LENGTH } from '../../types/collectionExtension';
 import type { SlideDraft } from '../../types/slides';
 import { ErrorBanner, Modal } from '../shared';
-import { FormattedText } from './FormattedText';
+import { FormattedText } from '../shared/FormattedText';
 import { SlideContent } from './SlideContent';
 import { getFrameClassName } from './slideFrame';
 

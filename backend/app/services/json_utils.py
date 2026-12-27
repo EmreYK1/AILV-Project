@@ -45,14 +45,14 @@ def _escape_latex(formula: re.Match) -> str:
     return _JSON_ESCAPE.sub(fix, text)
 
 
-def parse_slides_json(raw: str):
+def parse_json_with_formulas(raw: str):
     """Wie safe_parse_json, repariert aber LaTeX, dessen Backslashes die KI nicht verdoppelt hat."""
     text = FORMULA_PATTERN.sub(_escape_latex, raw or "")
     return safe_parse_json(_JSON_ESCAPE.sub(lambda m: m[0] if m[1] else "\\\\", text))
 
 
 def parse_json_array(raw: str) -> list:
-    data = safe_parse_json(raw)
+    data = parse_json_with_formulas(raw)
     if not isinstance(data, list):
         raise ContentValidationError("Response must be a JSON array")
     return data

@@ -7,6 +7,8 @@ from typing import Any
 
 from fpdf import FPDF
 
+from .formula_text import formulas_to_text
+
 # Seitenränder, Zeilenhöhe und Farben als zentrale Konstanten
 _MARGIN = 15
 _FONT = "DejaVu"
@@ -84,7 +86,7 @@ class _QuestionPDF(FPDF):
         style = "B" if bold else ""
         self.set_font(_FONT, style, 10)
         self.set_text_color(*color)
-        self.multi_cell(self.epw, _LINE_HEIGHT, text, new_x="LMARGIN", new_y="NEXT")
+        self.multi_cell(self.epw, _LINE_HEIGHT, formulas_to_text(text), new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(*_DEFAULT_COLOR)
 
     # Fügt vertikalen Leerraum ein; Standard entspricht _SECTION_GAP
@@ -204,7 +206,7 @@ class _QuestionPDF(FPDF):
                 self.set_x(self.l_margin + 8)
                 self.set_font(_FONT, label_style, 10)
                 self.set_text_color(*label_color)
-                self.multi_cell(self.epw - 8, _LINE_HEIGHT, choice, new_x="LMARGIN", new_y="NEXT")
+                self.multi_cell(self.epw - 8, _LINE_HEIGHT, formulas_to_text(choice), new_x="LMARGIN", new_y="NEXT")
                 self.set_text_color(*_DEFAULT_COLOR)
             self._gap(3)
 
@@ -246,7 +248,7 @@ class _QuestionPDF(FPDF):
                 self.set_x(self.l_margin + 8)
                 self.set_font(_FONT, "", 10)
                 self.set_text_color(*_DEFAULT_COLOR)
-                self.multi_cell(self.epw - 8, _LINE_HEIGHT, choice, new_x="LMARGIN", new_y="NEXT")
+                self.multi_cell(self.epw - 8, _LINE_HEIGHT, formulas_to_text(choice), new_x="LMARGIN", new_y="NEXT")
             self._gap(3)
 
         elif answer is not None:

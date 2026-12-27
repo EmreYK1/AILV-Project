@@ -179,3 +179,36 @@ describe('Reihenfolge der Antworten ändern', () => {
     expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
   });
 });
+
+describe('EditableQuestionCard – Formeln', () => {
+  const question: GeneratedQuestion = {
+    id: 'q1',
+    question: 'Wie ist $P(A \\mid B)$ definiert?',
+    type: 'SCQ',
+    difficulty: 'easy',
+    choices: ['\\frac{P(A \\cap B)}{P(B)}', 'Gar nicht'],
+    correct_index: 0,
+  };
+
+  it('setzt Formeln in Frage und Antworten', () => {
+    const { container } = render(<EditableQuestionCard question={question} readOnly showCorrectAnswer />);
+
+    expect(container.querySelectorAll('.katex')).toHaveLength(2);
+    expect(screen.getAllByRole('textbox').map((field) => (field as HTMLTextAreaElement).value)).toEqual(['Gar nicht']);
+  });
+
+  it('zeigt beim Bearbeiten das LaTeX und darunter die gesetzte Formel, ohne den Fokus zu verlieren', () => {
+    const { container } = render(
+      <EditableQuestionCard question={{ ...question, question: 'Was ist' }} onQuestionChange={() => {}} />
+    );
+    expect(container.querySelectorAll('.question-formula-preview')).toHaveLength(1);
+    const field = screen.getByLabelText('Fragetext');
+    field.focus();
+
+    fireEvent.change(field, { target: { value: 'Was ist $x^2$' } });
+
+    expect(field).toHaveValue('Was ist $x^2$');
+    expect(field).toHaveFocus();
+    expect(container.querySelectorAll('.question-formula-preview .katex')).toHaveLength(2);
+  });
+});

@@ -193,3 +193,13 @@ class TestPdfNoProjectFiles:
         # BytesIO-Pfad: Service schreibt nicht selbst auf die Platte
         assert isinstance(pdf_bytes, (bytes, bytearray))
         assert len(pdf_bytes) > 0
+
+
+@pytest.mark.parametrize("build", [build_questions_pdf, build_questions_pdf_exam])
+def test_formulas_are_readable_instead_of_latex(build):
+    question = _scq(stem="Wie ist $P(A \\mid B)$ definiert?", choices=[r"\frac{P(A \cap B)}{P(B)}", r"$P(A) \cdot P(B)$"])
+    with fitz.open(stream=build([question], TOPIC), filetype="pdf") as doc:
+        text = "".join(page.get_text() for page in doc)
+    assert "Wie ist P(A ∣ B) definiert?" in text
+    assert "P(A ∩ B)/P(B)" in text
+    assert "\\" not in text and "$" not in text

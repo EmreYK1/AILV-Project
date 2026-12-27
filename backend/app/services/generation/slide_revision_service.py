@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ...core.exceptions import LLMAPIError, LLMJSONError, SlidesContentValidationError
 from ...models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS, SlideDraft
 from ...models.sql_models import GenerationRequest
-from ..json_utils import parse_slides_json, to_json_lines
+from ..json_utils import parse_json_with_formulas, to_json_lines
 from ..llm_provider import LLMProvider
 from ..validators.slides_content_validator import LAYOUT_RULES, validate_slide_fields
 from .slides_content_service import apply_layouts
@@ -71,7 +71,7 @@ async def revise_slide(
                 db=db, request_id=request.id, stage=SLIDES_REVISE_STAGE, language=request.language,
                 context=context, llm_provider=llm_provider,
             )
-            return _to_revision(parse_slides_json(response), slide, freetext, keep_layout)
+            return _to_revision(parse_json_with_formulas(response), slide, freetext, keep_layout)
         except LLMAPIError as e:
             # Ohne den Rohtext des Anbieters, denn dieser Fehler geht direkt an den Browser.
             raise LLMAPIError(e.message) from e

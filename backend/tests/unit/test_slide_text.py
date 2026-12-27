@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app.core.exceptions import LLMJSONError
-from app.services.json_utils import parse_slides_json
+from app.services.json_utils import parse_json_with_formulas
 from app.services.slide_text import count_words, split_formulas
 
 
@@ -33,20 +33,30 @@ def test_formula_counts_as_three_words():
     r"\frac{a}{b}", r"\times \beta \rho \text{Zeit}", r"\sum \mid \cdot \alpha", r"\nu \neq \nabla", r"\upsilon",
 ])
 def test_single_backslashes_in_formulas_are_repaired(latex):
-    assert parse_slides_json('[{"title": "$' + latex + '$"}]') == [{"title": f"${latex}$"}]
+    assert parse_json_with_formulas('[{"title": "$' + latex + '$"}]') == [{"title": f"${latex}$"}]
 
 
 def test_correct_json_stays_unchanged():
     slides = [{"body_text": 'def f():\n\treturn "a\\nb"', "bullets": [r"$\frac{a}{b}$ und $\nu$", "50 °C", "C:\\temp"]}]
-    assert parse_slides_json(json.dumps(slides)) == slides
-    assert parse_slides_json(json.dumps(slides, ensure_ascii=False)) == slides
+    assert parse_json_with_formulas(json.dumps(slides)) == slides
+    assert parse_json_with_formulas(json.dumps(slides, ensure_ascii=False)) == slides
 
 
 def test_line_break_between_dollar_signs_in_code_is_kept():
     slides = [{"body_text": "echo $HOME\nneu=$PATH"}]
-    assert parse_slides_json(json.dumps(slides)) == slides
+    assert parse_json_with_formulas(json.dumps(slides)) == slides
 
 
 def test_broken_json_is_still_an_error():
     with pytest.raises(LLMJSONError):
-        parse_slides_json('[{"title": ')
+        parse_json_with_formulas('[{"title": ')
+
+
+@pytest.mark.parametrize("text", [r"\frac{P(A \cap B)}{P(B)}", r"P(A) \cdot P(B)", r"\begin{pmatrix} a \\ b \end{pmatrix}"])
+def test_formula_without_dollar_signs_is_recognised(text):
+    assert split_formulas(text) == [(text, True)]
+
+
+@pytest.mark.parametrize("text", [r"C:\log\in", r"\d+\w", r"Der Befehl \frac setzt einen Bruch"])
+def test_text_with_backslash_is_no_formula(text):
+    assert split_formulas(text) == [(text, False)]

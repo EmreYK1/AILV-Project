@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type { SlideDraft } from '../../types/slides';
 import { useSlideFit } from '../../hooks/slides/useSlideFit';
-import { FormattedText } from './FormattedText';
+import { FormattedText } from '../shared/FormattedText';
 import { SlideContent } from './SlideContent';
 import { getFrameClassName } from './slideFrame';
 import { SlideThumbnail } from './SlideThumbnail';

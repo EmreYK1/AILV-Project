@@ -310,3 +310,10 @@ class TestMoodleUnknownAndInvalidTypes:
         root = _parse(build_moodle_xml(questions, TOPIC))
         types = [q.get("type") for q in root.findall("question")]
         assert types == ["multichoice", "shortanswer", "truefalse"]
+
+
+def test_formulas_use_moodle_delimiters():
+    xml = build_moodle_xml([_scq(stem="Was ist $a < b$ für 20 $?", choices=[r"\frac{a}{b}", "Text"])], TOPIC)
+    question = ET.fromstring(xml).find("question")
+    assert question.findtext("questiontext/text") == r"<p>Was ist \(a &lt; b\) für 20 $?</p>"
+    assert [a.findtext("text") for a in question.findall("answer")] == [r"<p>\(\frac{a}{b}\)</p>", "<p>Text</p>"]

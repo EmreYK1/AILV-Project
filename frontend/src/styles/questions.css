@@ -233,6 +233,28 @@
   padding-block: 0.4375rem;
 }
 
+.question-formula-text {
+  white-space: pre-wrap;
+}
+
+/* KaTeX vergrößert Formeln sonst auf 121 % */
+:is(.question-card, .draft-preview) .katex {
+  font-size: 1.1em;
+}
+
+/* So sieht der Text mit gesetzten Formeln aus, solange im Feld LaTeX steht */
+.question-formula-preview {
+  flex-basis: 100%;
+  padding: 0.375rem 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.question-choice-item > .question-formula-preview {
+  padding-left: 4.375rem;
+}
+
 .question-choices-container,
 .question-answer-container {
   margin-top: var(--spacing-md);
@@ -252,6 +274,7 @@
 
 .question-choice-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.375rem;
   margin: 0.125rem -0.625rem;

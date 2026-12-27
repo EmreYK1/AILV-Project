@@ -189,6 +189,10 @@ Ab 1024px Breite steht die Navigation links, darunter öffnet sie sich über „
 7. `styles/statistics.css`, falls nötig, mit Import in `main.css`
 8. Tests unter `test/` im passenden Unterordner
 
+### Formeln
+
+Formeln stehen in Fragen und Folien als LaTeX zwischen Dollarzeichen. Was als Formel zählt, legen `utils/formulaText.ts` und `backend/app/services/slide_text.py` gleich fest. `FormattedText` setzt sie mit KaTeX; beim Bearbeiten steht im Feld das LaTeX und bei Fragen darunter die Vorschau. PowerPoint bekommt bearbeitbare Formeln (`formula_omml.py`), Moodle die Schreibweise `\( … \)` und das PDF lesbaren Text wie `P(A ∩ B)/P(B)` (`formula_text.py`).
+
 ### `VITE_API_BASE`
 
 Die Adresse des Backends **ohne** `/api`. Vite baut den Wert beim Build fest in das JavaScript ein, eine Änderung braucht deshalb einen neuen Build. Fehlt er, bricht `apiClient.ts` beim Laden ab.

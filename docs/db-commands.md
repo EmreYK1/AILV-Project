@@ -184,6 +184,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 017 | `017_revise_slide_template.up.sql` / `.down.sql` | Prompt-Vorlage `SLIDES_REVISE` (de, en): einzelne Folie neu generieren |
 | 018 | `018_code_and_formulas.up.sql` / `.down.sql` | Prompt-Vorlagen `SLIDES_*` (de, en): Folienart `code`, Formeln in LaTeX |
 | 019 | `019_uploaded_documents.up.sql` / `.down.sql` | Tabelle `uploaded_documents` und Spalte `upload_document_id` in `generation_requests`: hochgeladene PDFs im Archiv abrufen |
+| 020 | `020_question_formulas.up.sql` / `.down.sql` | Prompt-Vorlagen der Fragen (de, en): Formeln in LaTeX |
 
 ### Ablauf (UP)
 
