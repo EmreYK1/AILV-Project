@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from typing import Any
 
 from pptx import Presentation
@@ -11,6 +12,9 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls
 from pptx.util import Emu, Inches, Pt
+
+from .formula_omml import latex_to_omml
+from .slide_text import split_formulas
 
 # Farben wie in base.css, damit Export und Vorschau zusammenpassen
 _PRIMARY = RGBColor(0x2B, 0x3A, 0x8F)
@@ -23,6 +27,7 @@ _TEXT_SECONDARY = RGBColor(0x45, 0x4C, 0x63)
 _TEXT_MUTED = RGBColor(0x5C, 0x64, 0x7C)
 _EXAMPLE_TEXT = RGBColor(0x85, 0x3F, 0x0B)
 _EXAMPLE_BG = RGBColor(0xFF, 0xF2, 0xE5)
+_CODE_BG = RGBColor(0xF4, 0xF5, 0xF9)
 _WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 # Alle Maße in Zoll, Folie im Format 16:9
@@ -45,21 +50,35 @@ _CARD_SIZES = (24, 22, 20, 18, 16, 14, 12)
 _FOOTER_SIZE = 10
 _PARAGRAPH_SPACING = 8
 _LINE_HEIGHT = 1.2
+_FRACTION_EXTRA_LINES = 0.5
 # Durchschnittliche Zeichenbreite von Calibri im Verhältnis zur Schriftgröße
 _CHAR_WIDTH = 0.5
 # Einzelne Wörter können deutlich breiter als der Durchschnitt sein
 _WORD_CHAR_WIDTH = 0.58
 
+_CODE_FONT = "Consolas"
+_CODE_CHAR_WIDTH = 0.55
+_CODE_SIZES = (20, 18, 16, 14, 12, 11, 10)
+_MAX_CODE_HEIGHT = 3.4
+
+
+# Für die Größe zählt, was zu sehen ist: ohne LaTeX-Befehle, bei Brüchen nur etwa die Hälfte.
+def _visible_text(text: str) -> str:
+    return "".join(
+        re.sub(r"\\[a-zA-Z]+|[\\{}^_]", "", part) if is_formula else part for part, is_formula in split_formulas(text)
+    )
+
 
 def _text_height(texts: list[str], size: int, width: float) -> float:
     chars_per_line = max(1, int(width * 72 / (size * _CHAR_WIDTH)))
-    lines = sum(math.ceil(len(line) / chars_per_line) or 1 for text in texts for line in text.split("\n"))
+    lines = sum(math.ceil(len(_visible_text(line)) / chars_per_line) or 1 for text in texts for line in text.split("\n"))
+    lines += _FRACTION_EXTRA_LINES * sum("\\frac" in text for text in texts)
     return (lines * size * _LINE_HEIGHT + len(texts) * _PARAGRAPH_SPACING) / 72
 
 
 # PowerPoint passt Text erst beim Bearbeiten an, deshalb steht die passende Größe schon in der Datei.
 def _fit_size(texts: list[str], sizes: tuple[int, ...], width: float, height: float) -> int:
-    longest_word = max((len(word) for text in texts for word in text.split()), default=0)
+    longest_word = max((len(word) for text in texts for word in _visible_text(text).split()), default=0)
     for size in sizes:
         word_fits = longest_word * size * _WORD_CHAR_WIDTH / 72 <= width
         if word_fits and _text_height(texts, size, width) <= height:
@@ -80,9 +99,21 @@ def _add_run(paragraph: Any, text: str, size: int, color: RGBColor, *, bold: boo
     run.font.italic = italic
 
 
+# Setzt Formeln als bearbeitbare Formeln; nicht umwandelbare bleiben als Text stehen.
+def _add_text(paragraph: Any, text: str, size: int, color: RGBColor, *, bold: bool = False, italic: bool = False) -> None:
+    for part, is_formula in split_formulas(text):
+        omml = latex_to_omml(part, size, str(color)) if is_formula else None
+        if omml:
+            paragraph._p.append(parse_xml(omml))
+        else:
+            _add_run(paragraph, f"${part}$" if is_formula else part, size, color, bold=bold, italic=italic)
+
+
 # Ein neuer Textrahmen enthält bereits einen leeren Paragraph; dieser wird zuerst gefüllt
 def _next_paragraph(tf: Any) -> Any:
-    p = tf.add_paragraph() if tf.text else tf.paragraphs[0]
+    # tf.text kennt keine Formeln, deshalb zählen die Elemente.
+    is_empty = len(tf.paragraphs) == 1 and len(tf.paragraphs[0]._p) == (tf.paragraphs[0]._p.pPr is not None)
+    p = tf.paragraphs[0] if is_empty else tf.add_paragraph()
     p.space_before = Pt(0)
     p.space_after = Pt(_PARAGRAPH_SPACING)
     return p
@@ -107,7 +138,7 @@ def _add_example_paragraph(tf: Any, text: str, size: int) -> None:
     p = _next_paragraph(tf)
     _set_marker(p, None)
     _add_run(p, "Bsp.: ", size, _EXAMPLE_TEXT, bold=True)
-    _add_run(p, text, size, _EXAMPLE_TEXT, italic=True)
+    _add_text(p, text, size, _EXAMPLE_TEXT, italic=True)
 
 
 def _add_box(slide: Any, left: float, top: float, width: float, height: float, fill: RGBColor, line: RGBColor | None = None) -> Any:
@@ -179,7 +210,7 @@ def _render_title(prs: Any, data: dict[str, Any]) -> Any:
     title.text_frame.word_wrap = True
     title.text_frame.vertical_anchor = MSO_ANCHOR.BOTTOM
     text = data.get("title") or ""
-    _add_run(title.text_frame.paragraphs[0], text, _fit_size([text], (48, 44, 40, 36, 32, 28), _WIDTH, 1.9), _PRIMARY, bold=True)
+    _add_text(title.text_frame.paragraphs[0], text, _fit_size([text], (48, 44, 40, 36, 32, 28), _WIDTH, 1.9), _PRIMARY, bold=True)
 
     bullets: list[str] = data.get("bullets") or []
     if bullets:
@@ -190,7 +221,7 @@ def _render_title(prs: Any, data: dict[str, Any]) -> Any:
         for bullet in bullets:
             p = _next_paragraph(tf)
             p.alignment = PP_ALIGN.CENTER
-            _add_run(p, bullet, size, _TEXT_SECONDARY)
+            _add_text(p, bullet, size, _TEXT_SECONDARY)
     else:
         subtitle._element.getparent().remove(subtitle._element)
 
@@ -226,7 +257,9 @@ def _render_content(prs: Any, data: dict[str, Any]) -> Any:
         # Freitextfolie: Text und Beispiele teilen sich ein Feld
         _fill_body(slide, top, [], examples, accent, text=body_text)
         return slide
-    if body_text:
+    if layout == "code":
+        top = _add_code(slide, body_text)
+    elif body_text:
         has_body = bool(bullets or examples)
         top = _add_text_card(slide, body_text, layout, has_body)
     _fill_body(slide, top, bullets, examples, accent, numbering="alphaUcPeriod" if layout == "question" else None)
@@ -242,7 +275,7 @@ def _fill_title(slide: Any, text: str, color: RGBColor) -> None:
     tf.margin_left = 0
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.LEFT
-    _add_run(p, text, _fit_size([text], (34, 32, 30, 28, 26, 24, 20), _WIDTH, _TITLE_HEIGHT), color, bold=True)
+    _add_text(p, text, _fit_size([text], (34, 32, 30, 28, 26, 24, 20), _WIDTH, _TITLE_HEIGHT), color, bold=True)
 
 
 def _fill_body(
@@ -264,16 +297,14 @@ def _fill_body(
     size = _fit_size(texts, _BODY_SIZES, _WIDTH - 0.5, height - 0.1)
 
     if text:
-        tf.text = text
-        for p in tf.paragraphs:
+        for line in text.split("\n"):
+            p = _next_paragraph(tf)
             _set_marker(p, None)
-            p.space_after = Pt(_PARAGRAPH_SPACING)
-            p.font.size = Pt(size)
-            p.font.color.rgb = _TEXT_SECONDARY
+            _add_text(p, line, size, _TEXT_SECONDARY)
     for bullet in bullets:
         p = _next_paragraph(tf)
         _set_marker(p, accent, numbering)
-        _add_run(p, bullet, size, _TEXT_SECONDARY)
+        _add_text(p, bullet, size, _TEXT_SECONDARY)
     for i, example in enumerate(examples):
         _add_example_paragraph(tf, example, max(size - 2, _BODY_SIZES[-1]))
         if i == 0 and (text or bullets):
@@ -291,8 +322,31 @@ def _add_text_card(slide: Any, text: str, layout: str | None, has_body: bool) ->
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.LEFT
-    _add_run(p, text, size, _TEXT_PRIMARY, bold=layout == "question")
+    _add_text(p, text, size, _TEXT_PRIMARY, bold=layout == "question")
     return top + height + _GAP
+
+
+def _add_code(slide: Any, code: str) -> float:
+    lines = code.strip("\n").expandtabs(4).split("\n")
+    longest = max(map(len, lines))
+    size = next(
+        (
+            size for size in _CODE_SIZES
+            if longest * size * _CODE_CHAR_WIDTH / 72 <= _WIDTH - 0.6
+            and len(lines) * size * _LINE_HEIGHT / 72 <= _MAX_CODE_HEIGHT - 0.4
+        ),
+        _CODE_SIZES[-1],
+    )
+    height = len(lines) * size * _LINE_HEIGHT / 72 + 0.4
+    box = _add_box(slide, _LEFT, _BODY_TOP, _WIDTH, height, _CODE_BG, _PRIMARY_BORDER)
+    tf = box.text_frame
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    for i, line in enumerate(lines):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = PP_ALIGN.LEFT
+        _add_run(p, line, size, _TEXT_PRIMARY)
+        p.runs[0].font.name = _CODE_FONT
+    return _BODY_TOP + height + _GAP
 
 
 def _add_example_box(slide: Any, examples: list[str]) -> float:
@@ -328,7 +382,7 @@ def _add_steps(slide: Any, steps: list[str], bottom: float) -> None:
         card.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         p = card.text_frame.paragraphs[0]
         p.alignment = PP_ALIGN.LEFT
-        _add_run(p, step, size, _TEXT_PRIMARY)
+        _add_text(p, step, size, _TEXT_PRIMARY)
 
         number = slide.shapes.add_shape(
             MSO_SHAPE.OVAL, Inches(_LEFT), Inches(top + (height - badge) / 2), Inches(badge), Inches(badge),
@@ -370,7 +424,7 @@ def _add_comparison(slide: Any, columns: list[dict], bottom: float) -> None:
             p = cell.text_frame.paragraphs[0]
             if r == 0:
                 cell.fill.fore_color.rgb = _PRIMARY
-                _add_run(p, column.get("heading") or "", 20, _WHITE, bold=True)
+                _add_text(p, column.get("heading") or "", 20, _WHITE, bold=True)
             else:
                 cell.fill.fore_color.rgb = _PRIMARY_LIGHT if r % 2 == 0 else _WHITE
-                _add_run(p, points[c][r - 1] if r <= len(points[c]) else "", size, _TEXT_PRIMARY)
+                _add_text(p, points[c][r - 1] if r <= len(points[c]) else "", size, _TEXT_PRIMARY)

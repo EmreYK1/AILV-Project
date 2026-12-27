@@ -23,6 +23,17 @@ CREATE TABLE IF NOT EXISTS rate_limit_attempts (
 
 CREATE INDEX IF NOT EXISTS ix_rate_limit_attempts_key ON rate_limit_attempts (key);
 
+-- UPLOADED_DOCUMENTS (hochgeladene PDFs, im Archiv wieder abrufbar)
+CREATE TABLE IF NOT EXISTS uploaded_documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    content BYTEA NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_uploaded_documents_user_id ON uploaded_documents (user_id);
+
 CREATE TABLE IF NOT EXISTS generation_requests (
                                                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -37,11 +48,13 @@ CREATE TABLE IF NOT EXISTS generation_requests (
     target_audience TEXT NULL,
     context_text TEXT NULL,
     upload_context TEXT NULL,
+    upload_document_id UUID NULL REFERENCES uploaded_documents(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
     CONSTRAINT chk_request_type CHECK (request_type IN ('questions', 'slides'))
     );
 
 CREATE INDEX idx_generation_requests_user_id ON generation_requests (user_id);
+CREATE INDEX IF NOT EXISTS idx_generation_requests_upload_document_id ON generation_requests (upload_document_id);
 
 CREATE TABLE IF NOT EXISTS prompts (
                                        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

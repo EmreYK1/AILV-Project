@@ -108,6 +108,7 @@ Startet die 3-Stage-Pipeline zur Fragegenerierung.
 | `difficulty_distribution` | `object` | nein | Prozentuale Aufteilung, Summe = 100 (Standard: `{"easy": 50, "medium": 30, "hard": 20}`) |
 | `context_text` | `string` | nein | Freitext als zusätzlicher Kontext, höchstens 50.000 Zeichen |
 | `upload_context` | `string` | nein | Aus PDF extrahierter Text, höchstens 50.000 Zeichen |
+| `upload_document_id` | `uuid` | nein | `document_id` aus dem Upload, damit das PDF im Archiv abrufbar bleibt |
 | `course_ids` | `array<uuid>` | nein | Eigene Lehrveranstaltungen für diesen Auftrag (Standard: `[]` = keine LV / allgemein). Siehe [LV-Auswahl beim Generieren und Speichern](#lv-auswahl-beim-generieren-und-speichern-course_ids) |
 
 **Response:** `GenerateResponse`
@@ -662,6 +663,7 @@ Startet die 3-Stage-Pipeline zur Foliengenerierung.
 | `slide_count` | `integer` | ja | Anzahl der gewünschten Folien, 5–50 |
 | `context_text` | `string` | nein | Freitext als zusätzlicher Kontext |
 | `upload_context` | `string` | nein | Aus PDF extrahierter Text |
+| `upload_document_id` | `uuid` | nein | `document_id` aus dem Upload, damit das PDF im Archiv abrufbar bleibt |
 | `provider` | `"openai"` \| `"ollama"` | nein | KI-Anbieter (Standard: `"openai"`). Seit SCRUM-70 wie bei `POST /api/generate` |
 | `model` | `string` | nein | Modell des Anbieters. Ohne Angabe nimmt der Server das erste freigegebene Modell (OpenAI: `OPENAI_MODEL_NAME`, Ollama: erster Eintrag in `OLLAMA_MODELS`) |
 
@@ -705,7 +707,8 @@ Startet die 3-Stage-Pipeline zur Foliengenerierung.
 }
 ```
 
-- `layout` ist `objectives`, `bullets`, `definition`, `comparison`, `process`, `example`, `question` oder `null` (Titel, Abschluss, Fließtext, ältere Decks).
+- `layout` ist `objectives`, `bullets`, `definition`, `comparison`, `process`, `example`, `question`, `code` oder `null` (Titel, Abschluss, Fließtext, ältere Decks). Bei `code` steht der Quelltext in `body_text`.
+- Formeln stehen in LaTeX zwischen Dollarzeichen, zum Beispiel `$\frac{a}{b}$`, in `body_text`, `bullets`, `columns` und `examples`.
 - `columns` ist nur bei `comparison` gefüllt, `notes` sind die Sprechernotizen. Archiv-Endpunkte und PPTX-Export verwenden dieselben Felder.
 
 ### POST /api/slides/finalize
@@ -742,9 +745,26 @@ Speichert den generierten Foliensatz als Deck im Archiv. Der Name muss mindesten
 | `GET`    | `/api/slides/archive` | Eigene Decks, jeweils mit `course_ids`; optional gefiltert nach LV |
 | `GET`    | `/api/slides/archive/{deck_id}` | Deck-Detail mit allen Folien und `course_ids` |
 | `PUT`    | `/api/slides/archive/{deck_id}` | Deck und Folien bearbeiten (die LV-Zuordnung bleibt) |
+| `POST`   | `/api/slides/archive/{deck_id}/slides/regenerate` | Neue Fassung einer Folie vorschlagen, ohne sie zu speichern |
 | `PUT` / `PATCH` | `/api/slides/archive/{deck_id}/courses` | LV-Zuordnung des Decks ersetzen (SCRUM-85) |
 | `PUT`    | `/api/slides/archive/{deck_id}/title` | Deck umbenennen: `{title}` (3 bis 255 Zeichen) |
 | `DELETE` | `/api/slides/archive/{deck_id}` | Deck löschen (seine LV-Zuordnungen verschwinden, die LVs bleiben) |
+
+### Einzelne Folie neu generieren
+
+`POST /api/slides/archive/{deck_id}/slides/regenerate` wartet auf die KI und antwortet direkt mit der neuen Fassung (gleiche Felder wie `slide`).
+
+```json
+{
+  "slide": { "position": 4, "slide_type": "content", "layout": "definition", "title": "string", "bullets": ["string"] },
+  "instruction": "Bitte als Vergleich in einer Tabelle."
+}
+```
+
+- `slide` ist die Folie, wie sie gerade im Browser steht, auch mit ungespeicherten Änderungen.
+- `instruction` ist optional (höchstens 2.000 Zeichen). Nur mit Anmerkung darf sich `layout` ändern.
+- Gespeichert wird nichts. Die neue Fassung wird mit `PUT /api/slides/archive/{deck_id}` übernommen.
+- Fehler: `404` bei fremden oder unbekannten Decks, `409`, wenn die Angaben der Generierung fehlen, `422`, wenn die KI dreimal keine brauchbare Folie liefert, `502` bei Fehlern des KI-Anbieters.
 
 ### Foliendecks Lehrveranstaltungen zuordnen (SCRUM-85)
 
@@ -902,9 +922,18 @@ Extrahiert den Text aus einer PDF-Datei und gibt ihn zurück. Der Text kann ansc
 {
   "filename": "skript.pdf",
   "char_count": 12400,
-  "extracted_text": "..."
+  "extracted_text": "...",
+  "document_id": "uuid"
 }
 ```
+
+`document_id` ist `null`, wenn das PDF keinen Text enthält. Dann wird es auch nicht gespeichert.
+
+### GET /api/archive/{request_id}/document
+
+Liefert das hochgeladene PDF zu gespeicherten Fragen oder Folien. Bei Foliendecks ist `request_id` das gleichnamige Feld des Decks. Ob es ein PDF gibt, zeigt `document_name` in den Archiv-Antworten.
+
+- `404`, wenn es kein PDF gibt oder der Eintrag einem anderen Nutzer gehört
 
 ---
 

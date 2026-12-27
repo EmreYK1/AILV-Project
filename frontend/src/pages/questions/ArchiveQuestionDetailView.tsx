@@ -4,7 +4,7 @@
 import React from 'react';
 import { CoursePicker } from '../../components/courses';
 import { QuestionSelectionBar, QuestionsList } from '../../components/generate';
-import { ConfirmDialog, ErrorBanner, ExportDropdownButton } from '../../components/shared';
+import { ConfirmDialog, ErrorBanner, ExportDropdownButton, SourceDocumentButton } from '../../components/shared';
 import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generatedQuestion';
 import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
@@ -29,6 +29,7 @@ import { useQuestionSelection } from '../../hooks/questions/useQuestionSelection
 interface ArchiveQuestionDetailViewProps {
   selectedRequestId: string;
   selectedTopic: string | null;
+  documentName?: string | null;
   archivedQuestions: GeneratedQuestion[];
   isLoadingQuestions: boolean;
   questionsError: string | null;
@@ -141,6 +142,7 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
 export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps> = ({
                                                                                       selectedRequestId,
                                                                                       selectedTopic,
+                                                                                      documentName,
                                                                                       archivedQuestions,
                                                                                       isLoadingQuestions,
                                                                                       questionsError,
@@ -353,6 +355,8 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
               </button>
           )}
         </div>
+
+        {documentName && <SourceDocumentButton requestId={selectedRequestId} name={documentName} />}
 
         {activeFilterName && (
             <div className="archive-active-filter-badge" data-testid="archive-active-filter">

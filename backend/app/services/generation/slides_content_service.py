@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
-from ..json_utils import safe_parse_json
+from ..json_utils import parse_slides_json
 from ...core.exceptions import LLMJSONError, SlidesContentValidationError
 from ..validators.slides_content_validator import LAYOUT_RULES, validate_slides_content
 from .stage_runner import StageRunner, run_stage
@@ -21,6 +21,8 @@ def apply_layouts(slides: list[dict], source: list[dict]) -> None:
             slide["layout"] = layout
         if layout != "comparison":
             slide.pop("columns", None)
+        if layout == "code":
+            slide["examples"] = []
         shows_text = layout is None or LAYOUT_RULES[layout].has_text
         if not shows_text or not slide.get("body_text"):
             slide.pop("body_text", None)
@@ -75,7 +77,7 @@ async def generate_valid_slides_content(
         )
 
         try:
-            content = _align_with_outline(safe_parse_json(llm_response), outline)
+            content = _align_with_outline(parse_slides_json(llm_response), outline)
             validate_slides_content(content, outline, content_mode)
             apply_layouts(content, outline)
             return content

@@ -1,5 +1,5 @@
 # app/models/sql_models.py
-from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint, Identity
+from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, LargeBinary, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint, Identity
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.types import Uuid
@@ -55,6 +55,15 @@ class PromptEntry(Base):
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
 
 
+class UploadedDocument(Base):
+    __tablename__ = "uploaded_documents"
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(Text, nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
+
+
 class GenerationRequest(Base):
     __tablename__ = "generation_requests"
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -69,6 +78,7 @@ class GenerationRequest(Base):
     difficulty_distribution = Column(JSONB, nullable=True)
     context_text = Column(Text, nullable=True)
     upload_context = Column(Text, nullable=True)
+    upload_document_id = Column(Uuid, ForeignKey("uploaded_documents.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     user = relationship("User")
     prompt_entries = relationship("PromptEntry", back_populates="generation_request", cascade="all, delete-orphan")

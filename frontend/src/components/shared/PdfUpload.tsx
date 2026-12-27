@@ -9,7 +9,7 @@ import { ErrorBanner } from './ErrorBanner';
 
 interface PdfUploadProps {
   extractedText: string | undefined;
-  onExtractedText: (text: string | undefined) => void;
+  onExtractedText: (text: string | undefined, documentId?: string) => void;
   disabled?: boolean;
 }
 

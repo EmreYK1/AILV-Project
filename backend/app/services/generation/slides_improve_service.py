@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
-from ..json_utils import safe_parse_json
+from ..json_utils import parse_slides_json
 from ...core.exceptions import LLMJSONError, SlidesImproveValidationError
 from ..validators.slides_improve_validator import validate_slides_improve
 from .slides_content_service import apply_layouts
@@ -46,7 +46,7 @@ async def generate_valid_improved_slides(
         )
 
         try:
-            improved_slides = safe_parse_json(llm_response)
+            improved_slides = parse_slides_json(llm_response)
             validate_slides_improve(improved_slides, content_slides, content_mode)
             apply_layouts(improved_slides, content_slides)
             return improved_slides

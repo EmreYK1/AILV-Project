@@ -17,6 +17,7 @@ from ...persistence.course_repo import (
     get_course_ids_for_questions,
     get_courses_by_ids_and_user,
 )
+from ...persistence.document_repo import get_document_name
 
 
 # Liefert alle finalisierten Themen mit Anzahl Fragen und Zeitstempeln.
@@ -133,6 +134,7 @@ def get_questions_for_request(
                 detail="Generation request not found"
             )
 
+        document_name = get_document_name(db, request_id)
         is_filtered = bool(course_ids) or unassigned
         
         if not questions:
@@ -141,6 +143,7 @@ def get_questions_for_request(
                     request_id=generation_request.id,
                     topic=generation_request.display_title,
                     language=generation_request.language,
+                    document_name=document_name,
                     questions=[],
                 )
             raise ArchiveNotFoundError(
@@ -172,6 +175,7 @@ def get_questions_for_request(
             request_id=generation_request.id,
             topic=generation_request.display_title,
             language=generation_request.language,
+            document_name=document_name,
             questions=mapped_questions,
         )
     except (ArchiveNotFoundError, HTTPException):

@@ -93,7 +93,7 @@ export interface UseGenerateFormReturn {
   handleLanguageChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   handleTypeToggle: (type: QuestionType) => void;
   handleSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  setUploadContext: (value: string | undefined) => void;
+  setUploadContext: (value: string | undefined, documentId?: string) => void;
 }
 
 export const useGenerateForm = ({
@@ -375,10 +375,12 @@ export const useGenerateForm = ({
 
   const setUploadContext = (
     value: string | undefined,
+    documentId?: string,
   ): void => {
     updateFormValues((previous) => ({
       ...previous,
       uploadContext: value,
+      uploadDocumentId: documentId,
     }));
   };
 

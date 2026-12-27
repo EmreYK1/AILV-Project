@@ -40,6 +40,10 @@ async def generate_valid_slides_outline(
         try:
             outline = safe_parse_json(llm_response)
             validate_slide_outline(outline, expected_count, content_mode)
+            # Die KI schreibt null gelegentlich als Text.
+            for slide in outline:
+                if slide.get("layout") == "null":
+                    slide["layout"] = None
             return outline
 
         except (LLMJSONError, SlideOutlineValidationError) as e:

@@ -276,6 +276,7 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
         topic="Datenbanken",
         slide_count=slide_count,
         custom_prompts={"SLIDES_OUTLINE": custom_outline},
+        upload_document_id=uuid4(),
     )
     progress = ProgressRecorder()
     slides, request_id = await batch_runner.run_slide_batches(
@@ -283,6 +284,8 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
     )
 
     assert request_id == persistence.request.id
+    stored_request = batch_runner.create_generation_request_db.call_args.args[1]
+    assert stored_request.upload_document_id == request.upload_document_id
     assert all(call.request_id == request_id for call in runner.calls)
     assert [slide["position"] for slide in slides] == list(range(1, slide_count + 1))
     assert [slide["slide_type"] for slide in slides] == [item["slide_type"] for item in outline]

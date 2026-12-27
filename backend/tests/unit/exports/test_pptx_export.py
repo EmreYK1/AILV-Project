@@ -279,6 +279,22 @@ class TestTeachingSlides:
         assert body.text == "B-Baum\nHash"
         assert body._element.xml.count('type="alphaUcPeriod"') == 2
 
+    def test_code_keeps_lines_and_indentation_in_a_fixed_width_font(self):
+        code = "def quadrat(x):\n\treturn x * x\n\nprint(quadrat(3))"
+        slide = self._slide(layout="code", body_text=code, bullets=["Gibt 9 aus"])
+        box = next(shape for shape in slide.shapes if shape.has_text_frame and "quadrat" in shape.text)
+        assert box.text == "def quadrat(x):\n    return x * x\n\nprint(quadrat(3))"
+        assert {run.font.name for p in box.text_frame.paragraphs for run in p.runs} == {"Consolas"}
+        assert slide.placeholders[1].text == "Gibt 9 aus"
+        assert box.top + box.height <= slide.placeholders[1].top
+
+    def test_formulas_are_editable_and_broken_ones_stay_text(self):
+        slide = self._slide(bullets=[r"$\frac{a}{b}$", r"Fehler $\frac{1}$ hier"])
+        body = slide.placeholders[1]
+        assert len(body.text_frame.paragraphs) == 2
+        assert body._element.xml.count("<m:f>") == 1
+        assert body.text_frame.paragraphs[1].text == r"Fehler $\frac{1}$ hier"
+
     def test_open_question_leaves_no_empty_placeholder(self):
         slide = self._slide(layout="question", body_text="Was spricht gegen viele Indizes?", bullets=[])
         assert [p.placeholder_format.idx for p in slide.placeholders] == [0]

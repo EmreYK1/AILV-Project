@@ -56,6 +56,7 @@ class GenerateRequest(BaseModel):
     )
     context_text: Optional[str] = None
     upload_context: Optional[str] = None
+    upload_document_id: UUID | None = None
     custom_prompts: Optional[CustomPrompts] = None
     # Optionale LV-Auswahl (SCRUM-43). Leere Liste = allgemeine Fragen.
     # Wird nur mit dem Auftrag gespeichert und nicht in die KI-Prompts eingebaut.

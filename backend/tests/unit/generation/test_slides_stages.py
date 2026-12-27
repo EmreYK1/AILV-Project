@@ -45,6 +45,24 @@ class SlideStage:
         )
 
 
+async def test_outline_treats_null_as_text_like_a_missing_layout():
+    outline = [
+        {"position": 1, "slide_type": "title", "layout": None, "title": "Datenbanken"},
+        {"position": 2, "slide_type": "closing", "layout": "null", "title": "Zusammenfassung"},
+    ]
+    runner = FakeStageRunner([json.dumps(outline)])
+    result = await slides_outline_service.generate_valid_slides_outline(
+        db=None, request_id=uuid4(), language="de", base_context={}, expected_count=2, stage_runner=runner,
+    )
+    assert [slide["layout"] for slide in result] == [None, None]
+
+
+def test_code_slides_drop_examples():
+    slides = [{"position": 2, "layout": "code", "body_text": "print(1)", "bullets": ["Gibt 1 aus"], "examples": ["Ausgabe"]}]
+    slides_content_service.apply_layouts(slides, [{"position": 2, "layout": "code"}])
+    assert slides[0]["examples"] == []
+
+
 @pytest.fixture(params=["SLIDES_OUTLINE", "SLIDES_CONTENT", "SLIDES_IMPROVE"])
 def slides_stage(request):
     # Fresh data per test; the content case exercises bullet-count validation.

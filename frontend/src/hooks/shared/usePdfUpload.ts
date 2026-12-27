@@ -9,7 +9,7 @@ import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 const MAX_PDF_SIZE = MAX_PDF_SIZE_MB * 1024 * 1024;
 
 interface UsePdfUploadProps {
-  onExtractedText: (text: string) => void;
+  onExtractedText: (text: string, documentId?: string) => void;
 }
 
 // Manche Systeme melden für PDF-Dateien keinen MIME-Typ, daher zählt auch die Endung.
@@ -48,7 +48,7 @@ export const usePdfUpload = ({ onExtractedText }: UsePdfUploadProps) => {
         return;
       }
       setFile(selectedFile);
-      onExtractedText(response.extracted_text);
+      onExtractedText(response.extracted_text, response.document_id ?? undefined);
     } catch (err: unknown) {
       setError(getUserFriendlyMessage(err));
     } finally {

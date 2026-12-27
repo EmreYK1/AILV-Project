@@ -45,6 +45,7 @@ export function useArchiveWorkflow(
   // State für Fragen eines ausgewählten Themas
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(initialRequestId);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+  const [documentName, setDocumentName] = useState<string | null>(null);
   const [archivedQuestions, setArchivedQuestions] = useState<GeneratedQuestion[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function useArchiveWorkflow(
     setArchivedQuestions([]);
     setEditableQuestions([]);
     setSelectedTopic(null);
+    setDocumentName(null);
     setQuestionsError(null);
     setAssignmentNotice(null);
     setIsEditMode(false);
@@ -179,12 +181,14 @@ export function useArchiveWorkflow(
       setArchivedQuestions(response.questions);
       setEditableQuestions([]); // Leeren beim Laden
       setSelectedTopic(response.topic);
+      setDocumentName(response.document_name ?? null);
     } catch (error) {
       console.error('Fehler beim Laden der archivierten Fragen:', error);
       setQuestionsError(getUserFriendlyMessage(error));
       setArchivedQuestions([]);
       setEditableQuestions([]);
       setSelectedTopic(null);
+      setDocumentName(null);
     } finally {
       setIsLoadingQuestions(false);
     }
@@ -435,6 +439,7 @@ export function useArchiveWorkflow(
     // States für Fragen
     selectedRequestId,
     selectedTopic,
+    documentName,
     archivedQuestions,
     isLoadingQuestions,
     questionsError,

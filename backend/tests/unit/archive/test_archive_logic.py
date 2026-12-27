@@ -41,6 +41,13 @@ from app.services.archive.slides_archive_service import (
 
 import datetime as _dt
 
+
+@pytest.fixture(autouse=True)
+def no_uploaded_document(monkeypatch):
+    for service in ("archive_read_service", "slides_archive_service"):
+        monkeypatch.setattr(f"app.services.archive.{service}.get_document_name", lambda db, request_id: None)
+
+
 def _make_request(user_id=None):
     r = SimpleNamespace()
     r.id = uuid4()

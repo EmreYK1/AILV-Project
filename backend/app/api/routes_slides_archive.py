@@ -14,12 +14,15 @@ from ..models.slides_archive_models import (
     DeckDetailResponse,
     DeckListResponse,
     DeckUpdateRequest,
+    RegenerateSlideRequest,
 )
+from ..models.slides_models import SlideDraft
 from ..models.sql_models import User
 from ..services.archive.slides_archive_service import (
     assign_courses_to_deck,
     get_deck_with_slides,
     list_user_decks,
+    propose_slide_revision,
     remove_deck,
     rename_deck,
     modify_deck,
@@ -58,6 +61,16 @@ def update_slides_archive_deck(
 ) -> DeckDetailResponse:
     slides_data = [slide.model_dump() for slide in request.slides]
     return modify_deck(db=db, deck_id=deck_id, user_id=current_user.id, slides_data=slides_data)
+
+
+@slides_archive_router.post("/slides/archive/{deck_id}/slides/regenerate", response_model=SlideDraft)
+async def regenerate_slides_archive_slide(
+    deck_id: UUID,
+    payload: RegenerateSlideRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> SlideDraft:
+    return await propose_slide_revision(db, deck_id, current_user.id, payload.slide, payload.instruction)
 
 
 @slides_archive_router.put("/slides/archive/{deck_id}/courses", response_model=DeckCoursesAssignmentResponse)

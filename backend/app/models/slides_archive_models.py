@@ -3,7 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from .slides_models import SlideColumn, SlideLayout
+from .archive_models import Instruction
+from .slides_models import SlideColumn, SlideDraft, SlideLayout
 
 
 class DeckSlideItem(BaseModel):
@@ -40,6 +41,7 @@ class DeckDetailResponse(BaseModel):
     name: str
     created_at: datetime | None = None
     course_ids: list[UUID] = Field(default_factory=list)
+    document_name: str | None = None  # hochgeladenes PDF, falls gespeichert
     slides: list[DeckSlideItem] = Field(default_factory=list)
 
 
@@ -68,6 +70,12 @@ class DeckUpdateRequest(BaseModel):
         if len({slide.position for slide in slides}) != len(slides):
             raise ValueError("Slide positions must be unique.")
         return slides
+
+
+class RegenerateSlideRequest(BaseModel):
+    # Die Folie kommt vom Browser, weil sie noch nicht gespeicherte Änderungen enthalten kann.
+    slide: SlideDraft
+    instruction: Instruction = None
 
 
 class DeckCoursesAssignmentRequest(BaseModel):

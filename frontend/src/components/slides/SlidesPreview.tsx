@@ -1,22 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type { SlideDraft } from '../../types/slides';
 import { useSlideFit } from '../../hooks/slides/useSlideFit';
+import { FormattedText } from './FormattedText';
 import { SlideContent } from './SlideContent';
+import { getFrameClassName } from './slideFrame';
 import { SlideThumbnail } from './SlideThumbnail';
 
 interface SlidesPreviewProps {
   slides: SlideDraft[];
   isEditing?: boolean;
   onSlideChange?: (index: number, updatedSlide: SlideDraft) => void;
+  onRegenerate?: (index: number) => void;
 }
 
-const getFrameClassName = (slideType: string): string =>
-  slideType === 'title' || slideType === 'closing'
-    ? `slides-preview__frame--${slideType}`
-    : 'slides-preview__frame--content';
-
-export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing, onSlideChange }) => {
+export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing, onSlideChange, onRegenerate }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const activeThumbRef = useRef<HTMLDivElement>(null);
 
@@ -74,6 +72,16 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
   return (
     <section className={`slides-preview${showNotes ? ' slides-preview--with-notes' : ''}`} aria-label="Folien-Vorschau">
       <div className="slides-preview__stage">
+      {onRegenerate && (
+        <button
+          className="secondary-button slides-preview__regenerate"
+          type="button"
+          onClick={() => onRegenerate(currentIndex)}
+        >
+          <RefreshCw aria-hidden="true" />
+          Folie neu generieren
+        </button>
+      )}
       <div
         key={currentIndex}
         ref={frameRef}
@@ -146,7 +154,7 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
               onChange={(event) => changeSlide({ ...currentSlide, notes: event.target.value })}
             />
           ) : (
-            <p>{currentSlide.notes || 'Zu dieser Folie gibt es keine Notizen.'}</p>
+            <p><FormattedText text={currentSlide.notes || 'Zu dieser Folie gibt es keine Notizen.'} /></p>
           )}
         </aside>
       )}

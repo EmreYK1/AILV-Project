@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import type { SlideColumn, SlideDraft } from '../../types/slides';
+import { FormattedText } from './FormattedText';
 
 interface EditableTextProps {
   value: string;
@@ -11,7 +12,7 @@ interface EditableTextProps {
 
 function EditableText({ value, label, onChange, onRemove, removeLabel }: EditableTextProps) {
   if (!onChange) {
-    return <span>{value}</span>;
+    return <span><FormattedText text={value} /></span>;
   }
 
   return (
@@ -137,6 +138,8 @@ export function SlideContent({ slide, onChange }: SlideContentProps) {
 
   const hasText = typeof slide.body_text === 'string';
   const isFreetext = !layout && hasText;
+  const isCode = layout === 'code';
+  const textLabel = isCode ? 'Code' : isFreetext ? 'Freitext' : 'Text';
   const canAddBullets = slide.slide_type !== 'title';
   const BulletList = getMarker(layout, 0) ? 'ol' : 'ul';
 
@@ -151,21 +154,24 @@ export function SlideContent({ slide, onChange }: SlideContentProps) {
           rows={2}
         />
       ) : (
-        <h2 className="slides-preview__title">{slide.title}</h2>
+        <h2 className="slides-preview__title"><FormattedText text={slide.title} /></h2>
       )}
 
       {hasText && (
         change ? (
           <textarea
-            className="slides-preview__input slides-preview__input--body"
-            aria-label={isFreetext ? 'Freitext' : 'Text'}
+            className={`slides-preview__input slides-preview__input--body${isCode ? ' slides-preview__input--code' : ''}`}
+            aria-label={textLabel}
+            spellCheck={!isCode}
             value={slide.body_text ?? ''}
             onChange={(event) => change({ body_text: event.target.value })}
             rows={isFreetext ? 8 : 3}
           />
+        ) : isCode ? (
+          <pre className="slides-preview__code"><code>{slide.body_text}</code></pre>
         ) : (
           <p className={isFreetext ? 'slides-preview__body-text' : `slides-preview__text-card slides-preview__text-card--${layout}`}>
-            {slide.body_text}
+            <FormattedText text={slide.body_text ?? ''} />
           </p>
         )
       )}

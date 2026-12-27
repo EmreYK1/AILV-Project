@@ -32,6 +32,15 @@ erDiagram
         text target_audience
         text context_text
         text upload_context
+        uuid upload_document_id FK
+        timestamp created_at
+    }
+
+    UPLOADED_DOCUMENTS {
+        uuid id PK
+        uuid user_id FK
+        text filename
+        bytea content
         timestamp created_at
     }
 
@@ -192,7 +201,13 @@ Speichert alle Anfragen zur Fragen- und Folien-Generierung. Dieselbe Tabelle wir
 
 `request_type` ist durch einen DB-Constraint auf `'questions'` und `'slides'` beschränkt. Die automatische Zuweisung erfolgt in `generation_repo.py` via `isinstance`-Prüfung — der Aufrufer muss nichts explizit setzen.
 
-**Hauptfelder:** `id`, `user_id`, `request_type`, `topic`, `language`, `count`, `slide_count`, `types`, `difficulty_distribution`, `target_audience`, `context_text`, `upload_context`, `created_at`
+**Hauptfelder:** `id`, `user_id`, `request_type`, `topic`, `language`, `count`, `slide_count`, `types`, `difficulty_distribution`, `target_audience`, `context_text`, `upload_context`, `upload_document_id`, `created_at`
+
+### uploaded_documents
+
+Hochgeladene PDFs, damit sie im Archiv abrufbar bleiben. Einträge aus der Zeit vor Migration 019 haben nur den ausgelesenen Text (`upload_context`). PDFs, zu denen es nach 7 Tagen weder gespeicherte Fragen noch ein Foliendeck gibt, löscht der nächste Upload.
+
+**Hauptfelder:** `id`, `user_id`, `filename`, `content` (bis 20 MB), `created_at`
 
 ### prompt_templates
 
@@ -237,7 +252,7 @@ Temporärer Speicher für Folien während des Generierungsprozesses. Jede Zeile 
 
 `bullets` ist ein JSONB-Array aus Strings (z. B. `["Erster Punkt", "Beispiel: ..."]`). Bei `SLIDES_OUTLINE`-Zeilen ist `bullets` typischerweise `NULL`, da die Outline-Stage nur Titel, Folientyp und Layout erzeugt.
 
-`layout` legt die Darstellung einer Inhaltsfolie fest: `objectives`, `bullets`, `definition`, `comparison`, `process`, `example` oder `question`. `NULL` steht für Titel- und Abschlussfolien, Fließtext-Folien und Decks aus der Zeit vor Migration 016. `columns` enthält die Spalten eines Vergleichs (`[{"heading": "...", "points": ["..."]}]`), `notes` die Sprechernotizen.
+`layout` legt die Darstellung einer Inhaltsfolie fest: `objectives`, `bullets`, `definition`, `comparison`, `process`, `example`, `question` oder `code` (Quelltext in `body_text`). `NULL` steht für Titel- und Abschlussfolien, Fließtext-Folien und Decks aus der Zeit vor Migration 016. `columns` enthält die Spalten eines Vergleichs (`[{"heading": "...", "points": ["..."]}]`), `notes` die Sprechernotizen.
 
 **Wichtig:** Diese Tabelle enthält Zwischendaten. Nach dem Finalisieren eines Decks werden die Folien nach `slides` übertragen.
 
@@ -299,6 +314,7 @@ Gebräuchliche Variablen: `{{topic}}`, `{{count}}`, `{{types}}`, `{{difficulty_d
 - **SLIDES_OUTLINE** (`de` / `en`): Erstellt die Gliederung einer Präsentation (Titel, Position, Folientyp, Layout und Gedanke pro Folie)
 - **SLIDES_CONTENT** (`de` / `en`): Erzeugt Folieninhalte und Sprechernotizen auf Basis der Outline, passend zum Layout; mind. 30 % der Inhaltsfolien mit Beispiel
 - **SLIDES_IMPROVE** (`de` / `en`): Prüft Folien fachlich, sprachlich und didaktisch, ohne Folienanzahl, Reihenfolge, Folientyp oder Layout zu verändern
+- **SLIDES_REVISE** (`de` / `en`): Schreibt eine neue Fassung einer einzelnen Folie, auf Wunsch nach einer Anmerkung (`{{instruction}}`)
 
 Gebräuchliche Variablen: `{{topic}}`, `{{slide_count}}`, `{{language}}`, `{{outline_data}}`, `{{slides_raw}}`, optional `{{context_text}}` / `{{upload_context}}`.
 

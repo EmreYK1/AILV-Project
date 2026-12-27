@@ -52,7 +52,7 @@ def validate_slide_outline(data, expected_count: int, content_mode: str = DEFAUL
     allowed_layouts = () if content_mode == "freetext" else get_args(SlideLayout)
     for i, item in enumerate(data):
         layout = item.get("layout")
-        if layout is None:
+        if layout in (None, "null"):
             continue
         if item["slide_type"] != "content" or layout not in allowed_layouts:
             raise SlideOutlineValidationError(

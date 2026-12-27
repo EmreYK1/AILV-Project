@@ -51,6 +51,7 @@ export interface UploadPdfResponse {
   filename: string;
   char_count: number;
   extracted_text: string;
+  document_id?: string | null;
 }
 
 // Archive Types
@@ -77,6 +78,7 @@ export interface ArchiveQuestionsResponse {
   request_id: string;  // UUID
   topic: string;
   language: string;
+  document_name?: string | null;
   questions: GeneratedQuestion[];
 }
 

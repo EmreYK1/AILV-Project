@@ -405,6 +405,31 @@
   background: var(--color-bg-secondary);
 }
 
+.source-document {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.archive-question-courses .source-document {
+  margin-right: auto;
+}
+
+.source-document__button {
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.source-document__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .archive-question-courses-editor {
   display: flex;
   flex-direction: column;

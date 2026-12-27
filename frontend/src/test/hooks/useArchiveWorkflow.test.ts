@@ -48,6 +48,20 @@ describe('useArchiveWorkflow Hook', () => {
     expect(result.current.topicsError).toBeNull();
   });
 
+  it('kennt den Namen der Unterlage nur für die geöffnete Sammlung', async () => {
+    (questionsApi.getArchiveQuestions as any).mockImplementation(async (id: string) => ({
+      request_id: id, topic: 'Datenbanken', language: 'de', questions: [mockQuestion],
+      document_name: id === 'req-1' ? 'skript.pdf' : null,
+    }));
+    const { result } = renderHook(() => useArchiveWorkflow());
+
+    act(() => result.current.handleTopicSelect('req-1'));
+    await waitFor(() => expect(result.current.documentName).toBe('skript.pdf'));
+
+    act(() => result.current.handleTopicSelect('req-2'));
+    await waitFor(() => expect(result.current.documentName).toBeNull());
+  });
+
   it('setzt topicsError, wenn das Laden der Themen fehlschlägt', async () => {
     (questionsApi.getArchiveTopics as any).mockRejectedValue(new Error('Netzwerkfehler'));
 

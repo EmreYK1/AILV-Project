@@ -78,6 +78,12 @@ export async function exportEditedQuestions(
   triggerBlobDownload(blob, EDITED_EXPORT_FILENAMES[format]);
 }
 
+// Das zur Generierung hochgeladene PDF, für Fragen und Folien
+export async function downloadSourceDocument(requestId: string, name: string): Promise<void> {
+  const blob = await fetchExport(`${API_BASE_URL}/api/archive/${requestId}/document`);
+  triggerBlobDownload(blob, name);
+}
+
 // PDF-Export für einen archivierten Eintrag (nutzt request_id statt job_id)
 export async function exportArchiveAsPdf(requestId: string): Promise<void> {
   const url = `${API_BASE_URL}/api/archive/${requestId}/export/pdf`;

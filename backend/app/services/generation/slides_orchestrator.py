@@ -79,6 +79,7 @@ async def generate_slides(
         count=1,
         context_text=req.context_text,
         upload_context=req.upload_context,
+        upload_document_id=req.upload_document_id,
     )
     db_req = persistence.create_or_load_request(
         db,

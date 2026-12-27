@@ -33,6 +33,7 @@ export interface SlidesFormValues {
   contentMode: ContentMode;
   contextText: string;
   uploadContext: string;
+  uploadDocumentId?: string;
   courseIds: string[];
   // KI-Auswahl (SCRUM-71), gleiche Regeln wie im Fragenformular.
   provider: GenerationProvider;
@@ -64,6 +65,7 @@ const toApiRequest = (
     contentMode: values.contentMode,
     ...(trimmedContext ? { contextText: trimmedContext } : {}),
     ...(values.uploadContext ? { uploadContext: values.uploadContext } : {}),
+    ...(values.uploadDocumentId ? { uploadDocumentId: values.uploadDocumentId } : {}),
     ...(customPrompts ? { customPrompts } : {}),
     provider: values.provider,
     ...(values.model ? { model: values.model } : {}),
@@ -100,7 +102,7 @@ export interface UseSlidesGenerateFormReturn {
     event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => void;
   handleSubmit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
-  setUploadContext: (value: string | undefined) => void;
+  setUploadContext: (value: string | undefined, documentId?: string) => void;
   courseIds: string[]; // Auswahl für das Speichern; kommt aus dem Job und übersteht damit das Neuladen
   setCourseIds: (courseIds: string[]) => void;
   regenerate: () => Promise<void>;
@@ -182,8 +184,9 @@ export function useSlidesGenerateForm(
   };
 
   // Wird von der PdfUpload-Komponente aufgerufen, sobald der Text extrahiert ist.
-  const setUploadContext = (value: string | undefined) => {
+  const setUploadContext = (value: string | undefined, documentId?: string) => {
     base.setFieldValue('uploadContext', value ?? '');
+    base.setFieldValue('uploadDocumentId', documentId);
   };
 
   // Nutzt dieselben Formularwerte wie der letzte Submit, ohne das Formular zu leeren.

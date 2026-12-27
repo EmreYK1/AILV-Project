@@ -2,7 +2,7 @@
 # Pydantic-Modelle für das Archiv finalisierter Fragen
 
 from uuid import UUID
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from typing import Annotated, List, Literal, Optional
 from datetime import datetime
 
@@ -10,6 +10,13 @@ from .finalization_models import FinalQuestion
 from .generate_models import MAX_QUESTION_COUNT, GeneratedQuestion
 
 MAX_INSTRUCTION_LENGTH = 2_000
+
+
+def _blank_to_none(text: str | None) -> str | None:
+    return (text or "").strip() or None
+
+
+Instruction = Annotated[str | None, Field(max_length=MAX_INSTRUCTION_LENGTH), AfterValidator(_blank_to_none)]
 
 
 def _ensure_unique(ids: list[UUID]) -> list[UUID]:
@@ -48,6 +55,7 @@ class ArchiveQuestionsResponse(BaseModel):
     request_id: UUID
     topic: str
     language: str
+    document_name: str | None = None  # hochgeladenes PDF, falls gespeichert
     questions: List[GeneratedQuestion] = Field(default_factory=list)
 
 
@@ -92,12 +100,7 @@ class ArchiveQuestionSelection(BaseModel):
 
 class RegenerateQuestionsRequest(ArchiveQuestionSelection):
     question_ids: IdSelection = Field(max_length=MAX_QUESTION_COUNT)
-    instruction: Optional[str] = Field(default=None, max_length=MAX_INSTRUCTION_LENGTH)
-
-    @field_validator("instruction")
-    @classmethod
-    def blank_instruction_is_none(cls, instruction: Optional[str]) -> Optional[str]:
-        return (instruction or "").strip() or None
+    instruction: Instruction = None
 
 
 class DeleteArchiveQuestionsResponse(BaseModel):

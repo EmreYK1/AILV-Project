@@ -10,6 +10,7 @@ export interface SlidesGenerateRequest {
   contentMode: ContentMode;
   contextText?: string;
   uploadContext?: string;
+  uploadDocumentId?: string;
   customPrompts?: Record<string, string>;
   // KI-Auswahl (SCRUM-71). Ohne Angabe nutzt das Backend OpenAI mit dem Standardmodell.
   provider?: GenerationProvider;
@@ -29,7 +30,8 @@ export type SlideLayout =
   | 'comparison'
   | 'process'
   | 'example'
-  | 'question';
+  | 'question'
+  | 'code';
 
 export interface SlideColumn {
   heading: string;
@@ -94,6 +96,7 @@ export interface DeckDetailResponse {
   name: string;
   created_at: string | null;
   course_ids?: string[];
+  document_name?: string | null;
   slides: DeckSlideItem[];
 }
 

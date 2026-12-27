@@ -13,7 +13,7 @@ MAX_SLIDE_COUNT = 50
 
 # Darstellung einer Inhaltsfolie. Ohne Layout (Freitext, ältere Decks) stehen dort Stichpunkte oder Fließtext.
 SlideLayout = Literal[
-    "objectives", "bullets", "definition", "comparison", "process", "example", "question",
+    "objectives", "bullets", "definition", "comparison", "process", "example", "question", "code",
 ]
 
 # Regeln des Freitext-Modus: gemeinsame Quelle fuer Prompts und Validatoren.
@@ -32,6 +32,7 @@ class SlidesGenerateRequest(BaseModel):
     language: Language = Field(Language.de, description="Sprache (ISO-Code), z.B. 'de' oder 'en'")
     context_text: Optional[str] = None
     upload_context: Optional[str] = None
+    upload_document_id: UUID | None = None
     custom_prompts: Optional[CustomPrompts] = None
 
 class SlideOutlineItem(BaseModel):

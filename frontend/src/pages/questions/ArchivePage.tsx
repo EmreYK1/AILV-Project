@@ -34,6 +34,7 @@ export const ArchivePage: React.FC = () => {
     setSearchTerm,
     selectedRequestId,
     selectedTopic,
+    documentName,
     archivedQuestions = [],
     isLoadingQuestions,
     questionsError,
@@ -163,6 +164,7 @@ export const ArchivePage: React.FC = () => {
           key={selectedRequestId}
           selectedRequestId={selectedRequestId}
           selectedTopic={selectedTopic}
+          documentName={documentName}
           archivedQuestions={filteredArchivedQuestions}
           isLoadingQuestions={isLoadingQuestions}
           questionsError={questionsError}

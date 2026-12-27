@@ -177,6 +177,22 @@ def test_slides_outline_uses_notes_and_materials(lang):
     assert "ATP speichert Energie." in text
 
 
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize(("slide_type", "layout", "mode"), [
+    ("content", "process", "bullets"), ("content", None, "bullets"), ("content", None, "freetext"), ("title", None, "bullets"),
+])
+@pytest.mark.parametrize("instruction", [None, "Bitte kürzer"])
+def test_slides_revise_template_renders_note_slide_and_neighbours(lang, slide_type, layout, mode, instruction):
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_REVISE", lang)], {
+        **_BASE, "language": lang, "content_mode": mode, "slide_type": slide_type, "layout": layout,
+        "instruction": instruction, "slide_raw": '{"title": "Indizes"}', "other_slides": '{"title": "B-Bäume"}',
+    })
+    assert '{"title": "Indizes"}' in text
+    assert '{"title": "B-Bäume"}' in text
+    assert ("Bitte kürzer" in text) == (instruction is not None)
+    assert ('"process"' in text) == (mode == "bullets")
+
+
 def test_custom_prompt_without_content_mode_still_renders():
     ctx = {**_BASE, "content_mode": "bullets"}
     assert fill_custom_prompt("Thema {{ topic }}: {{ outline_data }}", ctx) == "Thema Photosynthese: []"

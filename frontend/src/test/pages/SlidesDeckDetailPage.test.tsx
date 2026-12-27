@@ -12,6 +12,7 @@ vi.mock('../../hooks/slides/useDeckDetail', () => ({ useDeckDetail: vi.fn() }));
 vi.mock('../../services/coursesApi', () => ({ listCourses: vi.fn() }));
 vi.mock('../../services/slidesApi', () => ({
   getDeck: vi.fn(), updateDeck: vi.fn(), deleteDeck: vi.fn(), setDeckCourses: vi.fn(),
+  regenerateSlide: vi.fn(),
 }));
 
 function renderDeckPage() {
@@ -22,7 +23,7 @@ function renderDeckPage() {
     ],
     { initialEntries: ['/slides/archive/deck-1'] },
   );
-  render(<RouterProvider router={router} />);
+  return render(<RouterProvider router={router} />);
 }
 
 describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
@@ -43,6 +44,18 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
       handleDeleteConfirm: vi.fn(), handleUpdateDeck: vi.fn(), handleUpdateCourses,
       handleBack: vi.fn(),
     });
+  });
+
+  it('bietet die Unterlage nur an, wenn das PDF gespeichert ist', () => {
+    const { unmount } = renderDeckPage();
+    expect(screen.queryByRole('button', { name: /^Unterlage/ })).not.toBeInTheDocument();
+    unmount();
+
+    (slidesHook.useDeckDetail as any).mockReturnValue({
+      ...slidesHook.useDeckDetail('deck-1'), deck: { ...deck, document_name: 'skript.pdf' },
+    });
+    renderDeckPage();
+    expect(screen.getByRole('button', { name: 'Unterlage skript.pdf herunterladen' })).toBeInTheDocument();
   });
 
   it('zeigt die Zuordnung und speichert eine geänderte Auswahl', async () => {
@@ -100,6 +113,27 @@ describe('SlidesDeckDetailPage – ungespeicherte Änderungen', () => {
     vi.mocked(coursesApi.listCourses).mockResolvedValue([]);
     vi.mocked(slidesApi.getDeck).mockResolvedValue(deck);
     vi.mocked(slidesApi.updateDeck).mockResolvedValue({ ...deck, slides: [{ ...slide, body_text: 'Neuer Text' }] });
+  });
+
+  it('speichert eine neu generierte Folie erst mit dem Deck', async () => {
+    vi.mocked(slidesApi.regenerateSlide).mockResolvedValue({
+      position: 1, slide_type: 'content', title: 'Neue Fassung', bullets: [], body_text: 'Neuer Text', examples: [],
+    });
+    renderDeckPage();
+    expect(await screen.findByRole('button', { name: 'Folien bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Folie neu generieren' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Folien bearbeiten' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Folie neu generieren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Neu generieren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }));
+
+    expect(screen.getByLabelText('Folientitel')).toHaveValue('Neue Fassung');
+    expect(slidesApi.updateDeck).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    await waitFor(() => expect(slidesApi.updateDeck).toHaveBeenCalledWith(
+      'deck-1', [expect.objectContaining({ title: 'Neue Fassung' })],
+    ));
   });
 
   async function openEditedDeck() {

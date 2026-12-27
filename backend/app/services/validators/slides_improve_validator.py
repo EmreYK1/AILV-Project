@@ -1,6 +1,7 @@
 from ...core.exceptions import SlidesImproveValidationError
 from ...models.slides_models import DEFAULT_CONTENT_MODE
-from .slides_content_validator import _word_count, validate_slide_fields
+from ..slide_text import count_words
+from .slides_content_validator import validate_slide_fields
 
 FREETEXT_MIN_LENGTH_RATIO = 0.6
 FREETEXT_MAX_LENGTH_RATIO = 1.4
@@ -74,8 +75,8 @@ def validate_slides_improve(
 
         old_body = old_item.get("body_text")
         if freetext and new_item["slide_type"] == "content" and isinstance(old_body, str):
-            old_words = _word_count(old_body)
-            new_words = _word_count(new_item["body_text"])
+            old_words = count_words(old_body)
+            new_words = count_words(new_item["body_text"])
             if new_words < old_words * FREETEXT_MIN_LENGTH_RATIO:
                 raise SlidesImproveValidationError(
                     f"Item {i}: 'body_text' was shortened too much "

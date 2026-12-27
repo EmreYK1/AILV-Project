@@ -38,6 +38,7 @@ Vor der Generierung kann der Nutzer optional eine PDF-Datei als Wissensquelle ho
 2. Das Backend prüft Dateigröße und Magic Bytes (`%PDF`). nginx lässt dafür in Produktion bis zu 21 MB durch. Verschlüsselte PDFs werden abgelehnt.
 3. PyMuPDF extrahiert den Rohtext seitenweise. Enthält das PDF mehr als 50.000 Zeichen, wird es abgelehnt (`upload_text_too_long`), damit kein Teil der Unterlage unbemerkt fehlt.
 4. Das Frontend erhält den extrahierten Text zurück und bindet ihn als `upload_context` in den nachfolgenden Generierungsrequest ein.
+5. Das PDF selbst steht in `uploaded_documents` und wird über `upload_document_id` mit dem Auftrag verknüpft. Im Fragen- und Folienarchiv lässt es sich damit wieder herunterladen. PDFs, aus denen nach 7 Tagen keine gespeicherten Fragen oder Folien entstanden sind, löscht der nächste Upload.
 
 ### Generierungsjobs
 
@@ -98,9 +99,11 @@ Fragen im Archiv lassen sich neu generieren. Dafür läuft statt der drei Stages
 
 1. **SLIDES_OUTLINE-Stage:** Erstellt die Gliederung der Präsentation – legt Folientitel, Position und Folientyp (`title`, `content`, `closing`) für jede Folie fest, dazu den Gedanken der Folie (`focus`) und im Stichpunkt-Modus ihre Darstellung (`layout`). Hinweise und Unterlagen fließen schon hier ein. Validiert werden Folienanzahl, Typen und Layouts.
 
-2. **SLIDES_CONTENT-Stage:** Erzeugt auf Basis der Outline vollständige Folieninhalte und Sprechernotizen. Welche Felder eine Folie füllt, bestimmt ihr Layout (Lernziele, Stichpunkte, Definition, Vergleich, Ablauf, Beispiel, Verständnisfrage); die Regeln stehen in `LAYOUT_RULES` (`slides_content_validator.py`). Mindestens 30 % der Inhaltsfolien enthalten ein konkretes Beispiel, Lernziele und Verständnisfragen zählen dabei nicht mit.
+2. **SLIDES_CONTENT-Stage:** Erzeugt auf Basis der Outline vollständige Folieninhalte und Sprechernotizen. Welche Felder eine Folie füllt, bestimmt ihr Layout (Lernziele, Stichpunkte, Definition, Vergleich, Ablauf, Beispiel, Verständnisfrage, Code); die Regeln stehen in `LAYOUT_RULES` (`slides_content_validator.py`). Formeln schreibt die KI in LaTeX zwischen Dollarzeichen: Der Browser zeigt sie mit KaTeX (`FormattedText.tsx`), der PPTX-Export als bearbeitbare Formel (`formula_omml.py`). Lässt sich eine Formel nicht umwandeln, erscheint ihr Text. Mindestens 30 % der Inhaltsfolien enthalten ein konkretes Beispiel, Lernziele und Verständnisfragen zählen dabei nicht mit.
 
 3. **SLIDES_IMPROVE-Stage:** Prüft Folien fachlich, sprachlich und didaktisch. Folienanzahl, Reihenfolge, Folientyp und Layout werden dabei nicht verändert.
+
+Beim Bearbeiten eines Decks lässt sich eine einzelne Folie neu generieren. Dafür läuft nur **SLIDES_REVISE**: Die KI bekommt die Folie, die übrigen Folien ohne Notizen, die Unterlagen und auf Wunsch eine Anmerkung. Der Vorschlag wird nicht gespeichert, sondern geht direkt an den Browser. Erst das Speichern des Decks übernimmt ihn.
 
 ## 5. Validierung & Fehlerbehandlung
 

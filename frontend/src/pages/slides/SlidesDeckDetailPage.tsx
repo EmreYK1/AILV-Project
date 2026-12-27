@@ -4,8 +4,9 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import type { DeckSlideItem, SlideDraft } from '../../types/slides';
 import type { Course } from '../../types/courses';
 import { CoursePicker } from '../../components/courses';
+import { RegenerateSlideDialog } from '../../components/slides/RegenerateSlideDialog';
 import { SlidesPreview } from '../../components/slides/SlidesPreview';
-import { ErrorBanner, ConfirmDialog, Modal, RenameDialog, SlidesExportDropdownButton } from '../../components/shared';
+import { ErrorBanner, ConfirmDialog, Modal, RenameDialog, SlidesExportDropdownButton, SourceDocumentButton } from '../../components/shared';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { useDeckDetail } from '../../hooks/slides/useDeckDetail';
 import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
@@ -35,6 +36,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
   const [isEditingCourses, setIsEditingCourses] = useState(false);
   const [isSavingCourses, setIsSavingCourses] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [regenerateIndex, setRegenerateIndex] = useState<number | null>(null);
   const [courseError, setCourseError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -165,6 +167,9 @@ export const SlidesDeckDetailPage: React.FC = () => {
             <strong>Lehrveranstaltungen:</strong>{' '}
             {(deck.course_ids ?? []).length ? (deck.course_ids ?? []).map((id) => <span key={id} className="archive-course-chip">{courses.find((course) => course.id === id)?.name ?? 'Unbekannte LV'}</span>) : <span className="archive-course-chip archive-course-chip--general">Allgemein</span>}
           </div>
+          {deck.request_id && deck.document_name && (
+            <SourceDocumentButton requestId={deck.request_id} name={deck.document_name} />
+          )}
           {!isEditingCourses ? <button type="button" className="secondary-button archive-question-courses-edit" onClick={() => { setCourseDraft(deck.course_ids ?? []); setCourseError(null); setIsEditingCourses(true); }}>LV-Zuordnung ändern</button> : <div className="archive-question-courses-editor">
             <fieldset disabled={isSavingCourses}>
               <legend>Lehrveranstaltungen auswählen</legend>
@@ -187,6 +192,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
           slides={editedSlides}
           isEditing={isEditing}
           onSlideChange={handleSlideChange}
+          onRegenerate={isEditing ? setRegenerateIndex : undefined}
         />
 
         <ErrorBanner message={error} />
@@ -258,6 +264,17 @@ export const SlidesDeckDetailPage: React.FC = () => {
         </div>
       </Modal>
 
+      {deckId && regenerateIndex !== null && (
+        <RegenerateSlideDialog
+          deckId={deckId}
+          slide={editedSlides[regenerateIndex]}
+          onAccept={(slide) => {
+            handleSlideChange(regenerateIndex, slide);
+            setRegenerateIndex(null);
+          }}
+          onClose={() => setRegenerateIndex(null)}
+        />
+      )}
       {isRenaming && (
         <RenameDialog currentTitle={deck.name} onSave={handleRename} onClose={() => setIsRenaming(false)} />
       )}

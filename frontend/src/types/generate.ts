@@ -16,6 +16,7 @@ export interface GenerateRequestFormValues {
   difficultyDistribution: DifficultyDistribution;
   contextText?: string;
   uploadContext?: string;
+  uploadDocumentId?: string;
   customPrompts?: Record<string, string>;
   provider?: 'openai' | 'ollama';
   model?: string;

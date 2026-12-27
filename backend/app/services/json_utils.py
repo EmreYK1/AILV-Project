@@ -1,6 +1,7 @@
 import json
 import re
 from ..core.exceptions import ContentValidationError, LLMJSONError
+from .slide_text import FORMULA_PATTERN
 
 
 def safe_parse_json(raw: str):
@@ -24,6 +25,30 @@ def safe_parse_json(raw: str):
             detail=f"{e.msg} (line {e.lineno})",
             raw=text,
         )
+
+
+_JSON_ESCAPE = re.compile(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})?')
+# \n steht in einer Formel nur vor diesen Befehlen für den Backslash selbst, sonst ist es ein Zeilenumbruch.
+_LATEX_AFTER_N = re.compile(r"(?:u|eq?|abla|ot|eg|otin)(?![a-zA-Z])")
+
+
+def _escape_latex(formula: re.Match) -> str:
+    text = formula[0]
+
+    def fix(escape: re.Match) -> str:
+        char = escape[1]
+        is_command = char in ("b", "f", "r", "t") and text[escape.end():escape.end() + 1].isalpha()
+        if is_command or char == "n" and _LATEX_AFTER_N.match(text, escape.end()):
+            return "\\" + escape[0]
+        return escape[0]
+
+    return _JSON_ESCAPE.sub(fix, text)
+
+
+def parse_slides_json(raw: str):
+    """Wie safe_parse_json, repariert aber LaTeX, dessen Backslashes die KI nicht verdoppelt hat."""
+    text = FORMULA_PATTERN.sub(_escape_latex, raw or "")
+    return safe_parse_json(_JSON_ESCAPE.sub(lambda m: m[0] if m[1] else "\\\\", text))
 
 
 def parse_json_array(raw: str) -> list:

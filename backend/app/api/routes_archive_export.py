@@ -11,12 +11,26 @@ from ..core.auth_utils import get_current_user
 from ..db import get_db
 from ..models.sql_models import User, SlideDeck, GenerationRequest
 from ..persistence.archive_repo import get_archive_questions
+from ..services.context_upload.document_service import load_request_document
 from ..services.moodle_export_service import build_moodle_xml
 from ..services.pdf_export_service import build_questions_pdf, build_questions_pdf_exam
 from ..services.pptx_export_service import build_slides_pptx
 from .export_response import file_download
 
 router = APIRouter()
+
+
+# Hochgeladenes PDF, gilt für Fragen und Folien
+@router.get("/archive/{request_id}/document")
+def download_archive_document(
+    request_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    document = load_request_document(db, request_id, current_user.id)
+    name = document.filename
+    topic = name[:-4] if name.lower().endswith(".pdf") else name
+    return file_download(document.content, "application/pdf", topic, ".pdf")
 
 
 @router.get("/archive/{request_id}/export/pdf")

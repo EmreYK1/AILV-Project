@@ -295,6 +295,7 @@ async def run_slide_batches(
             count=1,
             context_text=req.context_text,
             upload_context=req.upload_context,
+            upload_document_id=req.upload_document_id,
         )
         db_req = create_generation_request_db(
             db, base_req, user_id=user_id,

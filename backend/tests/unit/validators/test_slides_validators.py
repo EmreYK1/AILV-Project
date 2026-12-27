@@ -474,7 +474,7 @@ def _layout_slide(layout: str) -> dict:
         "bullets": ["Beschleunigt die Suche", "Kostet zusätzlichen Speicher", "Bremst jeden Schreibzugriff"],
         "body_text": None, "columns": [], "notes": "Wort " * 60,
     }
-    if layout in ("definition", "example", "question"):
+    if layout in ("definition", "example", "question", "code"):
         slide["body_text"] = "Ein Index ist eine sortierte Hilfsstruktur."
     if layout == "comparison":
         slide["bullets"] = []
@@ -487,7 +487,7 @@ def _layout_outline(layout: str) -> list[dict]:
 
 
 @pytest.mark.parametrize("layout", [
-    "objectives", "bullets", "definition", "comparison", "process", "example", "question",
+    "objectives", "bullets", "definition", "comparison", "process", "example", "question", "code",
 ])
 def test_every_layout_is_accepted_by_both_stages(layout):
     slide = _layout_slide(layout)
@@ -504,6 +504,9 @@ def test_every_layout_is_accepted_by_both_stages(layout):
     ("definition", {"body_text": None}, "body_text"),
     ("definition", {"body_text": "Wort " * 61}, "max. 60"),
     ("question", {"body_text": "TODO"}, "placeholder"),
+    ("code", {"body_text": "```sql\nSELECT 1\n```"}, "without ```"),
+    ("code", {"body_text": "SELECT 1\n" * 16}, "at most 15 lines"),
+    ("code", {"body_text": "x" * 81}, "80 characters"),
     ("comparison", {"columns": []}, "2 or 3"),
     ("comparison", {"columns": [{"heading": "A", "points": _POINTS}, "B"]}, "must be an object"),
     ("comparison", {"columns": [{"heading": " ", "points": _POINTS}] * 2}, "heading"),
@@ -531,6 +534,12 @@ def test_opening_problem_needs_no_bullets():
     slide = {**_layout_slide("example"), "bullets": [], "examples": []}
     validate_slides_content([slide], _layout_outline("example"))
     validate_slides_improve([slide], [{**slide, "layout": "example"}])
+
+
+def test_long_formula_does_not_exceed_the_word_limit():
+    formula = r"$P(K \mid T) = \frac{0{,}01 \cdot 0{,}99}{0{,}01 \cdot 0{,}99 + 0{,}99 \cdot 0{,}02 + 0 + 0 + 0 + 0} \approx 0{,}333$"
+    slide = {**_layout_slide("process"), "bullets": [formula] * 3}
+    validate_slides_content([slide], _layout_outline("process"))
 
 
 def test_worked_example_counts_as_example():

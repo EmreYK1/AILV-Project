@@ -5,6 +5,7 @@ export { DocumentThumb } from './DocumentThumb';
 export { FormSection } from './FormSection';
 export { ErrorBoundary } from './ErrorBoundary';
 export { PdfUpload } from './PdfUpload';
+export { SourceDocumentButton } from './SourceDocumentButton';
 export { ConfirmDialog } from './ConfirmDialog';
 export { Modal } from './Modal';
 export { RenameDialog } from './RenameDialog';

@@ -7,6 +7,7 @@ from ...models.slides_models import (
     FREETEXT_MAX_WORDS,
     FREETEXT_MIN_WORDS,
 )
+from ..slide_text import count_words
 
 PLACEHOLDER_STRINGS = {"...", "placeholder", "tbd", "todo", "lorem ipsum"}
 
@@ -15,6 +16,8 @@ MAX_BULLET_WORDS = 18
 MAX_TEXT_WORDS = 60
 MIN_NOTES_WORDS = 20
 MAX_NOTES_WORDS = 250
+MAX_CODE_LINES = 15
+MAX_CODE_LINE_LENGTH = 80
 EXAMPLE_RATIO = 0.30
 LAYOUTS_WITHOUT_EXAMPLES = ("objectives", "question")
 
@@ -39,11 +42,8 @@ LAYOUT_RULES = {
     "process":    LayoutRule(3, 6),
     "example":    LayoutRule(0, 5, has_text=True),
     "question":   LayoutRule(0, 5, has_text=True),
+    "code":       LayoutRule(1, 4, has_text=True),
 }
-
-
-def _word_count(text: str) -> int:
-    return len(text.strip().split())
 
 
 def validate_freetext_body(
@@ -61,7 +61,7 @@ def validate_freetext_body(
         raise error_cls(
             f"Slide at position {position}: 'body_text' looks like a placeholder: '{body_text}'."
         )
-    words = _word_count(body_text)
+    words = count_words(body_text)
     if words < FREETEXT_MIN_WORDS:
         raise error_cls(
             f"Slide at position {position}: 'body_text' has only {words} word(s) "
@@ -105,10 +105,19 @@ def _validate_columns(columns: object, position: int, error_cls: type[Exception]
             )
 
 
+def _validate_code(code: str, position: int, error_cls: type[Exception]) -> None:
+    lines = code.strip("\n").split("\n")
+    if "```" in code or len(lines) > MAX_CODE_LINES or max(map(len, lines)) > MAX_CODE_LINE_LENGTH:
+        raise error_cls(
+            f"Slide at position {position}: 'body_text' must be plain source code without ``` and with at most "
+            f"{MAX_CODE_LINES} lines of {MAX_CODE_LINE_LENGTH} characters."
+        )
+
+
 def _validate_notes(notes: object, position: int, required: bool, error_cls: type[Exception]) -> None:
     if notes is None and not required:
         return
-    words = _word_count(notes) if isinstance(notes, str) else 0
+    words = count_words(notes) if isinstance(notes, str) else 0
     if not MIN_NOTES_WORDS <= words <= MAX_NOTES_WORDS:
         raise error_cls(
             f"Slide at position {position}: 'notes' must contain speaker notes of "
@@ -142,8 +151,10 @@ def validate_slide_fields(
             )
         if rule.has_text:
             _validate_text_list([item.get("body_text")], "body_text", position, error_cls)
-            words = _word_count(item["body_text"])
-            if words > MAX_TEXT_WORDS:
+            words = count_words(item["body_text"])
+            if layout == "code":
+                _validate_code(item["body_text"], position, error_cls)
+            elif words > MAX_TEXT_WORDS:
                 raise error_cls(
                     f"Slide at position {position}: 'body_text' has {words} words "
                     f"(max. {MAX_TEXT_WORDS}). Move details into 'notes'."
@@ -156,7 +167,7 @@ def validate_slide_fields(
         # Antwortmöglichkeiten einer Verständnisfrage dürfen einzelne Wörter sein.
         min_words = 1 if layout == "question" else MIN_BULLET_WORDS
         for bullet in bullets:
-            words = _word_count(bullet)
+            words = count_words(bullet)
             if not min_words <= words <= MAX_BULLET_WORDS:
                 raise error_cls(
                     f"Slide at position {position}: bullet has {words} word(s), allowed are "
@@ -226,7 +237,7 @@ def validate_slides_content(
 
         if item["slide_type"] == "content" and layout not in LAYOUTS_WITHOUT_EXAMPLES:
             content_slide_count += 1
-            if item.get("examples") or layout == "example":
+            if item.get("examples") or layout in ("example", "code"):
                 content_slides_with_example += 1
 
     if content_slide_count > 0:

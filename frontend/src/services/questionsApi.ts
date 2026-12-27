@@ -63,6 +63,10 @@ export async function generateQuestions(
       ? { upload_context: formValues.uploadContext }
       : {}),
 
+    ...(formValues.uploadDocumentId
+      ? { upload_document_id: formValues.uploadDocumentId }
+      : {}),
+
     ...(formValues.customPrompts
       ? { custom_prompts: formValues.customPrompts }
       : {}),

@@ -20,10 +20,12 @@ function pdfOfSize(size: number): File {
 
 function Form() {
   const [text, setText] = useState<string | undefined>('');
+  const [documentId, setDocumentId] = useState<string>();
   return (
     <>
-      <PdfUpload extractedText={text} onExtractedText={setText} />
+      <PdfUpload extractedText={text} onExtractedText={(value, id) => { setText(value); setDocumentId(id); }} />
       <output data-testid="context">{text}</output>
+      <output data-testid="document">{documentId}</output>
     </>
   );
 }
@@ -31,7 +33,7 @@ function Form() {
 describe('PdfUpload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(uploadPdf).mockResolvedValue({ filename: 'skript.pdf', char_count: 11, extracted_text: 'Inhalt' });
+    vi.mocked(uploadPdf).mockResolvedValue({ filename: 'skript.pdf', char_count: 11, extracted_text: 'Inhalt', document_id: 'doc-1' });
     render(<Form />);
   });
 
@@ -43,10 +45,12 @@ describe('PdfUpload', () => {
     upload(pdf);
     expect(await screen.findByText('skript.pdf')).toBeInTheDocument();
     expect(screen.getByTestId('context')).toHaveTextContent('Inhalt');
+    expect(screen.getByTestId('document')).toHaveTextContent('doc-1');
 
     fireEvent.click(screen.getByRole('button', { name: 'PDF entfernen' }));
     expect(zone()).toHaveTextContent('PDF hierher ziehen oder klicken');
     expect(screen.getByTestId('context')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('document')).toBeEmptyDOMElement();
     expect(input().value).toBe('');
 
     upload(pdf);
