@@ -2,6 +2,7 @@
 // Darstellung des Folien-Generierungsformulars. Logik: useSlidesGenerateForm.
 
 import React from 'react';
+import { MAX_SLIDE_COUNT, MIN_SLIDE_COUNT } from '../../constants/formConstants';
 import type { UseSlidesGenerateFormReturn } from '../../hooks/slides/useSlidesGenerateForm';
 import { focusFirstInvalidField } from '../../utils/focusUtils';
 import { AiModelSelect, ErrorBanner, FormSection, PdfUpload } from '../shared';
@@ -152,7 +153,7 @@ export const SlidesGenerateForm: React.FC<SlidesGenerateFormProps> = ({ form, se
                   {errors.slideCount}
                 </p>
               ) : (
-                <p id="slides-slide-count-hint" className="form-helper">5 bis 30</p>
+                <p id="slides-slide-count-hint" className="form-helper">{MIN_SLIDE_COUNT} bis {MAX_SLIDE_COUNT}</p>
               )}
             </div>
 

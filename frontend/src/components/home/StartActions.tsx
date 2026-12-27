@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, FilePlus2, Presentation } from 'lucide-react';
+import { MAX_SLIDE_COUNT, MIN_SLIDE_COUNT } from '../../constants/formConstants';
 
 export function StartActions() {
   return (
@@ -19,7 +20,7 @@ export function StartActions() {
         <span>
           <span className="home-action-title">Folien generieren</span>
           <span className="home-action-description">
-            5 bis 30 Folien, als PowerPoint exportierbar
+            {MIN_SLIDE_COUNT} bis {MAX_SLIDE_COUNT} Folien, als PowerPoint exportierbar
           </span>
         </span>
         <ChevronRight aria-hidden="true" />

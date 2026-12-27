@@ -34,9 +34,9 @@ Bevor ein Nutzer Inhalte generieren oder auf sein Archiv zugreifen kann, muss er
 
 Vor der Generierung kann der Nutzer optional eine PDF-Datei als Wissensquelle hochladen:
 
-1. Der Nutzer wählt eine PDF-Datei (max. 5 MB) und sendet sie an `POST /api/upload/pdf`.
-2. Das Backend prüft Dateigröße und Magic Bytes (`%PDF`). nginx lässt dafür in Produktion bis zu 6 MB durch. Verschlüsselte PDFs werden abgelehnt.
-3. PyMuPDF extrahiert den Rohtext seitenweise. Bei sehr langen Dokumenten wird der Text gekürzt, um das Token-Limit des LLM nicht zu überschreiten (`was_truncated`-Flag in der Response).
+1. Der Nutzer wählt eine PDF-Datei (max. 20 MB) und sendet sie an `POST /api/upload/pdf`.
+2. Das Backend prüft Dateigröße und Magic Bytes (`%PDF`). nginx lässt dafür in Produktion bis zu 21 MB durch. Verschlüsselte PDFs werden abgelehnt.
+3. PyMuPDF extrahiert den Rohtext seitenweise. Ab 50.000 Zeichen wird der Text gekürzt, um das Token-Limit des LLM nicht zu überschreiten (`was_truncated`-Flag in der Response).
 4. Das Frontend erhält den extrahierten Text zurück und bindet ihn als `upload_context` in den nachfolgenden Generierungsrequest ein.
 
 ### Generierungsjobs
@@ -90,7 +90,7 @@ Beide Generierungslinien – Fragen und Folien – folgen demselben Pipeline-Pri
 
 3. **IMPROVE-Stage:** Optimiert die Fragen aus der CONTENT-Stage sprachlich und didaktisch – verbessert Formulierungen, Präzision und Konsistenz, ohne die Kernstruktur (Typ, Schwierigkeit, korrekte Antwort) zu verändern.
 
-Ab 11 Fragen läuft die Generierung in mehreren Batches. Danach sucht die Stage **DEDUPLICATE** in einem Aufruf unter allen Fragen nach inhaltlich doppelten. **REPLACE_DUPLICATES** schreibt den Ersatz in Paketen von der Größe eines Batches.
+Ein Batch umfasst standardmäßig 30 Fragen (`QUESTION_BATCH_SIZE`). Größere Aufträge laufen in mehreren Batches. Danach sucht die Stage **DEDUPLICATE** in einem Aufruf unter allen Fragen nach inhaltlich doppelten. **REPLACE_DUPLICATES** schreibt den Ersatz in Paketen von der Größe eines Batches.
 
 ### Folien: SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE
 

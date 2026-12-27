@@ -8,7 +8,7 @@ from ..models.sql_models import User
 
 router = APIRouter(prefix="/upload", tags=["upload"])
 
-MAX_PDF_SIZE_MB = 5
+MAX_PDF_SIZE_MB = 20
 MAX_PDF_SIZE = MAX_PDF_SIZE_MB * 1024 * 1024
 PDF_MAGIC_BYTES = b"%PDF"
 

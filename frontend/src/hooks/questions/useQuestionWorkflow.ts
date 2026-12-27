@@ -1,7 +1,7 @@
 // src/hooks/questions/useQuestionWorkflow.ts
 // Daten-Workflow für Fragen-Generierung; Modal-State liegt auf der Page, nicht hier.
 
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import type { GenerateRequestFormValues } from '../../types/generate';
 import { generateQuestions, finalizeQuestions } from '../../services/questionsApi';
@@ -68,13 +68,13 @@ export function useQuestionWorkflow() {
   };
 
   // Aktualisiert einzelne Frage im Array (findet per ID)
-  const handleQuestionChange = (updatedQuestion: GeneratedQuestion) => {
+  const handleQuestionChange = useCallback((updatedQuestion: GeneratedQuestion) => {
     setQuestions((prevQuestions) =>
       prevQuestions.map((q) =>
         q.id === updatedQuestion.id ? updatedQuestion : q
       )
     );
-  };
+  }, []);
 
   // Sendet nur Änderungen ans Backend und finalisiert Fragen
   const handleFinalizeQuestions = async () => {

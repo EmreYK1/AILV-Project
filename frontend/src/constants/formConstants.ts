@@ -1,5 +1,11 @@
 import type { GenerateRequestFormValues, QuestionType } from '../types/generate';
 
+// Dieselben Grenzen wie im Backend (generate_models.py, slides_models.py, routes_upload.py).
+export const MAX_QUESTION_COUNT = 300;
+export const MIN_SLIDE_COUNT = 5;
+export const MAX_SLIDE_COUNT = 50;
+export const MAX_CONTEXT_TEXT_LENGTH = 50_000;
+export const MAX_PDF_SIZE_MB = 20;
 
 // Verfügbare Fragetypen für das Formular
 export const QUESTION_TYPE_OPTIONS: QuestionType[] = [

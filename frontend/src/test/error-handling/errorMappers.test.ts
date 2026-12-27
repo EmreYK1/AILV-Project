@@ -5,7 +5,7 @@ import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../e
 describe('errorMappers', () => {
   it('meldet 413 von nginx als überschrittene Dateigröße', () => {
     expect(getUserFriendlyMessage(new ApiError('Request Entity Too Large', 413))).toBe(
-      'Die Datei überschreitet die maximale Größe von 5 MB.',
+      'Die Datei überschreitet die maximale Größe von 20 MB.',
     );
   });
 

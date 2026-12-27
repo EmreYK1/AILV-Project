@@ -21,14 +21,14 @@ Die Einstufung richtet sich danach, wie schwer die Folgen eines Fehlers wären. 
 
 ### 2.1 Fragen- und Foliengenerierung
 
-Ein **Job** verwaltet einen vollständigen Generierungsauftrag, beispielsweise „Erstelle 25 Fragen“. Ein **Batch** ist eine Teilmenge dieses Auftrags. Das Backend verarbeitet höchstens zehn Fragen oder Folien pro Batch.
+Ein **Job** verwaltet einen vollständigen Generierungsauftrag, beispielsweise „Erstelle 70 Fragen“. Ein **Batch** ist eine Teilmenge dieses Auftrags. Das Backend verarbeitet standardmäßig höchstens 30 Fragen oder 15 Folien pro Batch.
 
 Die Generierung läuft folgendermaßen ab:
 
-1. **Anfrage prüfen:** `POST /api/generate` bzw. `POST /api/slides/generate` prüft den angemeldeten Benutzer und die Eingaben. Erlaubt sind 1 bis 50 Fragen bzw. 5 bis 30 Folien.
+1. **Anfrage prüfen:** `POST /api/generate` bzw. `POST /api/slides/generate` prüft den angemeldeten Benutzer und die Eingaben. Erlaubt sind 1 bis 300 Fragen bzw. 5 bis 50 Folien.
 2. **Job anlegen:** Das Backend speichert die Eingaben und legt einen Job mit dem Status `pending` an. Das Frontend erhält eine `job_id`, über die es den Fortschritt abfragen kann.
 3. **Verarbeitung starten:** Die Generierung läuft über FastAPI-`BackgroundTasks` im Hintergrund weiter. Der Job Runner öffnet eine Datenbanksession, prüft, ob der Benutzer bereits abgebrochen hat, und setzt den Status auf `running`.
-4. **Auftrag aufteilen:** Der Batch Runner teilt die gewünschte Anzahl auf. Aus 25 Fragen werden beispielsweise drei Batches mit 10, 10 und 5 Fragen. Die Batches werden nacheinander verarbeitet. Ein gemeinsamer `GenerationRequest` verbindet die Prompts und Entwürfe aller Batches über die `request_id`.
+4. **Auftrag aufteilen:** Der Batch Runner teilt die gewünschte Anzahl auf. Aus 70 Fragen werden beispielsweise drei Batches mit 30, 30 und 10 Fragen. Die Batches werden nacheinander verarbeitet. Ein gemeinsamer `GenerationRequest` verbindet die Prompts und Entwürfe aller Batches über die `request_id`.
 5. **Inhalte generieren:** Jeder Batch durchläuft drei Stufen:
 
    | Inhalt | Stufe 1 | Stufe 2 | Stufe 3 |
@@ -132,9 +132,9 @@ Die Exportdateien werden vollständig im Arbeitsspeicher erzeugt und anschließe
 - Moodle-XML: Fragetypen und richtige Antworten werden korrekt übertragen. Unbekannte Typen und MCQ ohne korrekte Antwortindizes werden derzeit übersprungen.
 - Alle Exporte: Berechtigungen, Dateinamen, fehlende Daten und gelöschte Generierungsaufträge werden geprüft.
 
-Beim **PDF-Upload** liest das Backend die gesamte Datei ein. Es prüft die PDF-Kennung `%PDF` und eine maximale Größe von 5 MiB. Verschlüsselte oder beschädigte Dateien werden abgelehnt.
+Beim **PDF-Upload** liest das Backend die gesamte Datei ein. Es prüft die PDF-Kennung `%PDF` und eine maximale Größe von 20 MiB. Verschlüsselte oder beschädigte Dateien werden abgelehnt.
 
-PyMuPDF extrahiert den Text. Das Backend bereinigt überflüssige Leerzeichen und Zeilenumbrüche und kürzt den Text bei Bedarf auf 5.000 Zeichen. Der Client erhält diesen Text zurück und kann ihn als `upload_context` bei einer Generierungsanfrage mitsenden. Erst dadurch wird er Teil des gespeicherten Auftrags und der LLM-Anfrage.
+PyMuPDF extrahiert den Text. Das Backend bereinigt überflüssige Leerzeichen und Zeilenumbrüche und kürzt den Text bei Bedarf auf 50.000 Zeichen. Der Client erhält diesen Text zurück und kann ihn als `upload_context` bei einer Generierungsanfrage mitsenden. Erst dadurch wird er Teil des gespeicherten Auftrags und der LLM-Anfrage.
 
 ### 2.6 Authentifizierung, Passwort-Reset und Benutzertrennung
 

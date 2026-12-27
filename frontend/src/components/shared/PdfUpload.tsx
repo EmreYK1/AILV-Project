@@ -2,6 +2,8 @@
 // Drag-and-Drop PDF-Upload Zone mit visuellem Feedback
 import React, { useEffect, useRef, useState } from 'react';
 import { usePdfUpload } from '../../hooks/shared/usePdfUpload';
+import { MAX_CONTEXT_TEXT_LENGTH, MAX_PDF_SIZE_MB } from '../../constants/formConstants';
+import { formatInteger } from '../../utils/evaluationFormat';
 import { ErrorBanner } from './ErrorBanner';
 
 interface PdfUploadProps {
@@ -68,7 +70,7 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
       <ErrorBanner message={error} />
       {wasTruncated && (
         <div className="warning-banner" role="status">
-          Der PDF-Text wurde auf 5.000 Zeichen gekürzt.
+          Der PDF-Text wurde auf {formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen gekürzt.
         </div>
       )}
 
@@ -125,7 +127,9 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
             <span className="pdf-drop-zone__text">PDF hierher ziehen oder klicken</span>
-            <span className="pdf-drop-zone__hint">Höchstens 5 MB. Übernommen werden bis zu 5.000 Zeichen.</span>
+            <span className="pdf-drop-zone__hint">
+              Höchstens {MAX_PDF_SIZE_MB} MB. Übernommen werden bis zu {formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen.
+            </span>
           </div>
         )}
       </button>

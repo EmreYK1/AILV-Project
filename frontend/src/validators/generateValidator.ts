@@ -1,5 +1,7 @@
 // src/validators/generateValidator.ts
+import { MAX_CONTEXT_TEXT_LENGTH, MAX_QUESTION_COUNT } from '../constants/formConstants';
 import type { GenerateRequestFormValues } from '../types/generate';
+import { formatInteger } from '../utils/evaluationFormat';
 
 // Addiert alle Schwierigkeitsgrade zusammen
 export const getDifficultyTotal = (values: GenerateRequestFormValues): number => {
@@ -56,12 +58,11 @@ export const validate = (values: GenerateRequestFormValues): ValidationErrors =>
     errors.types = 'Mindestens ein Fragetyp muss ausgewählt sein.';
   }
 
-  // Optionaler Kontext darf maximal 5000 Zeichen enthalten
-  if (values.contextText && values.contextText.length > 5000) {
-    errors.contextText = 'Der Kontexttext darf maximal 5.000 Zeichen enthalten.';
+  if (values.contextText && values.contextText.length > MAX_CONTEXT_TEXT_LENGTH) {
+    errors.contextText = `Der Kontexttext darf maximal ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen enthalten.`;
   }
 
-  // Anzahl Fragen: Minimum 1, Maximum 50, nur Ganzzahlen
+  // Anzahl Fragen: nur Ganzzahlen
   if (values.count === '') {
     errors.count = 'Die Anzahl der Fragen ist erforderlich.';
   } else {
@@ -70,8 +71,8 @@ export const validate = (values: GenerateRequestFormValues): ValidationErrors =>
       errors.count = 'Die Anzahl der Fragen muss eine Ganzzahl sein (keine Kommastellen).';
     } else if (count < 1) {
       errors.count = 'Die Anzahl der Fragen muss mindestens 1 betragen.';
-    } else if (count > 50) {
-      errors.count = 'Die Anzahl der Fragen darf maximal 50 betragen.';
+    } else if (count > MAX_QUESTION_COUNT) {
+      errors.count = `Die Anzahl der Fragen darf maximal ${MAX_QUESTION_COUNT} betragen.`;
     }
   }
 

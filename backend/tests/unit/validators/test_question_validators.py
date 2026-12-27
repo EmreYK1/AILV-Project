@@ -64,11 +64,11 @@ class TestGenerateRequestValidator:
         assert "extreme" in exc.value.detail
 
     def test_context_text_at_limit_passes(self):
-        self.v.validate(_req(context_text="x" * 5000))
+        self.v.validate(_req(context_text="x" * 50_000))
 
     def test_context_text_over_limit_raises(self):
         with pytest.raises(ContextTextTooLongError):
-            self.v.validate(_req(context_text="x" * 5001))
+            self.v.validate(_req(context_text="x" * 50_001))
 
     def test_invalid_custom_prompt_key_raises(self):
         with pytest.raises(TemplateRenderError):

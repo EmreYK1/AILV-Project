@@ -50,7 +50,7 @@ describe('ExtendCollectionDialog', () => {
     expect(screen.getByText(/offene Entwürfe.*verworfen/i)).toBeInTheDocument();
   });
 
-  it.each(['0', '51', ''])('deaktiviert Start bei ungültiger Anzahl "%s"', async (value) => {
+  it.each(['0', '301', ''])('deaktiviert Start bei ungültiger Anzahl "%s"', async (value) => {
     renderDialog();
     await screen.findByText(/Thema:/);
     fireEvent.change(screen.getByLabelText(/Anzahl neuer Fragen/), { target: { value } });

@@ -1,6 +1,6 @@
 // src/components/QuestionsList.tsx
 // Container, der alle generierten Fragen anzeigt und verwaltet.
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { EditableQuestionCard } from './EditableQuestionCard';
@@ -29,6 +29,11 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
 }: QuestionsListProps<T>) {
   // State für die Anzeige der richtigen Antworten (bei allen Fragen mit Antwortoptionen relevant)
   const [showCorrectAnswer, setShowCorrectAnswer] = useState<boolean>(false);
+
+  const handleQuestionChange = useCallback(
+    (updated: GeneratedQuestion) => onQuestionChange?.(updated as T),
+    [onQuestionChange],
+  );
 
   // Wenn keine Fragen vorhanden sind, nichts anzeigen
   if (questions.length === 0) {
@@ -82,7 +87,7 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
             question={q}
             questionNumber={index + 1}
             totalQuestions={questions.length}
-            onQuestionChange={onQuestionChange ? (updated) => onQuestionChange(updated as T) : undefined}
+            onQuestionChange={onQuestionChange ? handleQuestionChange : undefined}
             showCorrectAnswer={showCorrectAnswer}
             readOnly={readOnly}
             onRegenerate={onRegenerateQuestion}

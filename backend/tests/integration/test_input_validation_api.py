@@ -106,7 +106,8 @@ def test_archive_update_uses_the_same_rules(
     {"topic": "     "},
     {"topic": "Daten\x00banken"},
     {"difficulty_distribution": {"easy": 150, "medium": -50, "hard": 0}},
-    {"upload_context": "x" * 5001},
+    {"upload_context": "x" * 50_001},
+    {"count": 301},
 ])
 def test_generate_rejects_invalid_request_without_job(
     client, db_session, test_user, auth_headers, request_data, change,
@@ -205,8 +206,8 @@ def test_course_name_taken_by_parallel_request_returns_conflict(
 
 
 @pytest.mark.parametrize("size, code", [
-    (5 * 1024 * 1024, "upload_invalid_type"),
-    (5 * 1024 * 1024 + 1, "upload_file_too_large"),
+    (20 * 1024 * 1024, "upload_invalid_type"),
+    (20 * 1024 * 1024 + 1, "upload_file_too_large"),
 ])
 def test_upload_size_is_checked_before_the_content(client, test_user, auth_headers, size, code):
     response = client.post(

@@ -15,7 +15,7 @@ import type {
   QuestionType,
 } from '../../types/generate';
 
-import { DEFAULT_FORM_VALUES } from '../../constants/formConstants';
+import { DEFAULT_FORM_VALUES, MAX_QUESTION_COUNT } from '../../constants/formConstants';
 import {
   validate,
   type ValidationErrors,
@@ -356,7 +356,7 @@ export const useGenerateForm = ({
       currentValue + (event.key === 'ArrowUp' ? 1 : -1);
 
     const minimum = name === 'count' ? 1 : 0;
-    const maximum = name === 'count' ? 50 : 100;
+    const maximum = name === 'count' ? MAX_QUESTION_COUNT : 100;
 
     const boundedValue = Math.max(
       minimum,

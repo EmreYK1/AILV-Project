@@ -90,6 +90,7 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
     async def test_batches_share_one_provider(self):
         selected = object()
         with patch.object(batch_runner, "create_provider", return_value=selected) as factory, \
+             patch.object(batch_runner.settings, "question_batch_size", 10), \
              patch.object(batch_runner, "update_job"), \
              patch.object(batch_runner, "generate_duplicate_replacements", return_value={}) as deduplicate, \
              patch.object(batch_runner, "generate_questions", new_callable=AsyncMock) as generate:

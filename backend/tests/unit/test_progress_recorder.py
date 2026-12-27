@@ -304,6 +304,7 @@ async def test_progress_callback_receives_batch_progress_in_order(
             "Response", (), {"questions": [_StubResponse({"stem": f"q{i}"}) for i in range(req.count)]}
         )()
 
+    monkeypatch.setattr(batch_runner.settings, "question_batch_size", 10)
     monkeypatch.setattr(batch_runner, "generate_questions", fake_generate_questions)
     monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", AsyncMock(return_value={}))
     recorder = ProgressRecorder()

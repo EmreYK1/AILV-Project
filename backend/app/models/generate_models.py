@@ -16,8 +16,10 @@ FACT_CHECK_CONTENT_FIELDS = (
     "rationale",
 )
 
-# Lässt Platz für die längste Vorlage samt Kontext und PDF-Text (je 5.000 Zeichen).
-MAX_CUSTOM_PROMPT_LENGTH = 30_000
+MAX_QUESTION_COUNT = 300
+MAX_CONTEXT_TEXT_LENGTH = 50_000
+# Lässt Platz für die längste Vorlage samt Kontext und PDF-Text.
+MAX_CUSTOM_PROMPT_LENGTH = 20_000 + 2 * MAX_CONTEXT_TEXT_LENGTH
 CustomPrompts = Dict[str, Annotated[str, StringConstraints(max_length=MAX_CUSTOM_PROMPT_LENGTH)]]
 
 MANUAL_EDIT_FACT_CHECK_NOTE = "Frage wurde manuell nachbearbeitet. Bitte erneut prüfen."
@@ -46,7 +48,7 @@ class GenerateRequest(BaseModel):
     model: Optional[str] = None
     topic: str = Field(..., min_length=3, description="Thema oder Kapitel")
     language: Language = Field(Language.de, description="Sprache (ISO-Code), z.B. 'de' oder 'en'")
-    count: int = Field(10, ge=1, le=50, description="Anzahl der Fragen")
+    count: int = Field(10, ge=1, le=MAX_QUESTION_COUNT, description="Anzahl der Fragen")
     types: List[str] = Field(default_factory=lambda: ["SCQ"], description="Fragetypen: SCQ, MCQ, SHORT_ANSWER, TRUE_FALSE")
     difficulty_distribution: Dict[str, int] = Field(
         default_factory=lambda: {"easy": 50, "medium": 30, "hard": 20},

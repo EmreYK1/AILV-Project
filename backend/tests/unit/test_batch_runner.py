@@ -58,7 +58,7 @@ def test_batch_settings_default_and_override(monkeypatch):
     monkeypatch.delenv("QUESTION_BATCH_SIZE", raising=False)
     monkeypatch.delenv("SLIDE_BATCH_SIZE", raising=False)
     default = Settings.from_env()
-    assert (default.question_batch_size, default.slide_batch_size) == (10, 10)
+    assert (default.question_batch_size, default.slide_batch_size) == (30, 15)
 
     monkeypatch.setenv("QUESTION_BATCH_SIZE", "50")
     monkeypatch.setenv("SLIDE_BATCH_SIZE", "1")
@@ -322,7 +322,7 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
     assert status_updates[-1]["result_data"]["slides"] == slides
 
 
-@pytest.mark.parametrize("slide_count", [10, 11, 21, 30])
+@pytest.mark.parametrize("slide_count", [10, 11, 21, 50])
 async def test_slide_batches_share_one_outline(slide_count, monkeypatch, slide_batch_io):
     await _run_slide_batches(slide_count, monkeypatch, slide_batch_io)
 
@@ -362,6 +362,7 @@ async def test_questions_use_question_batch_size(monkeypatch):
     ]),
 ])
 async def test_several_batches_end_with_one_duplicate_check(monkeypatch, count, expected_parts):
+    monkeypatch.setattr(batch_runner.settings, "question_batch_size", 10)
     monkeypatch.setattr(batch_runner, "create_provider", Mock())
     update_job = Mock()
     monkeypatch.setattr(batch_runner, "update_job", update_job)

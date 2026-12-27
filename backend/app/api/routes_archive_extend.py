@@ -11,7 +11,7 @@ from ..models.archive_models import (
     ArchiveDraftsResponse, DiscardArchiveDraftsResponse,
     ReplaceArchiveQuestionRequest, ReplaceArchiveQuestionResponse,
 )
-from ..models.generate_models import GenerateRequest, Language
+from ..models.generate_models import MAX_QUESTION_COUNT, GenerateRequest, Language
 from ..models.job_models import JOB_TYPE_EXTEND_QUESTIONS, JobCreateResponse
 from ..models.sql_models import GenerationRequest, Question, User
 from ..persistence.archive_repo import get_question_by_id, get_questions_by_request_id
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/archive")
 
 class GenerateMoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    count: int = Field(ge=1, le=50, strict=True)
+    count: int = Field(ge=1, le=MAX_QUESTION_COUNT, strict=True)
 
 
 class GenerateMoreParameters(BaseModel):

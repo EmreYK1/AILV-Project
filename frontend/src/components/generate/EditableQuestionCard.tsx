@@ -1,7 +1,7 @@
 // src/components/EditableQuestionCard.tsx
 // Einzelne Frage-Karte, die bearbeitet werden kann
 
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
 import { Check, Circle, CircleDot, Square, SquareCheck } from 'lucide-react';
@@ -26,7 +26,8 @@ function ChoiceIcon({ isMultiple, isSelected }: { isMultiple: boolean; isSelecte
   return isSelected ? <CircleDot aria-hidden="true" /> : <Circle aria-hidden="true" />;
 }
 
-export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
+// Bei bis zu 300 Karten soll ein Tastendruck nur die bearbeitete Karte neu zeichnen.
+export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(function EditableQuestionCard({
   question,
   questionNumber,
   totalQuestions,
@@ -37,7 +38,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
   isRegenerateDisabled = false,
   headerExtra,
   footer,
-}) => {
+}) {
   const [localQuestion, setLocalQuestion] = useState<GeneratedQuestion>(question);
 
   // Lokalen State aktualisieren, wenn sich die Frage von außen ändert
@@ -124,7 +125,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
 
   const cardRef = useRef<HTMLElement>(null);
 
-  // Nur bei Änderungen an dieser Karte messen: Bei 50 Fragen ruckelt sonst jeder Tastendruck.
+  // Nur bei Änderungen an dieser Karte messen: Bei vielen Fragen ruckelt sonst jeder Tastendruck.
   useLayoutEffect(() => {
     const fitTextareasToContent = () => {
       cardRef.current?.querySelectorAll('textarea').forEach((textarea) => {
@@ -292,4 +293,4 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
       {footer && <div className="question-card-footer">{footer}</div>}
     </article>
   );
-};
+});

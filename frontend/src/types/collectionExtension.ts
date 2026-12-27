@@ -1,11 +1,12 @@
 // src/types/collectionExtension.ts
 // Typen für "Weitere Fragen generieren" und die Entwurfsvorschau (Backend: routes_archive_extend / archive_models).
 
+import { MAX_QUESTION_COUNT } from '../constants/formConstants';
 import type { FinalQuestion } from './api';
 import type { GeneratedQuestion } from './generatedQuestion';
 
 export const EXTENSION_COUNT_MIN = 1;
-export const EXTENSION_COUNT_MAX = 50;
+export const EXTENSION_COUNT_MAX = MAX_QUESTION_COUNT;
 
 export interface CollectionExtensionParameters {
   request_id: string;

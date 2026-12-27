@@ -192,8 +192,8 @@ Wird eine bereits geprüfte Frage nachträglich von Hand durch die Lehrkraft bea
 ## 7. Grenzen & Validierungsregeln
 
 1. **Kontextlänge & Truncation:**
-   - Der maximale Kontext ist auf **5000 Zeichen** begrenzt (`MAX_EXTRACTED_TEXT_LENGTH = 5000`).
-   - Längere PDFs oder Texte werden nach Whitespace-Normalisierung deterministisch bei 5000 Zeichen abgeschnitten.
+   - Der maximale Kontext ist auf **50.000 Zeichen** begrenzt (`MAX_CONTEXT_TEXT_LENGTH`).
+   - Längere PDFs oder Texte werden nach Whitespace-Normalisierung deterministisch bei 50.000 Zeichen abgeschnitten.
    - Geprüft wird ausschließlich gegen diesen trunkierten Textabschnitt.
 2. **Backend-Validierung der Zitate:**
    - Ein Zitat gilt nur dann als gültig, wenn es nach String-Normalisierung (Entfernen redundanter Whitespaces, Trimmen) als exakter Teilstring im normalisierten Kontext enthalten ist.

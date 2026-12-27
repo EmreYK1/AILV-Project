@@ -48,9 +48,9 @@ describe('slidesGenerateValidator – slideCount', () => {
     );
   });
 
-  it('meldet Fehler bei slideCount größer als 30', () => {
-    expect(validate({ ...VALID_BASE, slideCount: 31 }).slideCount).toBe(
-      'Die Anzahl der Folien darf maximal 30 betragen.'
+  it('meldet Fehler bei slideCount größer als 50', () => {
+    expect(validate({ ...VALID_BASE, slideCount: 51 }).slideCount).toBe(
+      'Die Anzahl der Folien darf maximal 50 betragen.'
     );
   });
 
@@ -72,13 +72,13 @@ describe('slidesGenerateValidator – language', () => {
 });
 
 describe('slidesGenerateValidator – contextText', () => {
-  it('akzeptiert genau 5000 Zeichen (Obergrenze)', () => {
-    expect(validate({ ...VALID_BASE, contextText: 'x'.repeat(5000) }).contextText).toBeUndefined();
+  it('akzeptiert genau 50.000 Zeichen (Obergrenze)', () => {
+    expect(validate({ ...VALID_BASE, contextText: 'x'.repeat(50_000) }).contextText).toBeUndefined();
   });
 
-  it('meldet Fehler bei Kontexttext länger als 5000 Zeichen', () => {
-    expect(validate({ ...VALID_BASE, contextText: 'x'.repeat(5001) }).contextText).toBe(
-      'Der Kontexttext darf maximal 5.000 Zeichen enthalten.'
+  it('meldet Fehler bei Kontexttext länger als 50.000 Zeichen', () => {
+    expect(validate({ ...VALID_BASE, contextText: 'x'.repeat(50_001) }).contextText).toBe(
+      'Der Kontexttext darf maximal 50.000 Zeichen enthalten.'
     );
   });
 });

@@ -224,11 +224,11 @@ export function useArchiveWorkflow(
   };
 
   // Änderung an einer Frage im Bearbeitungsmodus
-  const handleArchivedQuestionChange = (updatedQuestion: GeneratedQuestion) => {
+  const handleArchivedQuestionChange = useCallback((updatedQuestion: GeneratedQuestion) => {
     setEditableQuestions((prevQuestions) =>
         prevQuestions.map((q) => (q.id === updatedQuestion.id ? updatedQuestion : q))
     );
-  };
+  }, []);
 
   // Bearbeitungsmodus abbrechen: verwerfe lokale Änderungen
   const handleCancelEdit = () => {

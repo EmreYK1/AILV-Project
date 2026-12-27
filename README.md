@@ -93,7 +93,7 @@ Lokale KI-Modelle mit Ollama (Funktionsweise, Einrichtung, Modellwahl):
 - **Datenbank:** PostgreSQL 15 mit JSONB-Unterstützung
 - **KI-Integration:** OpenAI API (Standard-Modell: gpt-4o, konfigurierbar)
 - **Authentifizierung:** JWT, Passwort-Hashing mit bcrypt
-- **PDF-Verarbeitung:** PyMuPDF (Textextraktion bis 5 MB)
+- **PDF-Verarbeitung:** PyMuPDF (Textextraktion bis 20 MB)
 - **Export:** fpdf2 (PDF), python-pptx (PowerPoint), Moodle-XML
 - **Prompt-Templates:** Jinja2 (in Datenbank gespeichert, de/en)
 - **Tests:** Vitest + Testing Library (Frontend)
@@ -139,7 +139,7 @@ AILV-Project/
 │   │   │   │   ├── orchestrator.py
 │   │   │   │   ├── slides_orchestrator.py
 │   │   │   │   ├── stage_runner.py
-│   │   │   │   ├── batch_runner.py    # Batching in 10er-Blöcken
+│   │   │   │   ├── batch_runner.py    # Aufteilung in Batches
 │   │   │   │   └── …
 │   │   │   ├── finalization/  # Übergabe generierter Inhalte ins Archiv
 │   │   │   ├── archive/       # Lesen, Bearbeiten, Löschen im Archiv

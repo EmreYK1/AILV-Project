@@ -87,7 +87,12 @@ def test_fixed_type_and_difficulty_override_collection(collection):
     assert request.difficulty_distribution == {"easy": 100}
 
 
-@pytest.mark.parametrize("count", [0, 51])
+@pytest.mark.parametrize("count", [1, 300])
+def test_accepts_count_at_the_limits(collection, count):
+    assert build_collection_request(collection, count).count == count
+
+
+@pytest.mark.parametrize("count", [0, 301])
 def test_rejects_count_outside_supported_range(collection, count):
     with pytest.raises(ValidationError, match="count"):
         build_collection_request(collection, count)

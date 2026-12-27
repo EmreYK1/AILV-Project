@@ -112,7 +112,7 @@ class TestSlidesRequestValidator:
         self.v.validate(_FakeReq(slide_count=5))
 
     def test_slide_count_at_max_passes(self):
-        self.v.validate(_FakeReq(slide_count=30))
+        self.v.validate(_FakeReq(slide_count=50))
 
     def test_slide_count_below_min_raises(self):
         with pytest.raises(HTTPException) as exc:
@@ -121,7 +121,7 @@ class TestSlidesRequestValidator:
 
     def test_slide_count_above_max_raises(self):
         with pytest.raises(HTTPException) as exc:
-            self.v.validate(_FakeReq(slide_count=31))
+            self.v.validate(_FakeReq(slide_count=51))
         assert exc.value.status_code == 422
 
     def test_supported_language_en_passes(self):
@@ -134,11 +134,11 @@ class TestSlidesRequestValidator:
 
     def test_context_text_over_limit_raises(self):
         with pytest.raises(ContextTextTooLongError):
-            self.v.validate(_FakeReq(context_text="x" * 5001))
+            self.v.validate(_FakeReq(context_text="x" * 50_001))
 
     def test_upload_context_over_limit_raises(self):
         with pytest.raises(ContextTextTooLongError):
-            self.v.validate(_FakeReq(upload_context="x" * 5001))
+            self.v.validate(_FakeReq(upload_context="x" * 50_001))
 
 
 # ===========================================================================

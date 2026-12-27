@@ -1,3 +1,6 @@
+import { MAX_CONTEXT_TEXT_LENGTH, MAX_PDF_SIZE_MB } from '../constants/formConstants';
+import { formatInteger } from '../utils/evaluationFormat';
+
 // Mapping von Backend-Error-Codes zu deutschen UI-Texten.
 // Neue Backend-Codes hier eintragen, damit sie automatisch korrekt angezeigt werden.
 export const ERROR_CODE_MESSAGES: Record<string, string> = {
@@ -12,9 +15,9 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_reset_token_expired: 'Der Reset-Link ist abgelaufen. Bitte fordern Sie einen neuen an.',
   // Validierung
   validation_error: 'Bitte prüfen Sie Ihre Eingaben und versuchen Sie es erneut.',
-  context_text_too_long: 'Der Kontexttext ist zu lang. Bitte auf maximal 5.000 Zeichen kürzen.',
+  context_text_too_long: `Der Kontexttext ist zu lang. Bitte auf maximal ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen kürzen.`,
   upload_invalid_type: 'Nur PDF-Dateien sind erlaubt.',
-  upload_file_too_large: 'Die Datei überschreitet die maximale Größe von 5 MB.',
+  upload_file_too_large: `Die Datei überschreitet die maximale Größe von ${MAX_PDF_SIZE_MB} MB.`,
   // Archiv
   archive_not_found: 'Keine archivierten Fragen zu diesem Thema gefunden.',
   archive_service_error: 'Archiv konnte nicht geladen werden. Bitte später erneut versuchen.',

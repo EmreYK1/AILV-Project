@@ -1,12 +1,11 @@
 from fastapi import HTTPException, status
 from ...core.exceptions import ContextTextTooLongError
-from ...models.generate_models import GenerateRequest
+from ...models.generate_models import MAX_CONTEXT_TEXT_LENGTH, GenerateRequest
 from .custom_prompt_validator import validate_custom_prompts_dict
 
 ALLOWED_TYPES = {"SCQ", "MCQ", "SHORT_ANSWER", "TRUE_FALSE"}
 ALLOWED_DIFFICULTIES = {"easy", "medium", "hard"}
 MIN_TOPIC_LENGTH = 3
-MAX_CONTEXT_TEXT_LENGTH = 5000
 
 class GenerateRequestValidator:
 

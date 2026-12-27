@@ -1,5 +1,7 @@
 // src/validators/slidesGenerateValidator.ts
+import { MAX_CONTEXT_TEXT_LENGTH, MAX_SLIDE_COUNT, MIN_SLIDE_COUNT } from '../constants/formConstants';
 import type { SlidesGenerateRequest } from '../types/slides';
+import { formatInteger } from '../utils/evaluationFormat';
 import { sanitizeToDigitsOnly } from '../utils/inputSanitizer';
 
 export interface SlidesValidationErrors {
@@ -36,7 +38,7 @@ export const validate = (values: SlidesGenerateRequest): SlidesValidationErrors 
     errors.topic = 'Thema darf maximal 200 Zeichen lang sein.';
   }
 
-  // Folienanzahl: Pflicht, Ganzzahl zwischen 5 und 30
+  // Folienanzahl: Pflicht, Ganzzahl
   // sanitizeToDigitsOnly stellt sicher, dass nur Ziffern zur Bereichsprüfung herangezogen werden
   if (values.slideCount === '') {
     errors.slideCount = 'Anzahl der Folien ist erforderlich.';
@@ -45,10 +47,10 @@ export const validate = (values: SlidesGenerateRequest): SlidesValidationErrors 
     const count = digitString !== '' ? toNumber(values.slideCount) : NaN;
     if (!isInteger(values.slideCount) || Number.isNaN(count)) {
       errors.slideCount = 'Die Anzahl der Folien muss eine Ganzzahl sein (keine Kommastellen).';
-    } else if (count < 5) {
-      errors.slideCount = 'Die Anzahl der Folien muss mindestens 5 betragen.';
-    } else if (count > 30) {
-      errors.slideCount = 'Die Anzahl der Folien darf maximal 30 betragen.';
+    } else if (count < MIN_SLIDE_COUNT) {
+      errors.slideCount = `Die Anzahl der Folien muss mindestens ${MIN_SLIDE_COUNT} betragen.`;
+    } else if (count > MAX_SLIDE_COUNT) {
+      errors.slideCount = `Die Anzahl der Folien darf maximal ${MAX_SLIDE_COUNT} betragen.`;
     }
   }
 
@@ -59,9 +61,9 @@ export const validate = (values: SlidesGenerateRequest): SlidesValidationErrors 
     errors.language = 'Bitte wähle eine gültige Sprache (de oder en).';
   }
 
-  // Kontexttext: optional, maximal 5.000 Zeichen
-  if (values.contextText && values.contextText.length > 5000) {
-    errors.contextText = 'Der Kontexttext darf maximal 5.000 Zeichen enthalten.';
+  // Kontexttext: optional
+  if (values.contextText && values.contextText.length > MAX_CONTEXT_TEXT_LENGTH) {
+    errors.contextText = `Der Kontexttext darf maximal ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen enthalten.`;
   }
 
   return errors;

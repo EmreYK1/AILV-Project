@@ -99,11 +99,11 @@ Startet die 3-Stage-Pipeline zur Fragegenerierung.
 |------|-----|---------|--------------|
 | `topic` | `string` | ja | Thema oder Kapitel (min. 3 Zeichen) |
 | `language` | `"de"` \| `"en"` | nein | Sprache (Standard: `"de"`) |
-| `count` | `integer` | nein | Anzahl der Fragen, 1–50 (Standard: `10`) |
+| `count` | `integer` | nein | Anzahl der Fragen, 1–300 (Standard: `10`) |
 | `types` | `array<string>` | nein | `"MCQ"`, `"SHORT_ANSWER"`, `"TRUE_FALSE"` (Standard: `["MCQ"]`) |
 | `difficulty_distribution` | `object` | nein | Prozentuale Aufteilung, Summe = 100 (Standard: `{"easy": 50, "medium": 30, "hard": 20}`) |
-| `context_text` | `string` | nein | Freitext als zusätzlicher Kontext |
-| `upload_context` | `string` | nein | Aus PDF extrahierter Text |
+| `context_text` | `string` | nein | Freitext als zusätzlicher Kontext, höchstens 50.000 Zeichen |
+| `upload_context` | `string` | nein | Aus PDF extrahierter Text, höchstens 50.000 Zeichen |
 | `course_ids` | `array<uuid>` | nein | Eigene Lehrveranstaltungen für diesen Auftrag (Standard: `[]` = keine LV / allgemein). Siehe [LV-Auswahl beim Generieren und Speichern](#lv-auswahl-beim-generieren-und-speichern-course_ids) |
 
 **Response:** `GenerateResponse`
@@ -620,7 +620,7 @@ Startet die 3-Stage-Pipeline zur Foliengenerierung.
 |------|-----|---------|--------------|
 | `topic` | `string` | ja | Thema der Präsentation |
 | `language` | `"de"` \| `"en"` | nein | Sprache (Standard: `"de"`) |
-| `slide_count` | `integer` | ja | Anzahl der gewünschten Folien |
+| `slide_count` | `integer` | ja | Anzahl der gewünschten Folien, 5–50 |
 | `context_text` | `string` | nein | Freitext als zusätzlicher Kontext |
 | `upload_context` | `string` | nein | Aus PDF extrahierter Text |
 | `provider` | `"openai"` \| `"ollama"` | nein | KI-Anbieter (Standard: `"openai"`). Seit SCRUM-70 wie bei `POST /api/generate` |
@@ -844,9 +844,9 @@ Menüpunkt „Evaluierung“ (nur angemeldet). Die Seiten nutzen die Endpunkte o
 
 Extrahiert den Text aus einer PDF-Datei und gibt ihn zurück. Der Text kann anschließend als `upload_context` in einen Generierungsrequest eingebunden werden.
 
-- Maximalgröße: **5 MB**
+- Maximalgröße: **20 MB**
 - Verschlüsselte PDFs werden abgelehnt
-- Bei sehr langen Dokumenten wird der Text gekürzt (`was_truncated: true`)
+- Ab 50.000 Zeichen wird der Text gekürzt (`was_truncated: true`)
 
 **Response:**
 ```json

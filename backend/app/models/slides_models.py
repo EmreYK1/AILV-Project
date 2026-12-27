@@ -8,6 +8,9 @@ from .generate_models import CustomPrompts, Language
 ContentMode = Literal["bullets", "freetext"]
 DEFAULT_CONTENT_MODE: ContentMode = "bullets"
 
+MIN_SLIDE_COUNT = 5
+MAX_SLIDE_COUNT = 50
+
 # Regeln des Freitext-Modus: gemeinsame Quelle fuer Prompts und Validatoren.
 FREETEXT_MIN_WORDS = 40
 FREETEXT_MAX_WORDS = 120
@@ -20,7 +23,7 @@ class SlidesGenerateRequest(BaseModel):
     model: Optional[str] = None
     content_mode: ContentMode = Field(DEFAULT_CONTENT_MODE, description="Inhaltsmodus: 'bullets' (Standard) oder 'freetext'")
     topic: str = Field(..., min_length=3, max_length=200, description="Thema der Folien")
-    slide_count: int = Field(10, ge=5, le=30, description="Anzahl der Folien")
+    slide_count: int = Field(10, ge=MIN_SLIDE_COUNT, le=MAX_SLIDE_COUNT, description="Anzahl der Folien")
     language: Language = Field(Language.de, description="Sprache (ISO-Code), z.B. 'de' oder 'en'")
     context_text: Optional[str] = None
     upload_context: Optional[str] = None
