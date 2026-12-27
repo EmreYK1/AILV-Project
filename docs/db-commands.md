@@ -177,6 +177,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 010 | `010_replace_duplicates_template.up.sql` / `.down.sql` | Prompt-Vorlagen für große Aufträge (de, en): `REPLACE_DUPLICATES` neu, `DEDUPLICATE` sucht nur noch, `SKELETON` nennt die Anzahl je Schwierigkeit (setzt 009 voraus) |
 | 011 | `011_revise_template.up.sql` / `.down.sql` | Prompt-Vorlage `REVISE` (de, en): ausgewählte Archivfragen neu generieren |
 | 012 | `012_collection_title.up.sql` / `.down.sql` | Spalte `title` in `generation_requests`: eigener Titel einer Fragensammlung |
+| 013 | `013_question_order.up.sql` / `.down.sql` | Spalte `sequence_number` in `questions`: Archivfragen behalten beim Bearbeiten ihren Platz |
 
 ### Ablauf (UP)
 

@@ -44,7 +44,7 @@ def get_archive_questions(
 
     questions = (
         query
-        .order_by(Question.created_at.asc())
+        .order_by(Question.sequence_number)
         .all()
     )
     
@@ -55,7 +55,7 @@ def get_questions_by_request_id(db: Session, request_id: UUID) -> List[Question]
     return (
         db.query(Question)
         .filter(Question.request_id == request_id)
-        .order_by(Question.created_at.asc())
+        .order_by(Question.sequence_number)
         .all()
     )
 

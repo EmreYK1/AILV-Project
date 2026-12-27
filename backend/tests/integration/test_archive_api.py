@@ -65,6 +65,22 @@ def test_valid_update_is_visible_and_persisted(client, db_session, archive):
     assert _stored(db_session, second_id).stem == before[str(second_id)]["question"]
 
 
+def test_edited_question_keeps_its_place(client, two_users, finalized_archive_factory):
+    owner = two_users[0]
+    data = finalized_archive_factory(owner["user"], question_count=60)
+    request_id, order = data["request_id"], [str(question_id) for question_id in data["question_ids"]]
+    assert list(_load(client, owner, request_id)) == order
+
+    response = client.put(
+        f"/api/archive/{request_id}/questions",
+        json={"questions": [_update(order[1])]},
+        headers=owner["headers"],
+    )
+
+    assert response.status_code == 200
+    assert list(_load(client, owner, request_id)) == order
+
+
 def test_invalid_update_rejects_whole_request_without_partial_save(client, db_session, archive):
     owner, data = archive
     request_id, (first_id, second_id) = data["request_id"], data["question_ids"]

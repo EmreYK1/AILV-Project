@@ -1,5 +1,5 @@
 # app/models/sql_models.py
-from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint
+from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint, Identity
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.types import Uuid
@@ -104,6 +104,8 @@ class Question(Base):
     rationale = Column(Text, nullable=True)
     fact_check = Column(JSONB, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
+    # Gemeinsam gespeicherte Fragen haben dasselbe created_at, erst diese Nummer legt ihre Reihenfolge fest.
+    sequence_number = Column(Integer, Identity(), nullable=False)
     generation_request = relationship("GenerationRequest")
     prompt = relationship("PromptEntry")
     # Optionale Zuordnung zu LVs (N:M, SCRUM-6). Keine Kaskade: Loeschen entfernt nur Zuordnungszeilen.

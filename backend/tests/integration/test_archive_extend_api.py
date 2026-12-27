@@ -197,6 +197,27 @@ def test_double_accept_does_not_create_duplicate_questions(
     assert [q.stem for q in questions].count("Einmaliger Entwurf?") == 1
 
 
+def test_accepted_drafts_follow_existing_questions_in_selected_order(
+    client, db_session, test_user, finalized_archive_factory, auth_headers,
+):
+    collection = finalized_archive_factory(test_user, question_count=60)
+    request_id, headers = collection["request_id"], auth_headers(test_user)
+    drafts = [_add_draft(db_session, request_id, stem=stem) for stem in ("Neu A?", "Neu B?", "Neu C?")]
+    selected = [str(drafts[index].id) for index in (2, 0, 1)]
+
+    accepted = client.post(
+        f"/api/archive/{request_id}/drafts/accept", headers=headers, json={"generated_question_ids": selected},
+    )
+    assert accepted.status_code == 200, accepted.text
+    db_session.get(Question, collection["question_ids"][0]).difficulty = "hard"
+    db_session.flush()
+
+    questions = client.get(f"/api/archive/{request_id}/questions", headers=headers).json()["questions"]
+    assert [question["question"] for question in questions][-4:] == [
+        "Wofür steht SQL? (60)", "Neu C?", "Neu A?", "Neu B?",
+    ]
+
+
 def test_drafts_include_fact_check(client, db_session, two_users, finalized_archive_factory):
     owner, _ = two_users
     request_id = finalized_archive_factory(owner["user"])["request_id"]

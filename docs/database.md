@@ -81,6 +81,7 @@ erDiagram
         text rationale
         jsonb fact_check
         timestamp created_at
+        int sequence_number
     }
 
     GENERATED_SLIDES {
@@ -211,7 +212,9 @@ Finalisierte Fragen im Archiv. Struktur ähnlich wie `generated_questions`, aber
 - Kein `stage`-Feld (Frage ist bereits finalisiert)
 - Enthält nur dauerhaft gespeicherte Fragen
 
-**Hauptfelder:** `id`, `request_id`, `prompt_id`, `type`, `difficulty`, `stem`, `choices`, `correct_index`, `correct_indices`, `answer`, `rationale`, `fact_check`, `created_at`
+**Hauptfelder:** `id`, `request_id`, `prompt_id`, `type`, `difficulty`, `stem`, `choices`, `correct_index`, `correct_indices`, `answer`, `rationale`, `fact_check`, `created_at`, `sequence_number`
+
+`sequence_number` vergibt die Datenbank beim Speichern fortlaufend über alle Sammlungen. Danach wird sortiert, weil gemeinsam gespeicherte Fragen dasselbe `created_at` haben.
 
 `fact_check` (`JSONB`, nullable, SCRUM-63) wird beim Abschließen (`POST /api/finalize`) aus `generated_questions` übernommen. Bestehende Fragen ohne Quellenprüfung haben `fact_check = NULL`. Bei manueller Bearbeitung inhaltlicher Felder wird der Status serverseitig auf `not_checked` gesetzt (siehe `docs/InnoLab1/fact-checking.md`).
 
