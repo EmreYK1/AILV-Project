@@ -26,6 +26,23 @@ function ChoiceIcon({ isMultiple, isSelected }: { isMultiple: boolean; isSelecte
   return isSelected ? <CircleDot aria-hidden="true" /> : <Circle aria-hidden="true" />;
 }
 
+const cardsToFit = new Set<HTMLElement>();
+
+function requestTextareaFit(card: HTMLElement): void {
+  if (cardsToFit.size === 0) queueMicrotask(fitTextareasToContent);
+  cardsToFit.add(card);
+}
+
+// Alle Karten gemeinsam und Lesen vom Schreiben getrennt: Sonst berechnet der Browser
+// die ganze Seite für jedes Textfeld neu, bei vielen Fragen hunderte Male pro Klick.
+function fitTextareasToContent(): void {
+  const textareas = [...cardsToFit].flatMap((card) => [...card.querySelectorAll('textarea')]);
+  cardsToFit.clear();
+  textareas.forEach((textarea) => { textarea.style.height = 'auto'; });
+  const heights = textareas.map((textarea) => textarea.scrollHeight);
+  textareas.forEach((textarea, index) => { textarea.style.height = `${heights[index]}px`; });
+}
+
 // Bei bis zu 300 Karten soll ein Tastendruck nur die bearbeitete Karte neu zeichnen.
 export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(function EditableQuestionCard({
   question,
@@ -127,17 +144,14 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
 
   // Nur bei Änderungen an dieser Karte messen: Bei vielen Fragen ruckelt sonst jeder Tastendruck.
   useLayoutEffect(() => {
-    const fitTextareasToContent = () => {
-      cardRef.current?.querySelectorAll('textarea').forEach((textarea) => {
-        textarea.style.height = 'auto';
-        textarea.style.height = `${textarea.scrollHeight}px`;
-      });
+    const fitCard = () => {
+      if (cardRef.current) requestTextareaFit(cardRef.current);
     };
-    fitTextareasToContent();
+    fitCard();
 
     // Zeichen wie ¹⁴ laden einen weiteren Teil der Schrift nach, danach kann der Text anders umbrechen.
-    document.fonts?.addEventListener('loadingdone', fitTextareasToContent);
-    return () => document.fonts?.removeEventListener('loadingdone', fitTextareasToContent);
+    document.fonts?.addEventListener('loadingdone', fitCard);
+    return () => document.fonts?.removeEventListener('loadingdone', fitCard);
   }, [localQuestion, showCorrectAnswer, readOnly]);
 
   // Hilfsfunktionen zur Typbestimmung

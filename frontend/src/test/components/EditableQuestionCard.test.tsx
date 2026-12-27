@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EditableQuestionCard } from '../../components/generate';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
@@ -24,22 +24,42 @@ describe('EditableQuestionCard Interactions', () => {
     expect(mockOnChange).toHaveBeenCalled();
   });
 
-  it('misst die Textfelder nur neu, wenn sich diese Frage ändert', () => {
+  it('misst die Textfelder nur neu, wenn sich diese Frage ändert', async () => {
     const measure = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40);
     const { rerender } = render(<EditableQuestionCard question={mockQuestion as any} onQuestionChange={() => {}} />);
+    await waitFor(() => expect(measure).toHaveBeenCalled());
     measure.mockClear();
 
     // So rendert die Liste alle Karten, während in einer anderen getippt wird.
     rerender(<EditableQuestionCard question={mockQuestion as any} onQuestionChange={() => {}} />);
+    await Promise.resolve();
     expect(measure).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByDisplayValue('Wien'), { target: { value: 'Salzburg' } });
-    expect(measure).toHaveBeenCalled();
+    await waitFor(() => expect(measure).toHaveBeenCalled());
     expect(screen.getByDisplayValue('Salzburg')).toHaveStyle({ height: '40px' });
     measure.mockRestore();
   });
 
-  it('misst die Textfelder neu, wenn eine Schrift nachgeladen wurde', () => {
+  it('misst die Textfelder aller Karten in einem Durchgang', async () => {
+    // Jedes Lesen nach einem Schreiben zwingt den Browser, die ganze Seite neu zu berechnen.
+    const heightsWhileMeasuring: string[][] = [];
+    const readHeights = () => screen.getAllByRole('textbox').map((field) => field.style.height);
+    const measure = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => {
+      heightsWhileMeasuring.push(readHeights());
+      return 40;
+    });
+    render(<>
+      <EditableQuestionCard question={mockQuestion as any} />
+      <EditableQuestionCard question={{ ...mockQuestion, id: 'q2' } as any} />
+    </>);
+
+    await waitFor(() => expect(readHeights()).toEqual(['40px', '40px', '40px', '40px']));
+    expect(heightsWhileMeasuring).toEqual(Array(4).fill(['auto', 'auto', 'auto', 'auto']));
+    measure.mockRestore();
+  });
+
+  it('misst die Textfelder neu, wenn eine Schrift nachgeladen wurde', async () => {
     const fonts = new EventTarget();
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     const measure = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(37);
@@ -48,7 +68,7 @@ describe('EditableQuestionCard Interactions', () => {
     measure.mockReturnValue(61);
     fonts.dispatchEvent(new Event('loadingdone'));
 
-    expect(screen.getByDisplayValue('Wien')).toHaveStyle({ height: '61px' });
+    await waitFor(() => expect(screen.getByDisplayValue('Wien')).toHaveStyle({ height: '61px' }));
     measure.mockRestore();
     Reflect.deleteProperty(document, 'fonts');
   });
