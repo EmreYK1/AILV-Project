@@ -10,9 +10,11 @@ Gleiche Regeln wie bei den Fragen (SCRUM-43, SCRUM-11, SCRUM-49):
 
 Echte Route, echte Services und PostgreSQL; keine KI-Aufrufe.
 """
+import io
 from uuid import uuid4
 
 import pytest
+from pptx import Presentation
 from sqlalchemy import select
 
 from app.models.sql_models import (
@@ -142,6 +144,54 @@ def test_finalize_stores_edited_slides(client, db_session, two_users):
     assert res.status_code == 200, res.text
     detail = client.get(f"/api/slides/archive/{res.json()['deck_id']}", headers=owner["headers"]).json()
     assert [{key: slide[key] for key in slides[0]} for slide in detail["slides"]] == slides
+
+
+TEACHING_FIELDS = {
+    "layout": "comparison",
+    "columns": [{"heading": "B-Baum", "points": ["Sortiert"]}, {"heading": "Hash", "points": ["Unsortiert"]}],
+    "notes": "Beide Verfahren an der Tafel vergleichen.",
+}
+
+
+def test_layout_columns_and_notes_survive_finalize_update_and_export(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    draft = db_session.scalars(
+        select(GeneratedSlide).where(GeneratedSlide.request_id == request.id, GeneratedSlide.position == 1)
+    ).one()
+    for field, value in TEACHING_FIELDS.items():
+        setattr(draft, field, value)
+    db_session.commit()
+
+    res = client.post(
+        "/api/slides/finalize", json={"request_id": str(request.id), "name": "Indizes"}, headers=owner["headers"],
+    )
+    assert res.status_code == 200, res.text
+    url = f"/api/slides/archive/{res.json()['deck_id']}"
+    slides = client.get(url, headers=owner["headers"]).json()["slides"]
+    assert {field: slides[0][field] for field in TEACHING_FIELDS} == TEACHING_FIELDS
+    assert (slides[1]["layout"], slides[1]["columns"], slides[1]["notes"]) == (None, [], None)
+
+    slides[0]["notes"] = "Neue Notiz"
+    updated = client.put(url, json={"slides": slides}, headers=owner["headers"]).json()["slides"]
+    assert {field: updated[0][field] for field in TEACHING_FIELDS} == {**TEACHING_FIELDS, "notes": "Neue Notiz"}
+
+    export = client.get(f"/api/archive/{request.id}/export/pptx", headers=owner["headers"])
+    slide = Presentation(io.BytesIO(export.content)).slides[0]
+    assert slide.notes_slide.notes_text_frame.text == "Neue Notiz"
+    assert any(shape.has_table for shape in slide.shapes)
+
+
+def test_unknown_layout_is_rejected(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    slides = [{**slide, "layout": "timeline"} for slide in _edited_slides()]
+
+    res = client.post("/api/slides/finalize", json={
+        "request_id": str(request.id), "name": "Passt nicht", "slides": slides,
+    }, headers=owner["headers"])
+
+    assert res.status_code == 422
 
 
 @pytest.mark.parametrize("change", [

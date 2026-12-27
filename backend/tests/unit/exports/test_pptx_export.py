@@ -235,3 +235,61 @@ class TestFreetextExport:
         first = _open_pptx(build_slides_pptx([original], TOPIC)).slides[0]
         second = _open_pptx(build_slides_pptx([with_null], TOPIC)).slides[0]
         assert first.shapes._spTree.xml == second.shapes._spTree.xml
+
+
+class TestTeachingSlides:
+    def _slide(self, **overrides):
+        return _open_pptx(build_slides_pptx([_content_slide(examples=[], **overrides)], TOPIC)).slides[0]
+
+    def test_notes_end_up_in_the_speaker_notes_only(self):
+        slide = self._slide(notes="Hier die Lösung erklären.")
+        assert slide.notes_slide.notes_text_frame.text == "Hier die Lösung erklären."
+        assert "Lösung" not in "\n".join(_slide_texts(slide))
+
+    def test_slides_without_notes_have_no_notes_page(self):
+        assert not self._slide(notes=None).has_notes_slide
+
+    def test_title_uses_the_title_placeholder(self):
+        prs = _open_pptx(build_slides_pptx([_title_slide(), _content_slide(), _closing_slide()], TOPIC))
+        assert [s.shapes.title.text for s in prs.slides] == [
+            "Einfuehrung in Datenbanken", "Primaerschluessel", "Zusammenfassung",
+        ]
+        assert prs.core_properties.title == TOPIC
+
+    def test_comparison_becomes_a_table_with_equal_rows(self):
+        slide = self._slide(layout="comparison", bullets=[], columns=[
+            {"heading": "B-Baum", "points": ["Sortiert", "Bereiche möglich"]},
+            {"heading": "Hash", "points": ["Unsortiert"]},
+        ])
+        table = next(shape for shape in slide.shapes if shape.has_table).table
+        assert [[cell.text for cell in row.cells] for row in table.rows] == [
+            ["B-Baum", "Hash"], ["Sortiert", "Unsortiert"], ["Bereiche möglich", ""],
+        ]
+
+    def test_process_steps_are_numbered_in_order(self):
+        steps = ["Wurzel lesen", "Blatt suchen", "Datenseite laden"]
+        texts = _slide_texts(self._slide(layout="process", bullets=steps))
+        assert [text for text in texts if text in steps] == steps
+        assert [text for text in texts if text.isdigit()] == ["1", "2", "3"]
+
+    def test_question_shows_text_and_lettered_answers(self):
+        slide = self._slide(layout="question", body_text="Welcher Index passt?", bullets=["B-Baum", "Hash"])
+        assert "Welcher Index passt?" in _slide_texts(slide)
+        body = slide.placeholders[1]
+        assert body.text == "B-Baum\nHash"
+        assert body._element.xml.count('type="alphaUcPeriod"') == 2
+
+    def test_open_question_leaves_no_empty_placeholder(self):
+        slide = self._slide(layout="question", body_text="Was spricht gegen viele Indizes?", bullets=[])
+        assert [p.placeholder_format.idx for p in slide.placeholders] == [0]
+
+    @pytest.mark.parametrize("layout", ["process", "comparison"])
+    def test_removing_all_points_still_exports(self, layout):
+        assert self._slide(layout=layout, bullets=[], columns=[]).shapes.title.text == "Primaerschluessel"
+
+    def test_long_words_are_not_split_in_narrow_columns(self):
+        word = "Gewichtsaktualisierungsverfahren"
+        columns = [{"heading": str(i), "points": [word, "Kurz"]} for i in range(3)]
+        table = next(s for s in self._slide(layout="comparison", bullets=[], columns=columns).shapes if s.has_table).table
+        size = table.cell(1, 0).text_frame.paragraphs[0].runs[0].font.size.pt
+        assert len(word) * size * 0.55 <= table.columns[0].width.pt
