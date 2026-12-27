@@ -1,11 +1,6 @@
 /* Farben für generierte und archivierte Inhalte: Ergebnis-Dialoge und die geöffnete Fragensammlung.
    Aufbau und Abstände kommen aus den gemeinsamen Styles. */
 .result-colors {
-  --color-primary: #4f46e5;
-  --color-primary-hover: #4338ca;
-  --color-primary-active: #3730a3;
-  --color-primary-light: #eef2ff;
-  --color-primary-border: #c7d2fe;
   /* Richtige Antworten und Belegzitate sind hier grün statt gelb */
   --color-marker: #d8f5e8;
 
@@ -33,7 +28,6 @@
   --color-border-light: #f1f5f9;
   --color-border: #e2e8f0;
   --color-border-strong: #cbd5e1;
-  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.2);
 
   color: var(--color-text-primary);
 }
