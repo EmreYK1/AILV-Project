@@ -1,6 +1,8 @@
 # app/services/llm_client.py
 
 import logging
+import math
+import re
 
 from openai import AsyncOpenAI, APIError
 from openai import APITimeoutError, AuthenticationError, BadRequestError, InternalServerError, RateLimitError
@@ -13,6 +15,17 @@ logger = logging.getLogger(__name__)
 
 # Große Batches und die Suche nach doppelten Fragen brauchen für eine Antwort bis zu einer Minute und mehr.
 REQUEST_TIMEOUT_SECONDS = 180.0
+
+
+def _retry_hint(error: RateLimitError) -> str:
+    # Gemini nennt die Wartezeit im Fehlerkörper, zum Beispiel 'retryDelay': '25872s'.
+    delay = re.search(r"'retryDelay': '(\d+(?:\.\d+)?)s'", str(error))
+    if not delay:
+        return "später"
+
+    hours, minutes = divmod(math.ceil(float(delay[1]) / 60), 60)
+    return f"in {hours} Std. {minutes} Min." if hours else f"in {minutes} Min."
+
 
 class OpenAILLMProvider:
     def __init__(self, model: str | None = None) -> None:
@@ -77,7 +90,7 @@ class OpenAILLMProvider:
             )
         except RateLimitError as e:
             raise LLMAPIError(
-                "Das Anfragelimit des KI-Anbieters ist erreicht. Bitte versuchen Sie es später erneut.",
+                f"Das Anfragelimit des KI-Anbieters ist erreicht. Bitte versuchen Sie es {_retry_hint(e)} erneut.",
                 detail=str(e),
             )
         except BadRequestError as e:

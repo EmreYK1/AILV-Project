@@ -21,6 +21,7 @@ export const GeneratePage: React.FC = () => {
     successMessage,
     isLoading,
     handleFormSubmit,
+    dismissResults,
     handleQuestionChange,
     handleFinalizeQuestions,
     cancelGeneration,
@@ -42,7 +43,8 @@ export const GeneratePage: React.FC = () => {
 
   const { activeJob } = useJobContext();
 
-  const [isModalHidden, setIsModalHidden] = useState(false);
+  // Öffnet sich erst, wenn etwas läuft oder fertig ist, nicht für einen alten Fehler.
+  const [isModalHidden, setIsModalHidden] = useState(true);
   const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [previewPrompts, setPreviewPrompts] = useState<RenderedPrompt[] | null>(null);
   const [promptPreviewLoading, setPromptPreviewLoading] = useState(false);
@@ -99,6 +101,9 @@ export const GeneratePage: React.FC = () => {
 
   function handleModalClose(): void {
     setIsModalHidden(true);
+    if (jobStatus === 'failed') {
+      dismissResults();
+    }
   }
 
   function handlePromptModalClose(): void {
@@ -224,14 +229,16 @@ export const GeneratePage: React.FC = () => {
               {hasQuestions && jobId !== null && (
                 <ExportDropdownButton jobId={jobId} disabled={isLoading || hasUnsavedChanges} />
               )}
-              <button
-                type="button"
-                className="primary-button"
-                onClick={handleFinalizeQuestions}
-                disabled={isLoading || Boolean(successMessage)}
-              >
-                {isLoading ? 'Wird gespeichert...' : 'Fragen speichern'}
-              </button>
+              {hasQuestions && (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleFinalizeQuestions}
+                  disabled={isLoading || Boolean(successMessage)}
+                >
+                  {isLoading ? 'Wird gespeichert...' : 'Fragen speichern'}
+                </button>
+              )}
             </div>
           </>
         )}

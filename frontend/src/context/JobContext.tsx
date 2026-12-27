@@ -133,7 +133,12 @@ export function JobContextProvider({ children }: JobContextProviderProps) {
           if (isStopped) return;
           failures = 0;
           setActiveJob(toActiveJob(job, response));
-          if (response.status === 'completed' || response.status === 'failed') return;
+          if (response.status === 'failed') {
+            // Ein Fehler wird einmal gemeldet und kommt nach dem Neuladen nicht wieder.
+            localStorage.removeItem(ACTIVE_JOB_STORAGE_KEY);
+            return;
+          }
+          if (response.status === 'completed') return;
         } catch (error) {
           if (isStopped) return;
           failures += 1;

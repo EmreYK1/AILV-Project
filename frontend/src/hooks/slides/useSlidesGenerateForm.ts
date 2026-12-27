@@ -227,6 +227,7 @@ export function useSlidesGenerateForm(
   const clearJobId = (): void => {
     dismissJob();
     setPersistentJobId(null);
+    base.setSubmitError(null);
   };
 
   useEffect(

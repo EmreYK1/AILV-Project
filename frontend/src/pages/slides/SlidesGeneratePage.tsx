@@ -39,12 +39,14 @@ export const SlidesGeneratePage: React.FC = () => {
     customPrompts,
   });
   const { activeJob } = useJobContext();
-  const [isModalHidden, setIsModalHidden] = useState(false);
+  // Öffnet sich erst, wenn etwas läuft oder fertig ist, nicht für einen alten Fehler.
+  const [isModalHidden, setIsModalHidden] = useState(true);
   const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [previewPrompts, setPreviewPrompts] = useState<RenderedPrompt[] | null>(null);
   const [promptPreviewLoading, setPromptPreviewLoading] = useState(false);
   const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
 
+  const isGenerating = form.jobStatus === 'pending' || form.jobStatus === 'running';
   const isTopicEmpty = !form.formValues.topic.trim();
 
   // Custom Prompts verwerfen wenn sich Formularwerte ändern (sonst fest eingebackene slide_count/topic).
@@ -62,12 +64,12 @@ export const SlidesGeneratePage: React.FC = () => {
   );
 
   useEffect(
-    function reopenPreviewWhenResultArrives() {
-      if (generationResponse) {
+    function reopenPreviewForJobOrResult() {
+      if (generationResponse || isGenerating) {
         setIsModalHidden(false);
       }
     },
-    [generationResponse]
+    [generationResponse, isGenerating]
   );
 
   useEffect(function listenForOpenModalEvent() {
@@ -83,6 +85,9 @@ export const SlidesGeneratePage: React.FC = () => {
 
   function handlePreviewClose(): void {
     setIsModalHidden(true);
+    if (form.jobStatus === 'failed') {
+      form.clearJobId();
+    }
   }
 
   function handlePromptModalClose(): void {
@@ -114,8 +119,6 @@ export const SlidesGeneratePage: React.FC = () => {
   const isPreviewOpen =
     (form.jobId !== null || generationResponse !== null) &&
     !isModalHidden;
-  const isGenerating =
-    form.jobStatus === 'pending' || form.jobStatus === 'running';
   const showSkeleton =
     form.jobId !== null && !generationResponse && form.jobStatus !== 'failed';
 

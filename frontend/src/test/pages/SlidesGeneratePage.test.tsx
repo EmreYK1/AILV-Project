@@ -334,6 +334,25 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(alerts.length).toBeGreaterThanOrEqual(1);
     expect(alerts[0]).toHaveTextContent(/Folien-Generierung fehlgeschlagen/);
     expect(screen.queryByText(/Generierung läuft/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Modal schließen' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Folien-Generierung fehlgeschlagen/)).not.toBeInTheDocument();
+    expect(jobControls.getJob()).toBeNull();
+  });
+
+  it('öffnet für einen früher fehlgeschlagenen Auftrag keinen Dialog', async () => {
+    renderSlidesGeneratePage();
+    await waitForModels();
+
+    await act(async () => {
+      jobControls.createPending('job-alt', 'generate_slides');
+      jobControls.updateJob({ status: 'failed', errorMessage: 'Folien-Generierung fehlgeschlagen' });
+    });
+
+    expect(screen.getByText(/Folien-Generierung fehlgeschlagen/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('generiert mit denselben Eingaben neu und zeigt waehrenddessen den Ladezustand', async () => {

@@ -201,6 +201,7 @@ describe('JobContext – Polling und Statusaktualisierung', () => {
 
     expect(result.current.activeJob).toMatchObject({ status: 'failed', errorMessage: 'Unterbrochen' });
     expect(getJobStatus).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('activeJobId')).toBeNull();
   });
 
   it('behält Ergebnis und LV-Auswahl über Minuten und nach dem Neuladen', async () => {
