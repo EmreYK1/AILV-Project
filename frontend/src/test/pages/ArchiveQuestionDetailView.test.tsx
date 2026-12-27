@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestionDetailView';
 import { JobContextProvider, type ActiveJob } from '../../context/JobContext';
@@ -106,11 +107,11 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith('question-1', ['course-a', 'course-b']));
-    expect(screen.queryByRole('checkbox', { name: 'Software Engineering' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Lehrveranstaltungen' })).not.toBeInTheDocument();
   });
 
   it('entfernt alle Zuordnungen mit einer leeren Liste', async () => {
@@ -118,18 +119,18 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematik 1' }));
+    await toggleCourse('Mathematik 1');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith('question-1', []));
   });
 
-  it('verwirft Änderungen beim Abbrechen', () => {
+  it('verwirft Änderungen beim Abbrechen', async () => {
     const save = vi.fn();
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
 
     expect(save).not.toHaveBeenCalled();
@@ -142,12 +143,12 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto');
     expect(screen.getByText('Zugeordnet:').parentElement).toHaveTextContent('Mathematik 1');
-    expect(screen.getByRole('checkbox', { name: 'Software Engineering' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Software Engineering entfernen' })).toBeInTheDocument();
   });
 });
 

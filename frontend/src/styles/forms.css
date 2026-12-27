@@ -161,15 +161,14 @@ select.form-input {
   color: var(--color-text-muted);
 }
 
-/* Auswahl: Lehrveranstaltungen und Fragetypen */
+/* Auswahl der Fragetypen */
 .checkbox-group {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-sm);
 }
 
-.checkbox-label,
-.archive-course-option {
+.checkbox-label {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
@@ -185,26 +184,22 @@ select.form-input {
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.checkbox-label:hover,
-.archive-course-option:hover {
+.checkbox-label:hover {
   border-color: var(--color-border-input);
 }
 
 .checkbox-label--checked,
-.checkbox-label--checked:hover,
-.archive-course-option:has(input:checked) {
+.checkbox-label--checked:hover {
   border-color: var(--color-primary);
   background: var(--color-primary-light);
 }
 
-.checkbox-label:has(input:focus-visible),
-.archive-course-option:has(input:focus-visible) {
+.checkbox-label:has(input:focus-visible) {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-.checkbox-label input,
-.archive-course-option input {
+.checkbox-label input {
   flex-shrink: 0;
   width: 1.125rem;
   min-height: 0;

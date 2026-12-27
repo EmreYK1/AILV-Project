@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { DataRouter } from '../DataRouter';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -338,7 +339,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
 
     expect((await screen.findAllByText('Was ist eine Matrix?'))[0]).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematik 1' }));
+    await toggleCourse('Mathematik 1');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Die Frage passt nicht mehr zum aktiven Filter');
@@ -390,9 +391,9 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
 
     fireEvent.click(topicCards()[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematik 1' }));
+    await toggleCourse('Mathematik 1');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Mathematik 1' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Lehrveranstaltungen' })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Zurück zur Liste/i }));
 
     await waitFor(() => expect(screen.getAllByText('3 Fragen')).toHaveLength(cards));

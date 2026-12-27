@@ -2,6 +2,7 @@
 // Detail-Ansicht eines archivierten Themas: Liste der Fragen mit Edit-/Save-/Delete-Aktionen.
 
 import React from 'react';
+import { CoursePicker } from '../../components/courses';
 import { QuestionSelectionBar, QuestionsList } from '../../components/generate';
 import { ConfirmDialog, ErrorBanner, ExportDropdownButton } from '../../components/shared';
 import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generatedQuestion';
@@ -117,12 +118,9 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
             <div className="archive-question-courses-editor">
               <fieldset disabled={isSaving}>
                 <legend>Lehrveranstaltungen auswählen</legend>
-                {courses.length === 0 ? <p>Keine eigenen LVs vorhanden.</p> : courses.map((course) => (
-                    <label key={course.id} className="archive-course-option">
-                      <input type="checkbox" checked={draftIds.includes(course.id)} onChange={() => toggleCourse(course.id)} />
-                      {course.name}
-                    </label>
-                ))}
+                {courses.length === 0
+                    ? <p>Keine eigenen LVs vorhanden.</p>
+                    : <CoursePicker courses={courses} selectedIds={draftIds} onToggle={toggleCourse} disabled={isSaving} />}
               </fieldset>
               <p className="archive-question-courses-hint">Keine Auswahl = Allgemein (alle Zuordnungen entfernen).</p>
               {error && <div className="error-banner" role="alert">{error}</div>}

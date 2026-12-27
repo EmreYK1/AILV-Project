@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import type { DeckSlideItem, SlideDraft } from '../../types/slides';
 import type { Course } from '../../types/courses';
+import { CoursePicker } from '../../components/courses';
 import { SlidesPreview } from '../../components/slides/SlidesPreview';
 import { ErrorBanner, ConfirmDialog, Modal, RenameDialog, SlidesExportDropdownButton } from '../../components/shared';
 import { formatDateToGerman } from '../../utils/dateUtils';
@@ -104,6 +105,12 @@ export const SlidesDeckDetailPage: React.FC = () => {
     }
   };
 
+  const toggleCourse = (courseId: string) => {
+    setCourseDraft((current) => current.includes(courseId)
+      ? current.filter((id) => id !== courseId)
+      : [...current, courseId]);
+  };
+
   const saveCourseAssignment = async () => {
     if (!deckId) return;
     setIsSavingCourses(true);
@@ -158,7 +165,9 @@ export const SlidesDeckDetailPage: React.FC = () => {
           {!isEditingCourses ? <button type="button" className="secondary-button archive-question-courses-edit" onClick={() => { setCourseDraft(deck.course_ids ?? []); setCourseError(null); setIsEditingCourses(true); }}>LV-Zuordnung ändern</button> : <div className="archive-question-courses-editor">
             <fieldset disabled={isSavingCourses}>
               <legend>Lehrveranstaltungen auswählen</legend>
-              {courses.length === 0 ? <p>Keine eigenen LVs verfügbar.</p> : courses.map((course) => <label key={course.id} className="archive-course-option"><input type="checkbox" checked={courseDraft.includes(course.id)} onChange={() => setCourseDraft((current) => current.includes(course.id) ? current.filter((id) => id !== course.id) : [...current, course.id])} />{course.name}</label>)}
+              {courses.length === 0
+                ? <p>Keine eigenen LVs verfügbar.</p>
+                : <CoursePicker courses={courses} selectedIds={courseDraft} onToggle={toggleCourse} disabled={isSavingCourses} />}
             </fieldset>
             <p className="archive-question-courses-hint">Keine Auswahl = Allgemein (alle Zuordnungen entfernen).</p>
             {courseError && <ErrorBanner message={courseError} />}

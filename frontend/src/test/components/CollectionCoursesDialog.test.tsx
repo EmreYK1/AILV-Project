@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CollectionCoursesDialog } from '../../components/archive';
 import { ApiError } from '../../error-handling/AppErrors';
@@ -31,13 +32,13 @@ describe('CollectionCoursesDialog', () => {
   });
 
   it('übergibt nur die Änderungen und schließt danach', async () => {
-    expect(await screen.findByLabelText('Alle')).toBeChecked();
-    expect(screen.getByLabelText('Einzelne')).not.toBeChecked();
+    expect(await screen.findByRole('button', { name: 'Alle entfernen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einzelne entfernen' })).not.toBeInTheDocument();
     expect(screen.getByText(/Diese bleiben erhalten/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zuordnung speichern' })).toBeDisabled();
 
-    fireEvent.click(screen.getByLabelText('Alle'));
-    fireEvent.click(screen.getByLabelText('Neu'));
+    await toggleCourse('Alle');
+    await toggleCourse('Neu');
     fireEvent.click(screen.getByRole('button', { name: 'Zuordnung speichern' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -47,11 +48,11 @@ describe('CollectionCoursesDialog', () => {
   it('bleibt bei einem Fehler mit der Auswahl offen', async () => {
     onSave.mockRejectedValue(new ApiError('Course not found', 404));
 
-    fireEvent.click(await screen.findByLabelText('Neu'));
+    await toggleCourse('Neu');
     fireEvent.click(screen.getByRole('button', { name: 'Zuordnung speichern' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht');
-    expect(screen.getByLabelText('Neu')).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Neu entfernen' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 });

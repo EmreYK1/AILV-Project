@@ -3,8 +3,12 @@
 
 import React, { useState } from 'react';
 import type { Course } from '../../types/courses';
+import { sortCoursesByName } from '../../hooks/courses/useCourses';
 import { getCourseColors } from '../../utils/courseColor';
 import { CourseDot } from '../shared';
+
+// Am Bildschirm sind das etwa zwei Zeilen, weitere LVs erscheinen auf Klick oder beim Ziehen.
+const VISIBLE_COURSE_COUNT = 8;
 
 interface CourseFilterBarProps {
   label: string;
@@ -30,7 +34,13 @@ export const CourseFilterBar: React.FC<CourseFilterBarProps> = ({
   onDropOnCourse,
 }) => {
   const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
   const courseColors = getCourseColors(courses);
+  const sortedCourses = sortCoursesByName(courses);
+  const hiddenCourses = isExpanded
+    ? []
+    : sortedCourses.slice(VISIBLE_COURSE_COUNT).filter((course) => !selectedCourseIds.includes(course.id));
+  const visibleCourses = sortedCourses.filter((course) => !hiddenCourses.includes(course));
   const isAllSelected = selectedCourseIds.length === 0 && !filterUnassigned;
 
   function getClassName(isActive: boolean, courseId?: string): string {
@@ -54,6 +64,25 @@ export const CourseFilterBar: React.FC<CourseFilterBarProps> = ({
     onDropOnCourse(courseId);
   }
 
+  function renderCourse(course: Course): React.ReactElement {
+    const isSelected = selectedCourseIds.includes(course.id);
+    return (
+      <button
+        key={course.id}
+        type="button"
+        className={getClassName(isSelected, course.id)}
+        onClick={() => onToggleCourse?.(course.id)}
+        aria-pressed={isSelected}
+        onDragOver={(event) => handleDragOver(event, course.id)}
+        onDragLeave={() => setHoveredCourseId(null)}
+        onDrop={(event) => handleDrop(event, course.id)}
+      >
+        <CourseDot color={courseColors.get(course.id)} />
+        {course.name}
+      </button>
+    );
+  }
+
   return (
     <div
       className={`archive-filter-bar${isDropTarget ? ' archive-filter-bar--drop' : ''}`}
@@ -72,24 +101,21 @@ export const CourseFilterBar: React.FC<CourseFilterBarProps> = ({
       >
         Ohne LV / Allgemein
       </button>
-      {courses.map((course) => {
-        const isSelected = selectedCourseIds.includes(course.id);
-        return (
-          <button
-            key={course.id}
-            type="button"
-            className={getClassName(isSelected, course.id)}
-            onClick={() => onToggleCourse?.(course.id)}
-            aria-pressed={isSelected}
-            onDragOver={(event) => handleDragOver(event, course.id)}
-            onDragLeave={() => setHoveredCourseId(null)}
-            onDrop={(event) => handleDrop(event, course.id)}
-          >
-            <CourseDot color={courseColors.get(course.id)} />
-            {course.name}
-          </button>
-        );
-      })}
+      {visibleCourses.map(renderCourse)}
+      {(hiddenCourses.length > 0 || isExpanded) && (
+        <button
+          type="button"
+          className="archive-filter-reset"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded(!isExpanded)}
+        >
+          {isExpanded ? 'Weniger anzeigen' : `${hiddenCourses.length} weitere anzeigen`}
+        </button>
+      )}
+      {/* Liegt über der Liste: Rutscht die gezogene Zeile weg, bricht der Browser das Ziehen ab. */}
+      {isDropTarget && hiddenCourses.length > 0 && (
+        <div className="archive-filter-more">{hiddenCourses.map(renderCourse)}</div>
+      )}
     </div>
   );
 };

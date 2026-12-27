@@ -260,10 +260,26 @@
   box-shadow: 0 0 0 0.625rem var(--color-bg-card), 0 0 1.5rem 0.625rem rgba(22, 27, 46, 0.18);
 }
 
+/* Setzt die Fläche der Leiste nach unten fort */
+.archive-filter-more {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: -0.625rem;
+  right: -0.625rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  max-height: 50vh;
+  padding: 0.25rem 0.625rem 0.75rem;
+  overflow-y: auto;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  background: var(--color-bg-card);
+  box-shadow: 0 1rem 1.25rem -0.5rem rgba(22, 27, 46, 0.18);
+}
+
 .archive-filter-btn--drop {
   border-color: var(--color-primary);
-  outline: 1px dashed var(--color-primary);
-  outline-offset: 2px;
+  border-style: dashed;
 }
 
 .archive-filter-btn--drop > * {
@@ -402,8 +418,7 @@
   border: none;
 }
 
-.archive-question-courses-editor fieldset,
-.draft-preview__course-list {
+.archive-question-courses-editor fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-sm);

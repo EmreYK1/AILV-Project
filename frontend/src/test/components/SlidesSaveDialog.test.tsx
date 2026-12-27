@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { describe, expect, it, vi } from 'vitest';
 import { SlidesSaveDialog } from '../../components/slides/SlidesSaveDialog';
 import * as coursesApi from '../../services/coursesApi';
@@ -16,8 +17,8 @@ describe('SlidesSaveDialog – LV-Auswahl', () => {
     const onSave = vi.fn();
     render(<SlidesSaveDialog isOpen onClose={vi.fn()} onSave={onSave} defaultTopic="Grundlagen" defaultCourseIds={NO_COURSES} />);
 
-    fireEvent.click(await screen.findByLabelText('Algorithmen'));
-    fireEvent.click(screen.getByLabelText('Datenbanken'));
+    await toggleCourse('Algorithmen');
+    await toggleCourse('Datenbanken');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith('Grundlagen', ['course-a', 'course-b']));

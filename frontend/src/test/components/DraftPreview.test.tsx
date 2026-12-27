@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -252,8 +253,8 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     expect(screen.getByText(/Mögliches Duplikat \(bereits in Sammlung\)/)).toBeInTheDocument();
 
     // Gemeinsame LV (course-1) ist vorausgewählt, course-2 nicht.
-    expect(screen.getByRole('checkbox', { name: 'Mathematik 1' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Informatik 1' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Mathematik 1 entfernen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Informatik 1 entfernen' })).not.toBeInTheDocument();
 
     // Einzeln ab- und anwählen
     fireEvent.click(cb1);
@@ -282,7 +283,7 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     fireEvent.change(q1Input, { target: { value: 'Bearbeitete Frage 1' } });
 
     // Zweite LV zusätzlich auswählen
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Informatik 1' }));
+    await toggleCourse('Informatik 1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
 

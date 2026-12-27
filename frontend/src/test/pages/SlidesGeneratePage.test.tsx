@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -395,14 +396,14 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
 
   it('schlägt die im Formular gewählte LV beim Speichern vor', async () => {
     renderSlidesGeneratePage();
-    fireEvent.click(await screen.findByLabelText('Algorithmen'));
+    await toggleCourse('Algorithmen');
     await startGeneration('job-1');
     await completeJob(mockFirstResponse);
 
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
-    expect(await within(dialog).findByLabelText('Algorithmen')).toBeChecked();
+    expect(await within(dialog).findByRole('button', { name: 'Algorithmen entfernen' })).toBeInTheDocument();
   });
 
   it('zeigt nach Schliessen des Modals das Formular mit den alten Werten', async () => {
@@ -440,7 +441,7 @@ describe('SlidesGeneratePage – Bearbeiten, Speichern und Exportieren', () => {
   async function openSaveDialog(): Promise<HTMLElement> {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
-    fireEvent.click(await within(dialog).findByLabelText('Algorithmen'));
+    await toggleCourse('Algorithmen', dialog);
     fireEvent.change(within(dialog).getByLabelText('Name des Folien-Decks'), {
       target: { value: 'Mein Deck' },
     });
@@ -483,7 +484,7 @@ describe('SlidesGeneratePage – Bearbeiten, Speichern und Exportieren', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht');
     expect(within(dialog).getByLabelText('Name des Folien-Decks')).toHaveValue('Mein Deck');
-    expect(within(dialog).getByLabelText('Algorithmen')).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Algorithmen entfernen' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Bearbeitet')).toBeInTheDocument();
   });
 

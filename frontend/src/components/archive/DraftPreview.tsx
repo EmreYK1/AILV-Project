@@ -3,6 +3,7 @@
 // Einzelne Auswahl, Duplikat-Kennzeichnung, LV-Vorauswahl, Übernehmen & Verwerfen.
 
 import React from 'react';
+import { CoursePicker } from '../courses';
 import { QuestionsList } from '../generate';
 import { ErrorBanner } from '../shared';
 import type { ArchiveDraft } from '../../types/collectionExtension';
@@ -96,18 +97,12 @@ export const DraftPreview: React.FC<DraftPreviewProps> = ({
       {courses.length > 0 && (
         <fieldset className="draft-preview__courses" disabled={isSubmitting}>
           <legend>Lehrveranstaltungen für übernommene Fragen</legend>
-          <div className="draft-preview__course-list">
-            {courses.map((course) => (
-              <label key={course.id} className="archive-course-option">
-                <input
-                  type="checkbox"
-                  checked={selectedCourseIds.includes(course.id)}
-                  onChange={() => onToggleCourse(course.id)}
-                />
-                <span>{course.name}</span>
-              </label>
-            ))}
-          </div>
+          <CoursePicker
+            courses={courses}
+            selectedIds={selectedCourseIds}
+            onToggle={onToggleCourse}
+            disabled={isSubmitting}
+          />
           <p className="draft-preview__courses-hint">
             Keine Auswahl = Allgemein (ohne LV-Zuordnung).
           </p>
