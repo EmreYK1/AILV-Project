@@ -439,8 +439,10 @@ select.form-input {
   animation: spin 0.75s linear infinite;
 }
 
-.pdf-upload-remove {
-  align-self: flex-start;
+.pdf-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
 }
 
 @media (max-width: 860px) {

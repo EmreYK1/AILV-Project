@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PdfUpload } from '../../components/shared';
 import { ApiError } from '../../error-handling/AppErrors';
 import { uploadPdf } from '../../services/uploadApi';
+import { triggerBlobDownload } from '../../utils/downloadUtils';
 
 vi.mock('../../services/uploadApi', () => ({ uploadPdf: vi.fn() }));
+vi.mock('../../utils/downloadUtils', () => ({ triggerBlobDownload: vi.fn() }));
 
 const pdf = new File(['%PDF'], 'skript.pdf', { type: 'application/pdf' });
 const MAX_PDF_SIZE = 20 * 1024 * 1024;
@@ -34,7 +36,7 @@ describe('PdfUpload', () => {
   });
 
   const input = () => document.querySelector<HTMLInputElement>('#pdf-upload')!;
-  const zone = () => screen.getByRole('button', { name: 'PDF-Datei hochladen' });
+  const zone = () => screen.getByRole('button', { name: /^PDF-Datei hochladen$|herunterladen$/ });
   const upload = (file: File) => fireEvent.change(input(), { target: { files: [file] } });
 
   it('zeigt nach dem Entfernen den Ausgangszustand und nimmt dieselbe Datei erneut an', async () => {
@@ -50,6 +52,27 @@ describe('PdfUpload', () => {
     upload(pdf);
     expect(await screen.findByText('skript.pdf')).toBeInTheDocument();
     expect(uploadPdf).toHaveBeenCalledTimes(2);
+  });
+
+  it('lädt beim Klick auf das übernommene PDF genau die hochgeladene Datei herunter', async () => {
+    const openPicker = vi.spyOn(input(), 'click');
+    fireEvent.click(zone());
+    expect(openPicker).toHaveBeenCalledTimes(1);
+    expect(triggerBlobDownload).not.toHaveBeenCalled();
+
+    upload(pdf);
+    fireEvent.click(await screen.findByRole('button', { name: 'skript.pdf herunterladen' }));
+
+    expect(triggerBlobDownload).toHaveBeenCalledWith(pdf, 'skript.pdf');
+    expect(openPicker).toHaveBeenCalledTimes(1);
+  });
+
+  it('öffnet mit „Anderes PDF wählen“ die Dateiauswahl', async () => {
+    const openPicker = vi.spyOn(input(), 'click');
+    upload(pdf);
+    fireEvent.click(await screen.findByRole('button', { name: 'Anderes PDF wählen' }));
+
+    expect(openPicker).toHaveBeenCalledTimes(1);
   });
 
   it('lädt eine abgelegte PDF-Datei hoch', async () => {

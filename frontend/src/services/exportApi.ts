@@ -1,18 +1,9 @@
 // Kein apiCall-Wrapper hier – der wirft bei Blob-Antworten einen ParseError
 import { API_BASE_URL } from './apiClient';
 import type { GeneratedQuestion } from '../types/generatedQuestion';
+import { triggerBlobDownload } from '../utils/downloadUtils';
 
 const AUTH_TOKEN_STORAGE_KEY = 'authToken';
-
-// Blob in eine temporäre URL packen, Download auslösen und URL sofort wieder freigeben
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(objectUrl);
-}
 
 // Authentifizierten Request abschicken (mit Body als POST) und die Antwort als Blob zurückgeben
 async function fetchExport(url: string, body?: unknown): Promise<Blob> {

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePdfUpload } from '../../hooks/shared/usePdfUpload';
 import { MAX_CONTEXT_TEXT_LENGTH, MAX_PDF_SIZE_MB } from '../../constants/formConstants';
+import { triggerBlobDownload } from '../../utils/downloadUtils';
 import { formatInteger } from '../../utils/evaluationFormat';
 import { ErrorBanner } from './ErrorBanner';
 
@@ -60,11 +61,9 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
     void uploadFile(selectedFile);
   }
 
-  function handleZoneClick() {
+  function openFilePicker() {
     inputRef.current?.click();
   }
-
-  const hasPdf = Boolean(extractedText);
 
   return (
     <div className="pdf-upload-container">
@@ -89,22 +88,22 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
         className={
           'pdf-drop-zone' +
           (isDragOver ? ' pdf-drop-zone--drag-over' : '') +
-          (hasPdf ? ' pdf-drop-zone--has-file' : '') +
+          (file ? ' pdf-drop-zone--has-file' : '') +
           (loading ? ' pdf-drop-zone--loading' : '')
         }
-        onClick={handleZoneClick}
+        onClick={file ? () => triggerBlobDownload(file, file.name) : openFilePicker}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         disabled={loading}
-        aria-label="PDF-Datei hochladen"
+        aria-label={file ? `${file.name} herunterladen` : 'PDF-Datei hochladen'}
       >
         {loading ? (
           <div className="pdf-drop-zone__content">
             <span className="pdf-drop-zone__spinner" aria-hidden="true" />
             <span className="pdf-drop-zone__text">PDF wird gelesen …</span>
           </div>
-        ) : hasPdf ? (
+        ) : file ? (
           <div className="pdf-drop-zone__content">
             <svg className="pdf-drop-zone__icon pdf-drop-zone__icon--file" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -112,8 +111,8 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
               <line x1="16" y1="13" x2="8" y2="13" />
               <line x1="16" y1="17" x2="8" y2="17" />
             </svg>
-            <span className="pdf-drop-zone__filename">{file?.name ?? 'PDF'}</span>
-            <span className="pdf-drop-zone__hint">Text übernommen. Klicken zum Ändern.</span>
+            <span className="pdf-drop-zone__filename">{file.name}</span>
+            <span className="pdf-drop-zone__hint">Text übernommen. Klicken zum Herunterladen.</span>
           </div>
         ) : (
           <div className="pdf-drop-zone__content">
@@ -130,15 +129,20 @@ export const PdfUpload: React.FC<PdfUploadProps> = ({ extractedText, onExtracted
         )}
       </button>
 
-      {hasPdf && (
-        <button
-          type="button"
-          className="secondary-button pdf-upload-remove"
-          onClick={() => onExtractedText(undefined)}
-          disabled={disabled || loading}
-        >
-          PDF entfernen
-        </button>
+      {file && (
+        <div className="pdf-upload-actions">
+          <button type="button" className="secondary-button" onClick={openFilePicker} disabled={disabled || loading}>
+            Anderes PDF wählen
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => onExtractedText(undefined)}
+            disabled={disabled || loading}
+          >
+            PDF entfernen
+          </button>
+        </div>
       )}
     </div>
   );
