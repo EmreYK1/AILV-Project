@@ -56,6 +56,50 @@ describe('useGenerateForm Hook', () => {
   });
 });
 
+describe('useGenerateForm – Fehlermeldung zum Thema', () => {
+  const TOPIC_ERROR = 'Thema muss mindestens 3 Zeichen lang sein.';
+
+  function renderForm(onSubmit = vi.fn()) {
+    return renderHook(() => useGenerateForm({ onSubmit })).result;
+  }
+
+  it('erscheint nicht, solange nur andere Felder geändert werden', () => {
+    const result = renderForm();
+    act(() => result.current.setUploadContext('Text aus dem PDF'));
+    act(() => result.current.setCourseIds(['lv-1']));
+    expect(result.current.errors).toEqual({});
+
+    act(() => result.current.handleTypeToggle('SCQ'));
+    expect(result.current.errors.types).toBeDefined();
+    expect(result.current.errors.topic).toBeUndefined();
+  });
+
+  it('erscheint beim Verlassen des Feldes und verschwindet mit einem gültigen Thema', () => {
+    const result = renderForm();
+    const enterTopic = (value: string) =>
+      act(() => result.current.handleInputChange({ target: { name: 'topic', value } } as any));
+
+    enterTopic('KI');
+    expect(result.current.errors.topic).toBeUndefined();
+    act(() => result.current.handleBlur({ target: { name: 'topic', value: 'KI' } } as any));
+    expect(result.current.errors.topic).toBe(TOPIC_ERROR);
+
+    enterTopic('KI-Ethik');
+    expect(result.current.errors.topic).toBeUndefined();
+  });
+
+  it('erscheint beim Absenden ohne Thema, und es wird nichts gestartet', async () => {
+    const onSubmit = vi.fn();
+    const result = renderForm(onSubmit);
+    await waitFor(() => expect(result.current.modelsLoading).toBe(false));
+
+    act(() => result.current.handleSubmit({ preventDefault: () => {} } as any));
+
+    expect(result.current.errors.topic).toBe(TOPIC_ERROR);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
 // KI-Auswahl nach dem Herausziehen in useGenerationModels (SCRUM-71): Verhalten wie vorher.
 describe('useGenerateForm – KI-Auswahl', () => {
   it('wählt nach dem Laden OpenAI mit dem ersten verfügbaren Modell', async () => {

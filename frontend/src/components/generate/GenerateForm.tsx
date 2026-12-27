@@ -99,6 +99,7 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
               autoComplete="off"
               value={formValues.topic}
               onChange={handleInputChange}
+              onBlur={handleBlur}
               aria-invalid={Boolean(errors.topic)}
               aria-describedby={errors.topic ? 'topic-error' : undefined}
               required

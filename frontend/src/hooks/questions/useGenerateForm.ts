@@ -121,14 +121,16 @@ export const useGenerateForm = ({
 
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [validationStarted, setValidationStarted] = useState(false);
+  const [isTopicChecked, setIsTopicChecked] = useState(false);
 
   // Nach der ersten Eingabe werden Änderungen laufend validiert.
   // Der State-Updater selbst bleibt frei von weiteren State-Änderungen.
   useEffect(() => {
-    if (validationStarted) {
-      setErrors(validate(formValues));
-    }
-  }, [formValues, validationStarted]);
+    if (!validationStarted) return;
+    const { topic, ...otherErrors } = validate(formValues);
+    // Ein noch nicht ausgefülltes Thema wird erst beim Verlassen des Feldes oder beim Absenden gemeldet.
+    setErrors(topic && isTopicChecked ? { topic, ...otherErrors } : otherErrors);
+  }, [formValues, validationStarted, isTopicChecked]);
 
   const updateFormValues = (
     updater: (
@@ -273,6 +275,12 @@ export const useGenerateForm = ({
   ): void => {
     const { name, value } = event.target;
 
+    if (name === 'topic') {
+      setValidationStarted(true);
+      setIsTopicChecked(true);
+      return;
+    }
+
     if (
       value === '' &&
       (name === 'count' || getDifficultyKey(name) !== null)
@@ -346,6 +354,7 @@ export const useGenerateForm = ({
     if (isLoading) return;
 
     setValidationStarted(true);
+    setIsTopicChecked(true);
 
     const validationErrors = validate(formValues);
     setErrors(validationErrors);
