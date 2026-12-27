@@ -16,6 +16,8 @@ from ..models.archive_models import (
     ArchiveDeleteResponse,
 )
 from ..models.course_models import (
+    CollectionCoursesRequest,
+    CollectionCoursesResponse,
     QuestionCoursesAssignmentRequest,
     QuestionCoursesAssignmentResponse,
 )
@@ -98,6 +100,16 @@ def assign_question_courses_endpoint(
     return course_service.assign_courses_to_question(
         db, current_user.id, question_id, payload
     )
+
+
+@router.put("/archive/{request_id}/courses", response_model=CollectionCoursesResponse)
+def assign_collection_courses_endpoint(
+    request_id: UUID,
+    payload: CollectionCoursesRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CollectionCoursesResponse:
+    return course_service.assign_courses_to_collection(db, current_user.id, request_id, payload)
 
 
 @router.put("/archive/{request_id}/questions", response_model=ArchiveQuestionsResponse)

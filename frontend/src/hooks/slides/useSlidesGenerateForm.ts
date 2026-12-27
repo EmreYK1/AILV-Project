@@ -33,6 +33,7 @@ export interface SlidesFormValues {
   contentMode: ContentMode;
   contextText: string;
   uploadContext: string;
+  courseIds: string[];
   // KI-Auswahl (SCRUM-71), gleiche Regeln wie im Fragenformular.
   provider: GenerationProvider;
   model: string;
@@ -45,6 +46,7 @@ const INITIAL_VALUES: SlidesFormValues = {
   contentMode: 'bullets',
   contextText: '',
   uploadContext: '',
+  courseIds: [],
   provider: 'openai',
   model: '',
 };
@@ -99,6 +101,8 @@ export interface UseSlidesGenerateFormReturn {
   ) => void;
   handleSubmit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
   setUploadContext: (value: string | undefined) => void;
+  courseIds: string[]; // Auswahl für das Speichern; kommt aus dem Job und übersteht damit das Neuladen
+  setCourseIds: (courseIds: string[]) => void;
   regenerate: () => Promise<void>;
   saveSlides: (draft: SlidesGenerateResponse, name: string, courseIds: string[]) => Promise<void>;
   cancelGeneration: () => Promise<void>;
@@ -127,7 +131,7 @@ export function useSlidesGenerateForm(
     props.onGenerateStart?.();
     try {
       const result = await generateSlides(toApiRequest(values, customPrompts));
-      addJob(result.job_id, 'generate_slides'); // Job im Context registrieren → Polling startet
+      addJob(result.job_id, 'generate_slides', values.courseIds); // Job im Context registrieren → Polling startet
       setPersistentJobId(result.job_id);
       setSavedDeckId(null);
     } catch (error) {
@@ -273,6 +277,8 @@ export function useSlidesGenerateForm(
     handleBlur: base.handleBlur,
     handleSubmit,
     setUploadContext,
+    courseIds: slidesJob?.courseIds ?? base.formValues.courseIds,
+    setCourseIds: (courseIds) => base.setFieldValue('courseIds', courseIds),
     regenerate,
     saveSlides,
     cancelGeneration,

@@ -11,6 +11,7 @@ import {
 import type { UseGenerateFormReturn } from '../../hooks/questions/useGenerateForm';
 import { focusFirstInvalidField } from '../../utils/focusUtils';
 
+import { CourseSelect } from '../courses';
 import { AiModelSelect, ErrorBanner, FormSection, PdfUpload } from '../shared';
 
 const DIFFICULTY_FIELDS = [
@@ -47,12 +48,7 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
 }) => {
   const {
     formValues,
-    courses,
-    coursesLoading,
-    coursesError,
-    reloadCourses,
-    toggleCourse,
-    clearCourseSelection,
+    setCourseIds,
     displayValues,
     errors,
     isLoading: formIsLoading,
@@ -75,14 +71,8 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
 
   const submitDisabled =
     formIsLoading ||
-    coursesLoading ||
     !selectionValid ||
     Object.keys(errors).length > 0;
-
-  const selectedCourseIds = formValues.course_ids ?? [];
-  const unavailableCourseIds = selectedCourseIds.filter(
-    (id) => !courses.some((course) => course.id === id)
-  );
 
   function handleFormSubmit(event: React.FormEvent<HTMLFormElement>): void {
     handleSubmit(event);
@@ -120,76 +110,12 @@ export const GenerateForm: React.FC<GenerateFormProps> = ({
             )}
           </div>
 
-          <div className="form-row">
-            <p className="form-label">Lehrveranstaltungen (optional)</p>
-            <p className="sr-only" aria-live="polite">
-              {selectedCourseIds.length === 0
-                ? 'Aktuelle Auswahl: Keine LV / Allgemein'
-                : `Aktuelle Auswahl: ${selectedCourseIds.length} Lehrveranstaltung(en)`}
-            </p>
-
-            {coursesLoading && (
-              <p className="form-helper" role="status">Lehrveranstaltungen werden geladen …</p>
-            )}
-            {coursesError && (
-              <>
-                <ErrorBanner message={coursesError} />
-                <p className="form-helper">
-                  Ihre bisherige Auswahl bleibt erhalten. Sie können bewusst ohne LV-Zuordnung fortfahren.
-                </p>
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={reloadCourses}
-                    disabled={formIsLoading || coursesLoading}
-                  >
-                    Erneut laden
-                  </button>
-                  {selectedCourseIds.length > 0 && (
-                    <button type="button" className="secondary-button" onClick={clearCourseSelection} disabled={formIsLoading}>
-                      Auswahl löschen und ohne LV fortfahren
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-            {!coursesLoading && !coursesError && courses.length === 0 && (
-              <p className="form-helper">Keine eigenen Lehrveranstaltungen vorhanden – es werden allgemeine Fragen erstellt.</p>
-            )}
-            {unavailableCourseIds.length > 0 && (
-              <div className="form-row" role="status">
-                <p className="form-helper">Ausgewählte, nicht mehr verfügbare Lehrveranstaltungen:</p>
-                {unavailableCourseIds.map((id) => (
-                  <label key={id} className="checkbox-label checkbox-label--checked">
-                    <input type="checkbox" checked onChange={() => toggleCourse(id)} disabled={formIsLoading} />
-                    <span>{id} (nicht verfügbar) – Auswahl entfernen</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            {courses.length > 0 && (
-              <>
-                <div className="checkbox-group" role="group" aria-label="Lehrveranstaltungen">
-                  {courses.map((course) => (
-                    <label
-                      key={course.id}
-                      className={`checkbox-label${selectedCourseIds.includes(course.id) ? ' checkbox-label--checked' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedCourseIds.includes(course.id)}
-                        onChange={() => toggleCourse(course.id)}
-                        disabled={formIsLoading}
-                      />
-                      <span>{course.name}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="form-helper">Ohne Auswahl werden allgemeine Fragen erstellt.</p>
-              </>
-            )}
-          </div>
+          <CourseSelect
+            selectedIds={formValues.course_ids ?? []}
+            onChange={setCourseIds}
+            hint="Ohne Auswahl werden allgemeine Fragen erstellt."
+            disabled={formIsLoading}
+          />
         </FormSection>
 
         <FormSection

@@ -21,8 +21,6 @@ import {
   type ValidationErrors,
 } from '../../validators/generateValidator';
 import { sanitizeToDigitsOnly } from '../../utils/inputSanitizer';
-import { listCourses } from '../../services/coursesApi';
-import type { Course } from '../../types/courses';
 
 import type {
   GenerationModel,
@@ -67,12 +65,7 @@ function getDifficultyKey(name: string): DifficultyKey | null {
 }
 
 export interface UseGenerateFormReturn {
-  courses: Course[];
-  coursesLoading: boolean;
-  coursesError: string | null;
-  reloadCourses: () => void;
-  toggleCourse: (courseId: string) => void;
-  clearCourseSelection: () => void;
+  setCourseIds: (courseIds: string[]) => void;
 
   models: GenerationModel[];
   modelsLoading: boolean;
@@ -129,11 +122,6 @@ export const useGenerateForm = ({
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [validationStarted, setValidationStarted] = useState(false);
 
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [coursesLoading, setCoursesLoading] = useState(true);
-  const [coursesError, setCoursesError] = useState<string | null>(null);
-  const [coursesReload, setCoursesReload] = useState(0);
-
   // Nach der ersten Eingabe werden Änderungen laufend validiert.
   // Der State-Updater selbst bleibt frei von weiteren State-Änderungen.
   useEffect(() => {
@@ -141,28 +129,6 @@ export const useGenerateForm = ({
       setErrors(validate(formValues));
     }
   }, [formValues, validationStarted]);
-
-  // Eigene Lehrveranstaltungen laden. Ein Fehler blockiert die Generierung nicht;
-  // bestehende Auswahl bleibt erhalten, bis der Benutzer sie selbst ändert.
-  useEffect(() => {
-    let cancelled = false;
-    const loadCourses = async (): Promise<void> => {
-      setCoursesLoading(true);
-      setCoursesError(null);
-      try {
-        const response = await listCourses();
-        if (!cancelled) setCourses(response);
-      } catch {
-        if (!cancelled) {
-          setCoursesError('Lehrveranstaltungen konnten nicht geladen werden. Sie können erneut laden oder bewusst ohne LV-Zuordnung fortfahren.');
-        }
-      } finally {
-        if (!cancelled) setCoursesLoading(false);
-      }
-    };
-    void loadCourses();
-    return () => { cancelled = true; };
-  }, [coursesReload]);
 
   const updateFormValues = (
     updater: (
@@ -201,26 +167,8 @@ export const useGenerateForm = ({
     setModel,
   } = generationModels;
 
-  const reloadCourses = (): void => {
-    if (isLoading || coursesLoading) return;
-    setCoursesLoading(true);
-    setCoursesError(null);
-    setCoursesReload((previous) => previous + 1);
-  };
-
-  const toggleCourse = (courseId: string): void => {
-    if (isLoading) return;
-    updateFormValues((previous) => ({
-      ...previous,
-      course_ids: (previous.course_ids ?? []).includes(courseId)
-        ? (previous.course_ids ?? []).filter((id) => id !== courseId)
-        : [...(previous.course_ids ?? []), courseId],
-    }));
-  };
-
-  const clearCourseSelection = (): void => {
-    if (isLoading) return;
-    updateFormValues((previous) => ({ ...previous, course_ids: [] }));
+  const setCourseIds = (courseIds: string[]): void => {
+    updateFormValues((previous) => ({ ...previous, course_ids: courseIds }));
   };
 
   const reloadModels = (): void => {
@@ -426,12 +374,7 @@ export const useGenerateForm = ({
   };
 
   return {
-    courses,
-    coursesLoading,
-    coursesError,
-    reloadCourses,
-    toggleCourse,
-    clearCourseSelection,
+    setCourseIds,
     models,
     modelsLoading,
     modelsError,

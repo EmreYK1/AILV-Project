@@ -6,6 +6,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.course_models import (
+    CollectionCoursesRequest,
+    CollectionCoursesResponse,
     CourseCreate,
     CourseDeleteResponse,
     CourseResponse,
@@ -14,6 +16,7 @@ from ..models.course_models import (
     QuestionCoursesAssignmentResponse,
 )
 from ..persistence import course_repo
+from ..persistence.archive_repo import get_generation_request_by_id, get_questions_by_request_id
 
 
 def _name_conflict() -> HTTPException:
@@ -170,3 +173,16 @@ def assign_courses_to_question(
         question_id=question_id,
         course_ids=updated_ids,
     )
+
+
+def assign_courses_to_collection(
+    db: Session, user_id: UUID, request_id: UUID, payload: CollectionCoursesRequest,
+) -> CollectionCoursesResponse:
+    collection = get_generation_request_by_id(db, request_id)
+    if not collection or collection.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+
+    add_course_ids = ensure_courses_belong_to_user(db, user_id, payload.add_course_ids)
+    question_ids = [question.id for question in get_questions_by_request_id(db, request_id)]
+    course_repo.update_courses_of_questions(db, question_ids, add_course_ids, payload.remove_course_ids)
+    return CollectionCoursesResponse(request_id=request_id, question_count=len(question_ids))

@@ -805,3 +805,47 @@ def test_legacy_migration_and_backward_compatibility(
     res_topics_final = client.get("/api/archive/topics", headers=headers)
     assert res_topics_final.status_code == 200
     assert len(res_topics_final.json()["topics"]) == 2
+
+
+@pytest.fixture
+def collection(client, two_users, finalized_archive_factory):
+    owner = two_users[0]
+    data = finalized_archive_factory(owner["user"], topic="Sammlung", question_count=2)
+
+    def create_course(name, headers=owner["headers"]):
+        return client.post("/api/courses", json={"name": name}, headers=headers).json()["id"]
+
+    def assignments():
+        questions = client.get(f"/api/archive/{data['request_id']}/questions", headers=owner["headers"]).json()["questions"]
+        return {q["id"]: set(q["course_ids"]) for q in questions}
+
+    return owner["headers"], data, create_course, assignments
+
+
+def test_collection_assignment_adds_and_removes_only_the_named_courses(client, collection):
+    headers, data, create_course, assignments = collection
+    old, partial, new = (create_course(name) for name in ("Alt", "Teilweise", "Neu"))
+    first, second = map(str, data["question_ids"])
+    client.put(f"/api/archive/questions/{first}/courses", json={"course_ids": [old, partial]}, headers=headers)
+    client.put(f"/api/archive/questions/{second}/courses", json={"course_ids": [old, new]}, headers=headers)
+
+    response = client.put(
+        f"/api/archive/{data['request_id']}/courses",
+        json={"add_course_ids": [new], "remove_course_ids": [old]}, headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["question_count"] == 2
+    assert assignments() == {first: {partial, new}, second: {new}}
+
+
+def test_collection_assignment_rejects_foreign_courses_and_collections(client, two_users, collection):
+    headers, data, create_course, assignments = collection
+    foreign_headers = two_users[1]["headers"]
+    own, foreign = create_course("Eigene"), create_course("Fremde", foreign_headers)
+    url = f"/api/archive/{data['request_id']}/courses"
+
+    assert client.put(url, json={"add_course_ids": [own, foreign]}, headers=headers).status_code == 404
+    assert client.put(url, json={"add_course_ids": [foreign]}, headers=foreign_headers).status_code == 404
+    assert client.put(url, json={"add_course_ids": [own], "remove_course_ids": [own]}, headers=headers).status_code == 422
+    assert set().union(*assignments().values()) == set()

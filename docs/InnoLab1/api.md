@@ -50,6 +50,10 @@ Gibt bei gültigen Credentials einen JWT zurück.
 }
 ```
 
+### GET /api/auth/me
+
+Gibt `id`, `username` und `email` des angemeldeten Users zurück.
+
 ### PUT /api/auth/password
 
 Ändert das Passwort des eingeloggten Users. Neues Passwort muss mindestens 8 Zeichen haben.
@@ -195,6 +199,18 @@ Verschiebt generierte Fragen aus dem temporären Speicher ins Archiv. Die Fragen
 }
 ```
 
+### POST /api/jobs/{job_id}/export
+
+Exportiert im Dialog bearbeitete, noch nicht gespeicherte Fragen als Datei. `format` ist `pdf`, `exam` oder `moodle`. Gespeichert wird dabei nichts.
+
+**Request Body:**
+```json
+{
+  "format": "pdf",
+  "questions": [ ... ]
+}
+```
+
 ### LV-Auswahl beim Generieren und Speichern (`course_ids`)
 
 Fragen können schon beim Generieren eigenen Lehrveranstaltungen zugeordnet werden (SCRUM-43). Die Zuordnungen entstehen erst beim Speichern, weil erst dort die endgültigen Fragen angelegt werden.
@@ -222,6 +238,7 @@ Nachträglich ändern lassen sich die Zuordnungen über `PUT /api/archive/questi
 | `PUT`    | `/api/archive/{request_id}/questions` | Fragen eines Themas aktualisieren |
 | `DELETE` | `/api/archive/{request_id}` | Themen-Eintrag löschen |
 | `PUT` / `PATCH` | `/api/archive/questions/{question_id}/courses` | Vollständige LV-Zuordnung einer Frage setzen oder entfernen |
+| `PUT` | `/api/archive/{request_id}/courses` | LVs bei allen Fragen eines Themas ergänzen oder entfernen |
 
 ---
 
@@ -390,6 +407,23 @@ Content-Type: application/json
   "course_ids": []
 }
 ```
+
+#### Beispiel 3: Alle Fragen eines Themas auf einmal zuordnen
+```http
+PUT /api/archive/{request_id}/courses
+Authorization: Bearer eyJ...
+Content-Type: application/json
+
+{
+  "add_course_ids": ["3f2b8c1e-0a6d-4c52-9f0e-1d7a5b9c2e41"],
+  "remove_course_ids": []
+}
+```
+**Response `200 OK`:**
+```json
+{ "request_id": "uuid", "question_count": 20 }
+```
+Andere Zuordnungen einzelner Fragen bleiben erhalten. Steht eine LV in beiden Listen, kommt `422`; bei einem fremden Thema oder einer fremden LV `404`.
 
 ---
 

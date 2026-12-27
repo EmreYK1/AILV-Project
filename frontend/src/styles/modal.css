@@ -47,7 +47,8 @@
 }
 
 /* Dialoge, die nur ein kurzes Formular enthalten */
-.questions-modal:has(> form) {
+.questions-modal:has(> form),
+.questions-modal:has(> .collection-courses) {
   width: min(38rem, 100%);
 }
 

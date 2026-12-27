@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry } from '../../services/questionsApi';
-import { listCourses, setQuestionCourses } from '../../services/coursesApi';
+import { listCourses, setQuestionCourses, updateCollectionCourses } from '../../services/coursesApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { ArchiveTopic, ArchiveFilterOptions } from '../../types/api';
 import type { Course } from '../../types/courses';
@@ -301,6 +301,23 @@ export function useArchiveWorkflow(
     }
   };
 
+  const handleSaveCollectionCourses = async (addCourseIds: string[], removeCourseIds: string[]) => {
+    if (!selectedRequestId) return;
+
+    setAssignmentNotice(null);
+    await updateCollectionCourses(selectedRequestId, addCourseIds, removeCourseIds);
+    setAssignmentNotice('Die LV-Zuordnung der ganzen Sammlung wurde gespeichert.');
+
+    await handleReloadCollection();
+    try {
+      // Im Dialog kann eine neue LV angelegt worden sein.
+      setCourses(await listCourses());
+    } catch (error) {
+      console.error('Fehler beim Laden der Lehrveranstaltungen:', error);
+      setCoursesError(getUserFriendlyMessage(error));
+    }
+  };
+
   const handleDeleteArchiveEntry = async (requestId: string) => {
     setIsDeleting(true);
     setDeleteError(null);
@@ -366,6 +383,7 @@ export function useArchiveWorkflow(
     handleCancelEdit,
     handleSaveArchivedQuestions,
     handleSaveQuestionCourses,
+    handleSaveCollectionCourses,
     handleReloadCollection,
     handleDeleteArchiveEntry,
   };

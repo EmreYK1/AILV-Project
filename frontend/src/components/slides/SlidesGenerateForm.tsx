@@ -5,6 +5,7 @@ import React from 'react';
 import { MAX_SLIDE_COUNT, MIN_SLIDE_COUNT } from '../../constants/formConstants';
 import type { UseSlidesGenerateFormReturn } from '../../hooks/slides/useSlidesGenerateForm';
 import { focusFirstInvalidField } from '../../utils/focusUtils';
+import { CourseSelect } from '../courses';
 import { AiModelSelect, ErrorBanner, FormSection, PdfUpload } from '../shared';
 
 interface SlidesGenerateFormProps {
@@ -23,6 +24,7 @@ export const SlidesGenerateForm: React.FC<SlidesGenerateFormProps> = ({ form, se
     handleBlur,
     handleSubmit,
     setUploadContext,
+    setCourseIds,
     generationModels,
   } = form;
 
@@ -60,6 +62,13 @@ export const SlidesGenerateForm: React.FC<SlidesGenerateFormProps> = ({ form, se
               </p>
             )}
           </div>
+
+          <CourseSelect
+            selectedIds={formValues.courseIds}
+            onChange={setCourseIds}
+            hint="Wird beim Speichern der Folien vorgeschlagen."
+            disabled={isSubmitting}
+          />
         </FormSection>
 
         <FormSection

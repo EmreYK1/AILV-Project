@@ -60,3 +60,57 @@ def test_deck_export_works_by_deck_id(client, db_session, two_users, test_genera
     response = client.get(f"/api/archive/{deck.id}/export/pptx", headers=owner["headers"])
 
     assert _filenames(response)[1] == "Netze_–__Teil__1_2_folien.pptx"
+
+
+EDITED_QUESTION = {
+    "question": "Geänderte Frage?", "type": "SCQ", "difficulty": "easy",
+    "choices": ["Ja", "Nein"], "correct_index": 1,
+}
+
+
+@pytest.fixture
+def question_job(db_session, two_users, finalized_archive_factory, job_factory):
+    owner = two_users[0]["user"]
+    request_id = finalized_archive_factory(owner, topic=TOPIC)["request_id"]
+    job = job_factory(owner, status="completed")
+    job.result_data = {"request_id": str(request_id), "questions": [{"question": "Alte Frage?", "type": "SCQ"}]}
+    db_session.commit()
+    return job
+
+
+@pytest.mark.parametrize(("export_format", "suffix"), [
+    ("pdf", "_fragen.pdf"), ("exam", "_klausur.pdf"), ("moodle", "_moodle.xml"),
+])
+def test_edited_questions_can_be_exported_without_saving(client, two_users, question_job, export_format, suffix):
+    response = client.post(
+        f"/api/jobs/{question_job.id}/export",
+        json={"format": export_format, "questions": [EDITED_QUESTION]}, headers=two_users[0]["headers"],
+    )
+
+    assert _filenames(response)[1] == f"Netze_–__Teil__1_2{suffix}"
+    if export_format == "moodle":
+        assert "Geänderte Frage?" in response.text
+        assert "Alte Frage?" not in response.text
+    else:
+        assert response.content.startswith(b"%PDF")
+
+
+def test_incomplete_edited_question_is_named_in_the_export_error(client, two_users, question_job):
+    questions = [EDITED_QUESTION, {**EDITED_QUESTION, "question": "  "}]
+
+    response = client.post(
+        f"/api/jobs/{question_job.id}/export",
+        json={"format": "pdf", "questions": questions}, headers=two_users[0]["headers"],
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith("Frage 2 ist unvollständig")
+
+
+def test_edited_export_of_a_foreign_job_is_rejected(client, two_users, question_job):
+    response = client.post(
+        f"/api/jobs/{question_job.id}/export",
+        json={"format": "pdf", "questions": [EDITED_QUESTION]}, headers=two_users[1]["headers"],
+    )
+
+    assert response.status_code == 403

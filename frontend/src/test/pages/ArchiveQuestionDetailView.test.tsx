@@ -69,6 +69,7 @@ const renderDetail = (
     assignmentNotice={null}
     courses={COURSES}
     onSaveQuestionCourses={onSaveQuestionCourses}
+    onSaveCollectionCourses={vi.fn()}
     saveSuccess={false}
     isEditMode={isEditMode}
     editableQuestions={isEditMode ? [question] : []}

@@ -1,7 +1,7 @@
 // src/services/authApi.ts
 // API-Calls für Registrierung und Anmeldung, damit die UI schlank bleibt.
 
-import type { LoginResponse } from '../types/auth';
+import type { CurrentUser, LoginResponse } from '../types/auth';
 import { apiCall, API_BASE_URL } from './apiClient';
 
 // Registriert einen neuen Benutzer im System.
@@ -82,4 +82,8 @@ export async function changePassword(
       new_password: newPassword,
     }),
   });
+}
+
+export async function getCurrentUser(): Promise<CurrentUser> {
+  return await apiCall<CurrentUser>(`${API_BASE_URL}/api/auth/me`, { method: 'GET' });
 }

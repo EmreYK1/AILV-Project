@@ -53,6 +53,7 @@ export const ArchivePage: React.FC = () => {
     handleCancelEdit,
     handleSaveArchivedQuestions,
     handleSaveQuestionCourses,
+    handleSaveCollectionCourses,
     handleReloadCollection,
     handleDeleteArchiveEntry,
   } = useArchiveWorkflow(initialCourseIds, initialRequestId);
@@ -167,6 +168,7 @@ export const ArchivePage: React.FC = () => {
           courses={courses}
           assignmentNotice={assignmentNotice}
           onSaveQuestionCourses={handleSaveQuestionCourses}
+          onSaveCollectionCourses={handleSaveCollectionCourses}
         />
       ) : (
         <ArchiveTopicListView

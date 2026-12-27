@@ -9,8 +9,9 @@ import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
-import { ArrowLeft, Check, ClipboardList, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardList, GraduationCap, Pencil, Trash2, X } from 'lucide-react';
 import {
+  CollectionCoursesDialog,
   DraftPreview,
   ExtendCollectionDialog,
   QuestionFilterBar,
@@ -30,6 +31,7 @@ interface ArchiveQuestionDetailViewProps {
   assignmentNotice?: string | null;
   courses: Course[];
   onSaveQuestionCourses: (questionId: string, courseIds: string[]) => Promise<void>;
+  onSaveCollectionCourses: (addCourseIds: string[], removeCourseIds: string[]) => Promise<void>;
   saveSuccess: boolean;
   isEditMode: boolean;
   editableQuestions: GeneratedQuestion[];
@@ -138,6 +140,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       assignmentNotice,
                                                                                       courses = [],
                                                                                       onSaveQuestionCourses = async () => {},
+                                                                                      onSaveCollectionCourses,
                                                                                       saveSuccess,
                                                                                       isEditMode,
                                                                                       editableQuestions,
@@ -154,6 +157,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                     }) => {
   const { activeJob } = useJobContext();
   const [isExtendDialogOpen, setIsExtendDialogOpen] = useState(false);
+  const [isCoursesDialogOpen, setIsCoursesDialogOpen] = useState(false);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
   const [selectedDifficulties, setSelectedDifficulties] = useState<QuestionDifficulty[]>([]);
   const hasActiveJob = activeJob?.status === 'pending' || activeJob?.status === 'running';
@@ -217,6 +221,12 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
             isOpen={isExtendDialogOpen}
             requestId={selectedRequestId}
             onClose={() => setIsExtendDialogOpen(false)}
+        />
+        <CollectionCoursesDialog
+            isOpen={isCoursesDialogOpen}
+            requestId={selectedRequestId}
+            onClose={() => setIsCoursesDialogOpen(false)}
+            onSave={onSaveCollectionCourses}
         />
         <button
             type="button"
@@ -320,6 +330,15 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                         title={hasActiveJob ? 'Es läuft bereits ein Job.' : undefined}
                     >
                       Weitere Fragen generieren
+                    </button>
+                    <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => setIsCoursesDialogOpen(true)}
+                        disabled={isLoadingQuestions || isSaving || isDeleting}
+                    >
+                      <GraduationCap aria-hidden="true" />
+                      Sammlung zuordnen
                     </button>
                     <ExportDropdownButton
                         jobId={selectedRequestId}

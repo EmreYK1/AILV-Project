@@ -51,7 +51,6 @@ export const GeneratePage: React.FC = () => {
   const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
 
   const hasQuestions = questions.length > 0;
-  // Der Export liefert die generierte Fassung, nicht die Änderungen im Dialog.
   const hasUnsavedChanges = questions !== originalQuestions;
   const isGenerating = jobStatus === 'pending' || jobStatus === 'running';
   const isTopicEmpty = !generateForm.formValues.topic.trim();
@@ -207,9 +206,6 @@ export const GeneratePage: React.FC = () => {
             />
 
             <div className="questions-modal-actions">
-              {hasQuestions && hasUnsavedChanges && !successMessage && (
-                <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
-              )}
               {successMessage && (
                 <div
                   className="success-banner success-banner--modal"
@@ -227,7 +223,11 @@ export const GeneratePage: React.FC = () => {
                 Schließen
               </button>
               {hasQuestions && jobId !== null && (
-                <ExportDropdownButton jobId={jobId} disabled={isLoading || hasUnsavedChanges} />
+                <ExportDropdownButton
+                  jobId={jobId}
+                  disabled={isLoading}
+                  editedQuestions={hasUnsavedChanges ? questions : undefined}
+                />
               )}
               {hasQuestions && (
                 <button

@@ -258,3 +258,14 @@ def test_password_reset_is_blocked_until_window_expires(
 
     fake_time[0] += settings.rate_limit_window_seconds
     assert client.post(path, json=body).status_code == normal_status
+
+
+def test_me_returns_the_logged_in_user_only(client, two_users):
+    for entry in two_users:
+        response = client.get("/api/auth/me", headers=entry["headers"])
+        assert response.status_code == 200
+        assert response.json() == {
+            "id": str(entry["user"].id), "username": entry["user"].username, "email": entry["user"].email,
+        }
+
+    assert client.get("/api/auth/me").status_code in (401, 403)

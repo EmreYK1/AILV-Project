@@ -133,6 +133,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
           assignmentNotice={null}
           courses={[]}
           onSaveQuestionCourses={vi.fn()}
+          onSaveCollectionCourses={vi.fn()}
           saveSuccess={false}
           isEditMode={false}
           editableQuestions={[]}

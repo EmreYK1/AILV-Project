@@ -1,20 +1,24 @@
 // Exportformat-Buttons (PDF, Moodle XML, PPTX) – Dropdown + Einzelbutton
 import React, { useState, useRef, useEffect } from 'react';
 import { ErrorBanner } from './ErrorBanner';
-import { exportJobAsPdf, exportArchiveAsPdf, exportJobAsPdfExam, exportArchiveAsPdfExam, exportJobAsMoodle, exportArchiveAsMoodle, exportJobAsPptx, exportArchiveAsPptx } from '../../services/exportApi';
+import { exportEditedQuestions, exportJobAsPdf, exportArchiveAsPdf, exportJobAsPdfExam, exportArchiveAsPdfExam, exportJobAsMoodle, exportArchiveAsMoodle, exportJobAsPptx, exportArchiveAsPptx } from '../../services/exportApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
 interface ExportDropdownButtonProps {
   jobId: string;
   // "job" für frisch generierte Jobs, "archive" für archivierte Einträge
   mode?: 'job' | 'archive';
   disabled?: boolean;
+  // Im Dialog bearbeitete Fragen; ohne Angabe wird die gespeicherte Fassung exportiert
+  editedQuestions?: GeneratedQuestion[];
 }
 
 export const ExportDropdownButton: React.FC<ExportDropdownButtonProps> = ({
   jobId,
   mode = 'job',
   disabled = false,
+  editedQuestions,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isPdfExporting, setIsPdfExporting] = useState(false);
@@ -38,7 +42,9 @@ export const ExportDropdownButton: React.FC<ExportDropdownButtonProps> = ({
     setIsPdfExporting(true);
     setExportError(null);
     try {
-      if (mode === 'archive') {
+      if (editedQuestions) {
+        await exportEditedQuestions(jobId, 'pdf', editedQuestions);
+      } else if (mode === 'archive') {
         await exportArchiveAsPdf(jobId);
       } else {
         await exportJobAsPdf(jobId);
@@ -56,7 +62,9 @@ export const ExportDropdownButton: React.FC<ExportDropdownButtonProps> = ({
     setIsPdfExamExporting(true);
     setExportError(null);
     try {
-      if (mode === 'archive') {
+      if (editedQuestions) {
+        await exportEditedQuestions(jobId, 'exam', editedQuestions);
+      } else if (mode === 'archive') {
         await exportArchiveAsPdfExam(jobId);
       } else {
         await exportJobAsPdfExam(jobId);
@@ -74,7 +82,9 @@ export const ExportDropdownButton: React.FC<ExportDropdownButtonProps> = ({
     setIsMoodleExporting(true);
     setExportError(null);
     try {
-      if (mode === 'archive') {
+      if (editedQuestions) {
+        await exportEditedQuestions(jobId, 'moodle', editedQuestions);
+      } else if (mode === 'archive') {
         await exportArchiveAsMoodle(jobId);
       } else {
         await exportJobAsMoodle(jobId);

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ChevronDown,
   ClipboardCheck,
   FilePlus2,
   GalleryHorizontalEnd,
@@ -12,12 +13,14 @@ import {
   LogOut,
   Menu,
   Presentation,
+  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { ConfirmDialog, ErrorBoundary, JobStatusBar } from '../components/shared';
 import { ESCAPE_KEY } from '../constants/appConstants';
 import { useAuth } from '../context/AuthContext';
+import { useCurrentUsername } from '../hooks/auth/useCurrentUsername';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -73,10 +76,12 @@ function NavItem({ to, label, icon: Icon }: NavEntry) {
 
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { isAuthenticated, logout } = useAuth();
+  const username = useCurrentUsername();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [logoutPending, setLogoutPending] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   useEffect(
     function updateDocumentTitle() {
@@ -87,8 +92,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   );
 
   useEffect(
-    function closeMenuAfterNavigation() {
+    function closeMenusAfterNavigation() {
       setIsMenuOpen(false);
+      setIsAccountOpen(false);
     },
     [pathname]
   );
@@ -152,7 +158,21 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 </ul>
               ))}
               <ul className="app-nav-list app-nav-list--account">
-                <NavItem {...PASSWORD_ENTRY} />
+                <li>
+                  <button
+                    type="button"
+                    className="app-nav-link app-nav-user"
+                    aria-expanded={isAccountOpen}
+                    onClick={() => setIsAccountOpen((open) => !open)}
+                  >
+                    <UserRound aria-hidden="true" />
+                    {username && <span className="sr-only">Angemeldet als</span>}
+                    {' '}
+                    <span className="app-nav-user-name" title={username ?? undefined}>{username ?? 'Konto'}</span>
+                    <ChevronDown className="app-nav-user-chevron" aria-hidden="true" />
+                  </button>
+                </li>
+                {isAccountOpen && <NavItem {...PASSWORD_ENTRY} />}
                 <li>
                   <button type="button" className="app-nav-link" onClick={handleLogoutRequest}>
                     <LogOut aria-hidden="true" />

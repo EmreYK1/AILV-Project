@@ -393,6 +393,18 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(await screen.findByRole('heading', { name: 'Neue Vorschau' })).toBeInTheDocument();
   });
 
+  it('schlägt die im Formular gewählte LV beim Speichern vor', async () => {
+    renderSlidesGeneratePage();
+    fireEvent.click(await screen.findByLabelText('Algorithmen'));
+    await startGeneration('job-1');
+    await completeJob(mockFirstResponse);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
+    expect(await within(dialog).findByLabelText('Algorithmen')).toBeChecked();
+  });
+
   it('zeigt nach Schliessen des Modals das Formular mit den alten Werten', async () => {
     renderSlidesGeneratePage();
     await startGeneration('job-1');

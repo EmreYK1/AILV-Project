@@ -98,6 +98,7 @@ function renderDetailView(onReloadCollection = vi.fn().mockResolvedValue(undefin
           assignmentNotice={null}
           courses={COURSES}
           onSaveQuestionCourses={vi.fn().mockResolvedValue(undefined)}
+          onSaveCollectionCourses={vi.fn()}
           saveSuccess={false}
           isEditMode={false}
           editableQuestions={[]}

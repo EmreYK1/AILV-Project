@@ -6,14 +6,14 @@ import { JobContextProvider } from '../../context/JobContext';
 import { GeneratePage } from '../../pages/questions/GeneratePage';
 import { listCourses } from '../../services/coursesApi';
 import { getGenerationModels } from '../../services/generationModelsApi';
+import { exportEditedQuestions, exportJobAsPdf } from '../../services/exportApi';
 import { getJobStatus } from '../../services/jobsApi';
 import type { JobStatusResponse } from '../../types/jobs';
 
 vi.mock('../../services/coursesApi');
 vi.mock('../../services/generationModelsApi');
 vi.mock('../../services/jobsApi');
-
-const EXPORT_HINT = 'Bitte speichern Sie die Änderungen vor dem Export.';
+vi.mock('../../services/exportApi');
 
 const RUNNING_JOB: JobStatusResponse = {
   job_id: 'job-1',
@@ -71,17 +71,24 @@ describe('GeneratePage', () => {
     });
   });
 
-  it('sperrt den Export, solange bearbeitete Fragen nicht gespeichert sind', async () => {
+  it('exportiert bearbeitete Fragen auch ohne vorheriges Speichern', async () => {
     renderPage();
 
     const questionText = await screen.findByDisplayValue('Was ist SQL?');
-    expect(screen.getByRole('button', { name: 'Exportieren' })).toBeEnabled();
-    expect(screen.queryByText(EXPORT_HINT)).not.toBeInTheDocument();
+    const exportPdf = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Exportieren' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Als PDF exportieren' }));
+      await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument());
+    };
+
+    await exportPdf();
+    expect(exportJobAsPdf).toHaveBeenCalledWith('job-1');
 
     fireEvent.change(questionText, { target: { value: 'Wofür steht SQL?' } });
-
-    expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDisabled();
-    expect(screen.getByText(EXPORT_HINT)).toBeInTheDocument();
+    await exportPdf();
+    expect(exportEditedQuestions).toHaveBeenCalledWith('job-1', 'pdf', [
+      expect.objectContaining({ id: 'q1', question: 'Wofür steht SQL?' }),
+    ]);
   });
 
   it('zeigt einen Fehler während der Generierung ohne Speichern und vergisst ihn beim Schließen', async () => {

@@ -1,5 +1,6 @@
 // Kein apiCall-Wrapper hier – der wirft bei Blob-Antworten einen ParseError
 import { API_BASE_URL } from './apiClient';
+import type { GeneratedQuestion } from '../types/generatedQuestion';
 
 const AUTH_TOKEN_STORAGE_KEY = 'authToken';
 
@@ -13,15 +14,17 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(objectUrl);
 }
 
-// Authentifizierten GET-Request abschicken und die Antwort als Blob zurückgeben
-async function fetchExport(url: string): Promise<Blob> {
+// Authentifizierten Request abschicken (mit Body als POST) und die Antwort als Blob zurückgeben
+async function fetchExport(url: string, body?: unknown): Promise<Blob> {
   const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
 
   const response = await fetch(url, {
-    method: 'GET',
+    method: body ? 'POST' : 'GET',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
 
   if (!response.ok) {
@@ -66,6 +69,22 @@ export async function exportJobAsPptx(jobId: string): Promise<void> {
   const url = `${API_BASE_URL}/api/jobs/${jobId}/export/pptx`;
   const blob = await fetchExport(url);
   triggerBlobDownload(blob, 'folien_export.pptx');
+}
+
+const EDITED_EXPORT_FILENAMES = {
+  pdf: 'fragen_export.pdf',
+  exam: 'klausur_export.pdf',
+  moodle: 'fragen_moodle.xml',
+};
+
+// Exportiert die im Dialog bearbeitete, noch nicht gespeicherte Fassung
+export async function exportEditedQuestions(
+  jobId: string,
+  format: keyof typeof EDITED_EXPORT_FILENAMES,
+  questions: GeneratedQuestion[]
+): Promise<void> {
+  const blob = await fetchExport(`${API_BASE_URL}/api/jobs/${jobId}/export`, { format, questions });
+  triggerBlobDownload(blob, EDITED_EXPORT_FILENAMES[format]);
 }
 
 // PDF-Export für einen archivierten Eintrag (nutzt request_id statt job_id)

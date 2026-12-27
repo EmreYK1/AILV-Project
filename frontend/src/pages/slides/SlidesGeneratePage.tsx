@@ -292,6 +292,7 @@ export const SlidesGeneratePage: React.FC = () => {
         onSave={handleSave}
         // Nach einem Neuladen ist das Formular leer, das Ergebnis aber noch da.
         defaultTopic={form.formValues.topic || generationResponse?.slides[0]?.title || ''}
+        defaultCourseIds={form.courseIds}
         isSaving={form.isSaving}
       />
     </div>

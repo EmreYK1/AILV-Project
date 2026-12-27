@@ -9,6 +9,7 @@ const FORM_VALUES: SlidesFormValues = {
   contentMode: 'bullets',
   contextText: '',
   uploadContext: '',
+  courseIds: [],
   provider: 'openai',
   model: '',
 };

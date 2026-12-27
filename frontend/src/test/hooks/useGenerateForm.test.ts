@@ -19,13 +19,6 @@ beforeEach(() => {
   mockGetGenerationModels.mockResolvedValue({ models: MODELS });
 });
 
-vi.mock('../../services/coursesApi', () => ({
-  listCourses: vi.fn().mockResolvedValue([
-    { id: 'lv-1', name: 'InnoLab', created_at: '', question_count: 0 },
-    { id: 'lv-2', name: 'Projektmanagement', created_at: '', question_count: 0 },
-  ]),
-}));
-
 describe('useGenerateForm Hook', () => {
   it('sollte mit den Default-Werten initialisieren', () => {
     const { result } = renderHook(() => useGenerateForm({}));
@@ -43,11 +36,9 @@ describe('useGenerateForm Hook', () => {
 
   it('sollte eine und mehrere Lehrveranstaltungen auswählen und wieder abwählen können', () => {
     const { result } = renderHook(() => useGenerateForm({}));
-    act(() => result.current.toggleCourse('lv-1'));
-    expect(result.current.formValues.course_ids).toEqual(['lv-1']);
-    act(() => result.current.toggleCourse('lv-2'));
+    act(() => result.current.setCourseIds(['lv-1', 'lv-2']));
     expect(result.current.formValues.course_ids).toEqual(['lv-1', 'lv-2']);
-    act(() => result.current.toggleCourse('lv-1'));
+    act(() => result.current.setCourseIds(['lv-2']));
     expect(result.current.formValues.course_ids).toEqual(['lv-2']);
   });
 

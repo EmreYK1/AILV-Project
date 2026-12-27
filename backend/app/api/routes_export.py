@@ -6,10 +6,12 @@ from sqlalchemy.orm import Session
 
 from ..core.auth_utils import get_current_user
 from ..db import get_db
+from ..models.export_models import EditedQuestionsExportRequest
 from ..models.job_models import JOB_TYPE_GENERATE_SLIDES
 from ..models.sql_models import User
 from ..persistence.generation_repo import get_generation_request
 from ..persistence.job_repository import get_job
+from ..services.edited_export_service import build_edited_export
 from ..services.moodle_export_service import build_moodle_xml
 from ..services.pdf_export_service import build_questions_pdf, build_questions_pdf_exam
 from ..services.pptx_export_service import build_slides_pptx
@@ -88,6 +90,35 @@ def export_questions_pdf_exam(
     pdf_bytes = build_questions_pdf_exam(questions=questions, topic=topic)
 
     return file_download(pdf_bytes, "application/pdf", topic, "_klausur.pdf")
+
+
+@router.post("/{job_id}/export")
+def export_edited_questions(
+    job_id: UUID,
+    payload: EditedQuestionsExportRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    job = get_job(db, job_id)
+
+    if not job:
+        raise HTTPException(status_code=404, detail="Job nicht gefunden.")
+
+    if job.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Zugriff verweigert.")
+
+    if job.status != "completed":
+        raise HTTPException(status_code=422, detail="Job ist noch nicht abgeschlossen.")
+
+    raw_request_id = (job.result_data or {}).get("request_id")
+    generation_request = get_generation_request(db, UUID(raw_request_id)) if raw_request_id else None
+    if not generation_request:
+        raise HTTPException(status_code=404, detail="Generierungs-Request nicht gefunden.")
+
+    topic = generation_request.topic or "Fragen"
+    content, media_type, suffix = build_edited_export(payload.questions, topic, payload.format)
+
+    return file_download(content, media_type, topic, suffix)
 
 
 @router.get("/{job_id}/export/pptx")

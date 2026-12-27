@@ -2,6 +2,7 @@
 from typing import Dict, List, Optional
 from uuid import UUID
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..models.sql_models import Course, GenerationRequest, Question, QuestionCourse, SlideDeckCourse
@@ -168,3 +169,19 @@ def add_question_courses(
     for question_id in question_ids:
         for course_id in dict.fromkeys(course_ids):
             db.add(QuestionCourse(question_id=question_id, course_id=course_id))
+
+
+def update_courses_of_questions(
+    db: Session, question_ids: list[UUID], add_course_ids: list[UUID], remove_course_ids: list[UUID],
+) -> None:
+    db.query(QuestionCourse).filter(
+        QuestionCourse.question_id.in_(question_ids), QuestionCourse.course_id.in_(remove_course_ids),
+    ).delete(synchronize_session=False)
+    rows = [
+        {"question_id": question_id, "course_id": course_id}
+        for question_id in question_ids
+        for course_id in add_course_ids
+    ]
+    if rows:
+        db.execute(insert(QuestionCourse).values(rows).on_conflict_do_nothing())
+    db.commit()

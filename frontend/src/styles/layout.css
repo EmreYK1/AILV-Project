@@ -89,6 +89,12 @@
   padding-top: var(--spacing-lg);
 }
 
+.app-nav-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .app-nav-link {
   display: flex;
   align-items: center;
@@ -117,6 +123,21 @@
   flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
+}
+
+.app-nav-user {
+  color: #ffffff;
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-nav-link .app-nav-user-chevron {
+  width: 1rem;
+  height: 1rem;
+  margin-left: auto;
+}
+
+.app-nav-user[aria-expanded='true'] .app-nav-user-chevron {
+  transform: rotate(180deg);
 }
 
 .app-nav-link--active,

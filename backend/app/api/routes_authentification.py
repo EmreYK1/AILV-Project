@@ -57,6 +57,11 @@ def login(
         token_type="bearer",
     )
 
+@router.get("/me", response_model=UserResponse)
+def get_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
 @router.put("/password", status_code=status.HTTP_200_OK)
 def change_password(
     body: PasswordChangeRequest,
