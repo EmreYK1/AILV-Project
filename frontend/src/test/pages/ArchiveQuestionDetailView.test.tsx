@@ -60,6 +60,8 @@ const renderDetail = (
   <JobContextProvider>
   <ArchiveQuestionDetailView
     selectedRequestId="request-1"
+    isResultOpen={false}
+    onResultOpenChange={vi.fn()}
     selectedTopic="Lineare Algebra"
     archivedQuestions={[question]}
     isLoadingQuestions={false}

@@ -1,4 +1,5 @@
 // Barrel Export: Archive-Feature-Komponenten
+export { AlternativeComparisonDialog } from './AlternativeComparisonDialog';
 export { ArchiveTopicCard } from './ArchiveTopicCard';
 export { CollectionCoursesDialog } from './CollectionCoursesDialog';
 export { DraftPreview } from './DraftPreview';

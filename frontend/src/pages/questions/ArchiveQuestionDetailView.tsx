@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
 import { ArrowLeft, Check, ClipboardList, GraduationCap, Pencil, Trash2, X } from 'lucide-react';
 import {
+  AlternativeComparisonDialog,
   CollectionCoursesDialog,
   DraftPreview,
   ExtendCollectionDialog,
@@ -43,6 +44,9 @@ interface ArchiveQuestionDetailViewProps {
   onCancelEdit: () => void;
   onSaveArchivedQuestions: () => void | Promise<void>;
   onReloadCollection?: () => void | Promise<void>;
+  // „Ergebnis ansehen“ öffnet den Vergleich oder springt zur Vorschau
+  isResultOpen: boolean;
+  onResultOpenChange: (isOpen: boolean) => void;
   onRequestDelete: (requestId: string) => void;
   activeFilterName?: string | null;
 }
@@ -153,6 +157,8 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       onSaveArchivedQuestions,
                                                                                       onReloadCollection,
                                                                                       onRequestDelete,
+                                                                                      isResultOpen,
+                                                                                      onResultOpenChange,
                                                                                       activeFilterName,
                                                                                     }) => {
   const { activeJob } = useJobContext();
@@ -191,6 +197,24 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         : null,
     [targetQuestionId, archivedQuestions],
   );
+
+  const alternative = targetQuestion ? drafts[0] : undefined;
+  const isLoadingPreview = isLoadingDrafts || (targetQuestionId !== null && isLoadingQuestions);
+
+  const previewRef = useRef<HTMLElement>(null);
+  useEffect(
+    function jumpToPreview() {
+      if (!isResultOpen || isEditMode || isLoadingPreview || alternative || !previewRef.current) return;
+      previewRef.current.scrollIntoView();
+      previewRef.current.focus({ preventScroll: true });
+      onResultOpenChange(false);
+    },
+    [isResultOpen, isEditMode, isLoadingPreview, alternative, drafts, onResultOpenChange]
+  );
+
+  async function decideOnAlternative(decide: typeof replaceTargetQuestion): Promise<void> {
+    if (await decide(onReloadCollection)) onResultOpenChange(false);
+  }
 
   const archivedQuestionsRef = useRef(archivedQuestions);
   archivedQuestionsRef.current = archivedQuestions;
@@ -272,22 +296,45 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         )}
 
         {/* Übernehmen lädt die Sammlung neu und würde laufende Änderungen verwerfen. */}
-        {!isEditMode && (
+        {!isEditMode && targetQuestion && alternative && (
+          <section className="draft-preview" aria-label="Neue Alternative">
+            <div className="draft-preview__header">
+              <div>
+                <h2 className="draft-preview__title">Neue Alternative zu einer Frage</h2>
+                <p className="draft-preview__subtitle">{targetQuestion.question}</p>
+              </div>
+              <button type="button" className="primary-button" onClick={() => onResultOpenChange(true)}>
+                Vergleichen
+              </button>
+            </div>
+            <AlternativeComparisonDialog
+              isOpen={isResultOpen}
+              question={targetQuestion}
+              alternative={alternative}
+              isSubmitting={isSubmittingDrafts}
+              error={draftsError}
+              onAlternativeChange={updateDraft}
+              onReplace={() => decideOnAlternative(replaceTargetQuestion)}
+              onAdd={() => decideOnAlternative(addAlternativeQuestion)}
+              onDiscard={() => decideOnAlternative(discardAllDrafts)}
+              onClose={() => onResultOpenChange(false)}
+            />
+          </section>
+        )}
+        {!isEditMode && !alternative && (
           <DraftPreview
+            sectionRef={previewRef}
             drafts={drafts}
             selectedDraftIds={selectedDraftIds}
             selectedCourseIds={draftCourseIds}
             courses={courses}
-            targetQuestion={targetQuestion}
-            isLoading={isLoadingDrafts}
+            isLoading={isLoadingPreview}
             isSubmitting={isSubmittingDrafts}
             error={draftsError}
             onToggleDraft={toggleDraftSelection}
             onDraftChange={updateDraft}
             onToggleCourse={toggleDraftCourseSelection}
             onAccept={() => acceptSelectedDrafts(onReloadCollection)}
-            onReplace={() => replaceTargetQuestion(onReloadCollection)}
-            onAddAlternative={() => addAlternativeQuestion(onReloadCollection)}
             onDiscard={() => discardAllDrafts(onReloadCollection)}
           />
         )}

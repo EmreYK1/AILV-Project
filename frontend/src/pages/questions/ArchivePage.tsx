@@ -61,6 +61,7 @@ export const ArchivePage: React.FC = () => {
   const { confirmBefore, dialogProps: unsavedChangesDialog } = useUnsavedChanges(hasUnsavedChanges);
   const { activeJob } = useJobContext();
   const openedCompletedJobIdRef = useRef<string | null>(null);
+  const [isResultOpen, setIsResultOpen] = React.useState(false);
 
   const completedExtensionRequestId =
     activeJob?.jobType === 'extend_questions' && activeJob.status === 'completed'
@@ -70,17 +71,23 @@ export const ArchivePage: React.FC = () => {
   // Beim Klick auf die JobStatusBar (oder beim Wechsel nach /archive nach Abschluss) die Sammlung öffnen.
   useEffect(() => {
     if (!completedExtensionRequestId || !activeJob) return;
-    if (!selectedRequestId && openedCompletedJobIdRef.current !== activeJob.jobId) {
-      openedCompletedJobIdRef.current = activeJob.jobId;
+    if (openedCompletedJobIdRef.current === activeJob.jobId) return;
+    if (!selectedRequestId) {
       handleTopicSelect(completedExtensionRequestId);
+      setIsResultOpen(true);
     }
+    // Auch bei offener Sammlung merken, sonst führt „Zurück zur Liste“ wieder hierher.
+    openedCompletedJobIdRef.current = activeJob.jobId;
   }, [completedExtensionRequestId, activeJob, selectedRequestId]);
 
   useEffect(() => {
     function handleOpenActiveJob(): void {
-      if (completedExtensionRequestId && completedExtensionRequestId !== selectedRequestId) {
-        confirmBefore(() => handleTopicSelect(completedExtensionRequestId));
-      }
+      if (!completedExtensionRequestId) return;
+      confirmBefore(() => {
+        handleCancelEdit();
+        handleTopicSelect(completedExtensionRequestId);
+        setIsResultOpen(true);
+      });
     }
     window.addEventListener('open-active-job-modal', handleOpenActiveJob);
     return () => {
@@ -145,6 +152,7 @@ export const ArchivePage: React.FC = () => {
     <>
       {selectedRequestId ? (
         <ArchiveQuestionDetailView
+          key={selectedRequestId}
           selectedRequestId={selectedRequestId}
           selectedTopic={selectedTopic}
           archivedQuestions={filteredArchivedQuestions}
@@ -157,13 +165,18 @@ export const ArchivePage: React.FC = () => {
           editableQuestions={filteredEditableQuestions}
           isSaving={isSaving}
           isDeleting={isDeleting}
-          onBackToList={() => confirmBefore(handleBackToList)}
+          onBackToList={() => confirmBefore(() => {
+            setIsResultOpen(false);
+            handleBackToList();
+          })}
           onStartEdit={handleStartEdit}
           onArchivedQuestionChange={handleArchivedQuestionChange}
           onCancelEdit={handleCancelEdit}
           onSaveArchivedQuestions={handleSaveArchivedQuestions}
           onReloadCollection={handleReloadCollection}
           onRequestDelete={openDeleteDialog}
+          isResultOpen={isResultOpen}
+          onResultOpenChange={setIsResultOpen}
           activeFilterName={activeFilterName}
           courses={courses}
           assignmentNotice={assignmentNotice}

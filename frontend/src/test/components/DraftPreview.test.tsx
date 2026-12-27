@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DraftPreview } from '../../components/archive/DraftPreview';
@@ -82,36 +83,45 @@ const DRAFTS: ArchiveDraft[] = [
   },
 ];
 
+function DetailView({ onReloadCollection }: { onReloadCollection: () => Promise<void> }) {
+  const [isResultOpen, setIsResultOpen] = useState(false);
+  return (
+    <ArchiveQuestionDetailView
+      isResultOpen={isResultOpen}
+      onResultOpenChange={setIsResultOpen}
+      selectedRequestId="req-1"
+      selectedTopic="Lineare Algebra"
+      archivedQuestions={EXISTING_QUESTIONS}
+      isLoadingQuestions={false}
+      questionsError={null}
+      saveError={null}
+      deleteError={null}
+      assignmentNotice={null}
+      courses={COURSES}
+      onSaveQuestionCourses={vi.fn().mockResolvedValue(undefined)}
+      onSaveCollectionCourses={vi.fn()}
+      saveSuccess={false}
+      isEditMode={false}
+      editableQuestions={[]}
+      isSaving={false}
+      isDeleting={false}
+      onBackToList={vi.fn()}
+      onStartEdit={vi.fn()}
+      onArchivedQuestionChange={vi.fn()}
+      onCancelEdit={vi.fn()}
+      onSaveArchivedQuestions={vi.fn()}
+      onReloadCollection={onReloadCollection}
+      onRequestDelete={vi.fn()}
+    />
+  );
+}
+
 function renderDetailView(onReloadCollection = vi.fn().mockResolvedValue(undefined)) {
   return render(
     <MemoryRouter initialEntries={['/archive']}>
       <JobContextProvider>
         <JobStatusBar />
-        <ArchiveQuestionDetailView
-          selectedRequestId="req-1"
-          selectedTopic="Lineare Algebra"
-          archivedQuestions={EXISTING_QUESTIONS}
-          isLoadingQuestions={false}
-          questionsError={null}
-          saveError={null}
-          deleteError={null}
-          assignmentNotice={null}
-          courses={COURSES}
-          onSaveQuestionCourses={vi.fn().mockResolvedValue(undefined)}
-          onSaveCollectionCourses={vi.fn()}
-          saveSuccess={false}
-          isEditMode={false}
-          editableQuestions={[]}
-          isSaving={false}
-          isDeleting={false}
-          onBackToList={vi.fn()}
-          onStartEdit={vi.fn()}
-          onArchivedQuestionChange={vi.fn()}
-          onCancelEdit={vi.fn()}
-          onSaveArchivedQuestions={vi.fn()}
-          onReloadCollection={onReloadCollection}
-          onRequestDelete={vi.fn()}
-        />
+        <DetailView onReloadCollection={onReloadCollection} />
       </JobContextProvider>
     </MemoryRouter>,
   );
@@ -428,6 +438,10 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
   });
 
+  async function openComparison(): Promise<void> {
+    fireEvent.click(await screen.findByRole('button', { name: 'Vergleichen' }));
+  }
+
   it('zeigt bisherige Frage und Alternative nebeneinander an', async () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
@@ -436,10 +450,9 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
 
     renderDetailView();
+    await openComparison();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Vergleich: Bisherige Frage & Alternative' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Bisherige Frage und Alternative vergleichen' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bisherige Frage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Neue Alternative' })).toBeInTheDocument();
     expect(screen.getAllByDisplayValue('Bestehende Frage 1').length).toBeGreaterThanOrEqual(1);
@@ -460,7 +473,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
 
     renderDetailView(onReload);
-    await screen.findByRole('heading', { name: 'Vergleich: Bisherige Frage & Alternative' });
+    await openComparison();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ersetzen' }));
 
@@ -484,7 +497,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
 
     renderDetailView(onReload);
-    await screen.findByRole('heading', { name: 'Vergleich: Bisherige Frage & Alternative' });
+    await openComparison();
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusätzlich übernehmen' }));
 
@@ -512,7 +525,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
 
     renderDetailView(onReload);
-    await screen.findByRole('heading', { name: 'Vergleich: Bisherige Frage & Alternative' });
+    await openComparison();
 
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
 
@@ -523,5 +536,36 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     expect(questionsApi.acceptArchiveDrafts).not.toHaveBeenCalled();
     await waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
   });
-});
 
+  it('behält die Alternative, wenn der Vergleich nur geschlossen wird', async () => {
+    vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
+      request_id: 'req-1',
+      drafts: [ALTERNATIVE],
+      target_question_id: 'existing-1',
+    });
+    renderDetailView();
+    await openComparison();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Modal schließen' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(questionsApi.discardArchiveDrafts).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Vergleichen' })).toBeInTheDocument();
+  });
+
+  it('lässt den Vergleich bei einem Fehler mit Meldung offen', async () => {
+    vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
+      request_id: 'req-1',
+      drafts: [ALTERNATIVE],
+      target_question_id: 'existing-1',
+    });
+    vi.mocked(questionsApi.replaceArchiveQuestion).mockRejectedValue(new Error('Speichern fehlgeschlagen'));
+    renderDetailView();
+    await openComparison();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ersetzen' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+  });
+});

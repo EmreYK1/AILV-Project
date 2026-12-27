@@ -387,6 +387,11 @@
   border-radius: var(--radius-xl);
 }
 
+/* Bekommt nur über „Ergebnis ansehen“ den Fokus */
+.draft-preview:focus {
+  outline: none;
+}
+
 .draft-preview__header {
   display: flex;
   flex-wrap: wrap;
@@ -448,13 +453,13 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.draft-preview__comparison {
+.alternative-comparison {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-md);
 }
 
-.draft-preview__comparison-heading {
+.alternative-comparison-heading {
   margin-bottom: var(--spacing-sm);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -473,7 +478,7 @@
     margin: 0.25rem 0 0;
   }
 
-  .draft-preview__comparison {
+  .alternative-comparison {
     grid-template-columns: minmax(0, 1fr);
   }
 }
