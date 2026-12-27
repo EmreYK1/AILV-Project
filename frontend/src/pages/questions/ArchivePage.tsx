@@ -3,7 +3,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ConfirmDialog } from '../../components/shared';
+import { ConfirmDialog, RenameDialog } from '../../components/shared';
 import { useJobContext } from '../../context/JobContext';
 import { readArchiveCollectionId, readArchiveCourseIds } from '../../utils/archiveUrl';
 import { useArchiveWorkflow } from '../../hooks/questions/useArchiveWorkflow';
@@ -43,6 +43,7 @@ export const ArchivePage: React.FC = () => {
     saveError,
     saveSuccess,
     assignmentNotice,
+    assignmentError,
     isDeleting,
     deleteError,
     deleteSuccess,
@@ -55,6 +56,8 @@ export const ArchivePage: React.FC = () => {
     handleSaveQuestion,
     handleSaveQuestionCourses,
     handleSaveCollectionCourses,
+    handleAssignTopic,
+    handleRenameCollection,
     handleReloadCollection,
     handleDeleteQuestions,
     handleDeleteArchiveEntry,
@@ -136,6 +139,9 @@ export const ArchivePage: React.FC = () => {
 
   const [deleteDialogRequestId, setDeleteDialogRequestId] = React.useState<string | null>(null);
 
+  const [renameTarget, setRenameTarget] = React.useState<{ requestId: string; title: string } | null>(null);
+  const openRenameDialog = (requestId: string, title: string) => setRenameTarget({ requestId, title });
+
   const openDeleteDialog = (requestId: string) => {
     setDeleteDialogRequestId(requestId);
   };
@@ -179,6 +185,7 @@ export const ArchivePage: React.FC = () => {
           onReloadCollection={handleReloadCollection}
           onDeleteQuestions={handleDeleteQuestions}
           onRequestDelete={openDeleteDialog}
+          onRequestRename={openRenameDialog}
           isResultOpen={isResultOpen}
           onResultOpenChange={setIsResultOpen}
           activeFilterName={activeFilterName}
@@ -199,6 +206,7 @@ export const ArchivePage: React.FC = () => {
           isDeleting={isDeleting}
           onTopicSelect={handleTopicSelect}
           onRequestDelete={openDeleteDialog}
+          onRequestRename={openRenameDialog}
           courses={courses}
           coursesError={coursesError}
           selectedCourseIds={selectedCourseIds}
@@ -207,6 +215,9 @@ export const ArchivePage: React.FC = () => {
           onSelectAll={handleSelectAll}
           onSelectUnassigned={handleSelectUnassigned}
           onToggleCourse={handleToggleCourse}
+          assignmentNotice={assignmentNotice}
+          assignmentError={assignmentError}
+          onAssignTopic={handleAssignTopic}
         />
       )}
       <ConfirmDialog
@@ -218,6 +229,14 @@ export const ArchivePage: React.FC = () => {
         onConfirm={confirmDelete}
         onCancel={closeDeleteDialog}
       />
+      {renameTarget && (
+        <RenameDialog
+          currentTitle={renameTarget.title}
+          hint="Neue Fragen generiert die KI weiter zum ursprünglichen Thema."
+          onSave={(title) => handleRenameCollection(renameTarget.requestId, title)}
+          onClose={() => setRenameTarget(null)}
+        />
+      )}
       <ConfirmDialog {...unsavedChangesDialog} />
     </>
   );

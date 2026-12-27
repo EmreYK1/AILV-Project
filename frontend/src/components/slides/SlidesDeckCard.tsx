@@ -3,8 +3,9 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { DeckListItem } from '../../types/slides';
+import { DraggableRow } from '../archive/DraggableRow';
 import { DocumentThumb } from '../shared';
 
 interface SlidesDeckCardProps {
@@ -12,6 +13,9 @@ interface SlidesDeckCardProps {
   formatDate: (dateString: string) => string;
   onDeleteClick?: (deckId: string) => void;
   deleteDisabled?: boolean;
+  onRenameClick?: (deckId: string, title: string) => void;
+  onDragStart?: (deckId: string) => void;
+  onDragEnd?: () => void;
   courseNames?: string[];
   courseColor?: number;
 }
@@ -21,10 +25,17 @@ export const SlidesDeckCard: React.FC<SlidesDeckCardProps> = ({
   formatDate,
   onDeleteClick,
   deleteDisabled = false,
+  onRenameClick,
+  onDragStart,
+  onDragEnd,
   courseNames = [],
   courseColor,
 }) => (
-  <div className="archive-topic-card">
+  <DraggableRow
+    name={deck.name}
+    onDragStart={onDragStart && (() => onDragStart(deck.id))}
+    onDragEnd={onDragEnd}
+  >
     <Link
       to={`/slides/archive/${deck.id}`}
       className="archive-topic-open"
@@ -39,6 +50,17 @@ export const SlidesDeckCard: React.FC<SlidesDeckCardProps> = ({
       </div>
     </div>
     {deck.created_at && <span className="archive-topic-date">{formatDate(deck.created_at)}</span>}
+    {onRenameClick && (
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={`Deck ${deck.name} umbenennen`}
+        title="Titel ändern"
+        onClick={() => onRenameClick(deck.id, deck.name)}
+      >
+        <Pencil aria-hidden="true" />
+      </button>
+    )}
     {onDeleteClick && (
       <button
         type="button"
@@ -51,5 +73,5 @@ export const SlidesDeckCard: React.FC<SlidesDeckCardProps> = ({
         <Trash2 aria-hidden="true" />
       </button>
     )}
-  </div>
+  </DraggableRow>
 );

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth_utils import get_current_user
 from ..db import get_db
+from ..models.rename_models import RenameRequest, RenameResponse
 from ..models.slides_archive_models import (
     DeckCoursesAssignmentRequest,
     DeckCoursesAssignmentResponse,
@@ -20,6 +21,7 @@ from ..services.archive.slides_archive_service import (
     get_deck_with_slides,
     list_user_decks,
     remove_deck,
+    rename_deck,
     modify_deck,
 )
 
@@ -68,6 +70,16 @@ def assign_slides_archive_deck_courses(
 ) -> DeckCoursesAssignmentResponse:
     # LV-Zuordnung eines gespeicherten Decks ersetzen (SCRUM-85); leere Liste = keine LV.
     return assign_courses_to_deck(db, current_user.id, deck_id, payload.course_ids)
+
+
+@slides_archive_router.put("/slides/archive/{deck_id}/title", response_model=RenameResponse)
+def rename_slides_archive_deck(
+    deck_id: UUID,
+    payload: RenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> RenameResponse:
+    return rename_deck(db, deck_id, current_user.id, payload.title)
 
 
 @slides_archive_router.delete("/slides/archive/{deck_id}", response_model=DeckDeleteResponse)

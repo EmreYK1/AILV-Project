@@ -151,3 +151,31 @@ describe('EditableQuestionCard – Begründung', () => {
     expect(screen.queryByLabelText('Begründung:')).not.toBeInTheDocument();
   });
 });
+
+describe('Reihenfolge der Antworten ändern', () => {
+  const question: GeneratedQuestion = {
+    id: 'q1', question: 'Wer?', type: 'SCQ', difficulty: 'easy', choices: ['Yamchu', 'Tenshinhan'], correct_index: 1,
+  };
+
+  it('verschiebt eine Antwort mit den Pfeiltasten und behält den Fokus auf ihr', () => {
+    const onQuestionChange = vi.fn();
+    render(<EditableQuestionCard question={question} onQuestionChange={onQuestionChange} />);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Antwort B verschieben' }), { key: 'ArrowUp' });
+
+    expect(onQuestionChange).toHaveBeenLastCalledWith({ ...question, choices: ['Tenshinhan', 'Yamchu'], correct_index: 0 });
+    expect(screen.getByRole('button', { name: 'Antwort A verschieben' })).toHaveFocus();
+
+    onQuestionChange.mockClear();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Antwort A verschieben' }), { key: 'ArrowUp' });
+    expect(onQuestionChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['in der Leseansicht', <EditableQuestionCard question={question} readOnly />],
+    ['bei Wahr/Falsch', <EditableQuestionCard question={{ ...question, type: 'TRUE_FALSE' }} onQuestionChange={vi.fn()} />],
+  ])('bietet das Verschieben nicht an: %s', (_name, card) => {
+    render(card);
+    expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
+  });
+});

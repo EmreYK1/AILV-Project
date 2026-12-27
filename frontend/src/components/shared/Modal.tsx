@@ -9,6 +9,7 @@ import { useDialog } from '../../hooks/shared/useDialog';
 interface ModalProps {
   isOpen: boolean;
   title: string;
+  titleAction?: ReactNode; // Knopf neben dem Titel
   onClose: () => void;
   children: ReactNode;
   closeOnOverlayClick?: boolean;
@@ -21,6 +22,7 @@ interface ModalProps {
 export function Modal({
   isOpen,
   title,
+  titleAction,
   onClose,
   children,
   closeOnOverlayClick = true,
@@ -53,6 +55,7 @@ export function Modal({
       >
         <div className="questions-modal-header">
           <h2 id={labelledById}>{title}</h2>
+          {titleAction}
           <button
             type="button"
             className="icon-button questions-modal-close"

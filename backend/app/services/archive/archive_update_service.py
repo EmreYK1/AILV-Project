@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from ...models.archive_models import ArchiveQuestionsResponse, ArchiveQuestionUpdate
@@ -6,11 +8,13 @@ from ...models.generate_models import (
     GeneratedQuestion,
     manual_edit_fact_check,
 )
+from ...models.rename_models import RenameResponse
 from ...models.sql_models import GenerationRequest
 from ...core.exceptions import ArchiveNotFoundError, ArchiveServiceError, ContentValidationError
 from ...persistence.archive_repo import get_questions_by_request_id, update_archive_questions
 from ...persistence.course_repo import get_course_ids_for_questions
 from ..validators.content_validator import validate_question
+from .draft_service import load_question_collection
 from fastapi import HTTPException
 
 
@@ -111,7 +115,7 @@ def update_questions_for_request(
 
         return ArchiveQuestionsResponse(
             request_id=generation_request.id,
-            topic=generation_request.topic,
+            topic=generation_request.display_title,
             language=generation_request.language,
             questions=mapped_questions,
         )
@@ -121,3 +125,10 @@ def update_questions_for_request(
         raise ArchiveServiceError(
             f"Failed to update questions for request {request_id}", str(exc)
         )
+
+
+def rename_collection(db: Session, request_id: UUID, user_id: UUID, title: str) -> RenameResponse:
+    collection = load_question_collection(db, request_id, user_id)
+    collection.title = title
+    db.commit()
+    return RenameResponse(title=title)

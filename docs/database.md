@@ -22,6 +22,7 @@ erDiagram
         uuid user_id FK
         varchar request_type
         text topic
+        varchar title
         varchar language
         int count
         int slide_count
@@ -170,6 +171,7 @@ Speichert alle Anfragen zur Fragen- und Folien-Generierung. Dieselbe Tabelle wir
 | `request_type` | `'questions'` | `'slides'` |
 | `count` | Anzahl der gewünschten Fragen | wird auf Default `1` gesetzt (ignoriert) |
 | `slide_count` | `NULL` | Anzahl der gewünschten Folien |
+| `title` | eigener Titel im Archiv; `NULL` = `topic` | `NULL` (der Name steht in `slide_decks`) |
 | `types` | `["MCQ", ...]` | `[]` (ignoriert) |
 | `difficulty_distribution` | `{easy, medium, hard}` | `NULL` (ignoriert) |
 | `context_text` / `upload_context` | optional | optional |

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS generation_requests (
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     request_type VARCHAR(20) NOT NULL DEFAULT 'questions', -- 'questions' | 'slides'
     topic TEXT NOT NULL,
+    title VARCHAR(255) NULL,                -- eigener Titel im Archiv, sonst gilt topic
     language VARCHAR(10) NOT NULL,
     count INT NOT NULL DEFAULT 1,           -- Anzahl Fragen (nur bei request_type='questions')
     slide_count INT NULL,                   -- Anzahl Folien  (nur bei request_type='slides')

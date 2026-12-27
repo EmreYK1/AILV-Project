@@ -51,6 +51,7 @@ class GenerationRequest(Base):
     user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     request_type = Column(String(20), nullable=False, server_default="questions")  # 'questions' | 'slides'
     topic = Column(Text, nullable=False)
+    title = Column(String(255), nullable=True)
     language = Column(String(10), nullable=False)
     count = Column(Integer, nullable=False, server_default="1")       # nur bei request_type='questions'
     slide_count = Column(Integer, nullable=True)                      # nur bei request_type='slides'
@@ -61,6 +62,11 @@ class GenerationRequest(Base):
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     user = relationship("User")
     prompt_entries = relationship("PromptEntry", back_populates="generation_request", cascade="all, delete-orphan")
+
+    # Die KI bekommt weiter topic, ein eigener Titel darf ihre Fragen nicht verändern.
+    @property
+    def display_title(self) -> str:
+        return self.title or self.topic
 
 
 class GeneratedQuestion(Base):

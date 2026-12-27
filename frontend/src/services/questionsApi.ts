@@ -270,6 +270,15 @@ export async function updateArchiveQuestions(
   );
 }
 
+// Ändert nur den angezeigten Titel; das Thema für die KI bleibt.
+export async function renameCollection(requestId: string, title: string): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/archive/${encodeURIComponent(requestId)}/title`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+}
+
 // Löscht einzelne Fragen; mit der letzten Frage verschwindet auch die Sammlung.
 export async function deleteArchiveQuestions(
   requestId: string,

@@ -2,10 +2,11 @@
 // Zeile eines gespeicherten Themas im Fragen-Archiv.
 
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { ArchiveTopic } from '../../types/api';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
 import { DocumentThumb } from '../shared';
+import { DraggableRow } from './DraggableRow';
 
 interface ArchiveTopicCardProps {
   topic: ArchiveTopic;
@@ -13,6 +14,9 @@ interface ArchiveTopicCardProps {
   formatDate: (dateString: string) => string;
   onDeleteClick?: (requestId: string) => void;
   deleteDisabled?: boolean;
+  onRenameClick?: (requestId: string, title: string) => void;
+  onDragStart?: (requestId: string) => void;
+  onDragEnd?: () => void;
 }
 
 export const ArchiveTopicCard: React.FC<ArchiveTopicCardProps> = ({
@@ -21,8 +25,15 @@ export const ArchiveTopicCard: React.FC<ArchiveTopicCardProps> = ({
   formatDate,
   onDeleteClick,
   deleteDisabled = false,
+  onRenameClick,
+  onDragStart,
+  onDragEnd,
 }) => (
-  <div className="archive-topic-card">
+  <DraggableRow
+    name={topic.topic}
+    onDragStart={onDragStart && (() => onDragStart(topic.request_id))}
+    onDragEnd={onDragEnd}
+  >
     <button
       type="button"
       className="archive-topic-open"
@@ -41,6 +52,17 @@ export const ArchiveTopicCard: React.FC<ArchiveTopicCardProps> = ({
       </div>
     </div>
     <span className="archive-topic-date">{formatDate(topic.finalized_at)}</span>
+    {onRenameClick && (
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={`Thema ${topic.topic} umbenennen`}
+        title="Titel ändern"
+        onClick={() => onRenameClick(topic.request_id, topic.topic)}
+      >
+        <Pencil aria-hidden="true" />
+      </button>
+    )}
     {onDeleteClick && (
       <button
         type="button"
@@ -53,5 +75,5 @@ export const ArchiveTopicCard: React.FC<ArchiveTopicCardProps> = ({
         <Trash2 aria-hidden="true" />
       </button>
     )}
-  </div>
+  </DraggableRow>
 );

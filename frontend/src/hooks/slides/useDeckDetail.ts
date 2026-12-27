@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getDeck, deleteDeck, updateDeck, setDeckCourses } from '../../services/slidesApi';
+import { getDeck, deleteDeck, updateDeck, renameDeck, setDeckCourses } from '../../services/slidesApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { DeckDetailResponse, SlideDraft } from '../../types/slides';
 
@@ -76,6 +76,12 @@ export function useDeckDetail(deckId: string | undefined) {
     setDeck((current) => current ? { ...current, course_ids: result.course_ids } : current);
   };
 
+  const handleRename = async (title: string) => {
+    if (!deckId) return;
+    await renameDeck(deckId, title);
+    setDeck((current) => current ? { ...current, name: title } : current);
+  };
+
   const handleBack = () => {
     navigate('/slides/archive');
   };
@@ -92,6 +98,7 @@ export function useDeckDetail(deckId: string | undefined) {
     handleDeleteConfirm,
     handleUpdateDeck,
     handleUpdateCourses,
+    handleRename,
     handleBack,
   };
 }

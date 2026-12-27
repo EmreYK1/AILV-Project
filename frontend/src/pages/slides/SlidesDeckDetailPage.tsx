@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import type { DeckSlideItem, SlideDraft } from '../../types/slides';
 import type { Course } from '../../types/courses';
 import { SlidesPreview } from '../../components/slides/SlidesPreview';
-import { ErrorBanner, ConfirmDialog, Modal, SlidesExportDropdownButton } from '../../components/shared';
+import { ErrorBanner, ConfirmDialog, Modal, RenameDialog, SlidesExportDropdownButton } from '../../components/shared';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { useDeckDetail } from '../../hooks/slides/useDeckDetail';
 import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
@@ -30,6 +30,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
   const [courseDraft, setCourseDraft] = useState<string[]>([]);
   const [isEditingCourses, setIsEditingCourses] = useState(false);
   const [isSavingCourses, setIsSavingCourses] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
   const [courseError, setCourseError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
     handleDeleteConfirm,
     handleUpdateDeck,
     handleUpdateCourses,
+    handleRename,
     handleBack,
   } = useDeckDetail(deckId);
 
@@ -56,7 +58,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
     if (deck && deck.slides) {
       setEditedSlides(toDrafts(deck.slides));
     }
-  }, [deck]);
+  }, [deck?.slides]);
 
   const hasUnsavedChanges =
     isEditing && !isDeleting && deck !== null &&
@@ -132,6 +134,17 @@ export const SlidesDeckDetailPage: React.FC = () => {
       <Modal
         isOpen={isPreviewOpen}
         title={deck.name}
+        titleAction={(
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Titel ändern"
+            title="Titel ändern"
+            onClick={() => setIsRenaming(true)}
+          >
+            <Pencil aria-hidden="true" />
+          </button>
+        )}
         onClose={handleBack}
         size="large"
         variant="result"
@@ -233,6 +246,9 @@ export const SlidesDeckDetailPage: React.FC = () => {
         </div>
       </Modal>
 
+      {isRenaming && (
+        <RenameDialog currentTitle={deck.name} onSave={handleRename} onClose={() => setIsRenaming(false)} />
+      )}
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
         title="Foliendeck löschen"

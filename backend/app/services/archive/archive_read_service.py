@@ -65,7 +65,7 @@ def get_all_finalized_topics(
             term = q.strip()
             query = query.filter(
                 or_(
-                    GenerationRequest.topic.icontains(term, autoescape=True),
+                    func.coalesce(GenerationRequest.title, GenerationRequest.topic).icontains(term, autoescape=True),
                     Question.stem.icontains(term, autoescape=True),
                     Question.answer.icontains(term, autoescape=True),
                     Question.rationale.icontains(term, autoescape=True),
@@ -92,7 +92,7 @@ def get_all_finalized_topics(
             topics.append(
                 ArchiveTopicResponse(
                     request_id=req.id,
-                    topic=req.topic,
+                    topic=req.display_title,
                     language=req.language,
                     question_count=question_count,
                     types=resolved_types,
@@ -139,7 +139,7 @@ def get_questions_for_request(
             if is_filtered:
                 return ArchiveQuestionsResponse(
                     request_id=generation_request.id,
-                    topic=generation_request.topic,
+                    topic=generation_request.display_title,
                     language=generation_request.language,
                     questions=[],
                 )
@@ -170,7 +170,7 @@ def get_questions_for_request(
         
         return ArchiveQuestionsResponse(
             request_id=generation_request.id,
-            topic=generation_request.topic,
+            topic=generation_request.display_title,
             language=generation_request.language,
             questions=mapped_questions,
         )

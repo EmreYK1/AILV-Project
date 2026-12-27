@@ -79,7 +79,7 @@ def _make_archive_request(request_id=None):
     return SimpleNamespace(
         id=request_id or uuid4(),
         user_id=uuid4(),
-        topic="Normalformen",
+        display_title="Normalformen",
         language="de",
         types=["SCQ"],
     )

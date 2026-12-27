@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from ...models.rename_models import RenameResponse
 from ...models.slides_archive_models import (
     DeckCoursesAssignmentResponse,
     DeckDeleteResponse,
@@ -104,6 +105,15 @@ def modify_deck(db: Session, deck_id: UUID, user_id: UUID, slides_data: list[dic
     if not deck:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deck not found")
     return _to_detail(db, deck)
+
+
+def rename_deck(db: Session, deck_id: UUID, user_id: UUID, title: str) -> RenameResponse:
+    deck = get_slide_deck_by_id(db, deck_id, user_id)
+    if not deck:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deck not found")
+    deck.name = title
+    db.commit()
+    return RenameResponse(title=title)
 
 
 def assign_courses_to_deck(

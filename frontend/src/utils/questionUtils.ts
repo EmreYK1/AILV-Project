@@ -82,3 +82,17 @@ export function calculateQuestionDiff(
   });
 }
 
+// Verschiebt eine Antwortmöglichkeit; die richtigen Antworten bleiben dieselben.
+export function moveChoice(question: GeneratedQuestion, from: number, to: number): GeneratedQuestion {
+  const choices = question.choices ?? [];
+  const order = choices.map((_, index) => index);
+  order.splice(to, 0, ...order.splice(from, 1));
+  return {
+    ...question,
+    choices: order.map((index) => choices[index]),
+    ...(question.correct_index != null && { correct_index: order.indexOf(question.correct_index) }),
+    ...(question.correct_indices && {
+      correct_indices: question.correct_indices.map((index) => order.indexOf(index)).sort((a, b) => a - b),
+    }),
+  };
+}

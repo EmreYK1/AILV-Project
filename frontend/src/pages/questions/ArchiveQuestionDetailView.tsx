@@ -54,6 +54,7 @@ interface ArchiveQuestionDetailViewProps {
   isResultOpen: boolean;
   onResultOpenChange: (isOpen: boolean) => void;
   onRequestDelete: (requestId: string) => void;
+  onRequestRename?: (requestId: string, title: string) => void;
   activeFilterName?: string | null;
 }
 
@@ -165,6 +166,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       onReloadCollection,
                                                                                       onDeleteQuestions,
                                                                                       onRequestDelete,
+                                                                                      onRequestRename,
                                                                                       isResultOpen,
                                                                                       onResultOpenChange,
                                                                                       activeFilterName,
@@ -337,9 +339,22 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         </button>
 
         {/* Titel mit dem Namen des ausgewählten Themas */}
-        <h1 className="page-title">
-          {selectedTopic || 'Wird geladen …'}
-        </h1>
+        <div className="page-title-row">
+          <h1 className="page-title">
+            {selectedTopic || 'Wird geladen …'}
+          </h1>
+          {selectedTopic && onRequestRename && (
+              <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Titel ändern"
+                  title="Titel ändern"
+                  onClick={() => onRequestRename(selectedRequestId, selectedTopic)}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
+          )}
+        </div>
 
         {activeFilterName && (
             <div className="archive-active-filter-badge" data-testid="archive-active-filter">

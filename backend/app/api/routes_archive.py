@@ -23,13 +23,14 @@ from ..models.course_models import (
     QuestionCoursesAssignmentRequest,
     QuestionCoursesAssignmentResponse,
 )
+from ..models.rename_models import RenameRequest, RenameResponse
 from ..services import course_service
 from ..services.archive.archive_delete_service import delete_archive_entry, delete_archive_questions
 from ..services.archive.archive_read_service import (
     get_all_finalized_topics,
     get_questions_for_request,
 )
-from ..services.archive.archive_update_service import update_questions_for_request
+from ..services.archive.archive_update_service import rename_collection, update_questions_for_request
 from ..core.auth_utils import get_current_user
 from ..db import get_db
 
@@ -112,6 +113,16 @@ def assign_collection_courses_endpoint(
     current_user: User = Depends(get_current_user),
 ) -> CollectionCoursesResponse:
     return course_service.assign_courses_to_collection(db, current_user.id, request_id, payload)
+
+
+@router.put("/archive/{request_id}/title", response_model=RenameResponse)
+def rename_collection_endpoint(
+    request_id: UUID,
+    payload: RenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> RenameResponse:
+    return rename_collection(db, request_id, current_user.id, payload.title)
 
 
 @router.put("/archive/{request_id}/questions", response_model=ArchiveQuestionsResponse)

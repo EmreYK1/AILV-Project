@@ -80,6 +80,10 @@
   overflow-wrap: anywhere;
 }
 
+.questions-modal-close {
+  margin-left: auto;
+}
+
 .questions-modal-actions {
   position: sticky;
   bottom: calc(-1 * var(--modal-padding));

@@ -45,7 +45,7 @@ def _make_request(user_id=None):
     r = SimpleNamespace()
     r.id = uuid4()
     r.user_id = user_id or uuid4()
-    r.topic = "Datenbanken"
+    r.display_title = "Datenbanken"
     r.language = "de"
     r.types = ["SCQ"]
     r.created_at = _dt.datetime(2024, 1, 1, tzinfo=_dt.timezone.utc)

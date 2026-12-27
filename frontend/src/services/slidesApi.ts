@@ -113,6 +113,14 @@ export async function updateDeck(deckId: string, slides: SlideDraft[]): Promise<
   );
 }
 
+export async function renameDeck(deckId: string, title: string): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/slides/archive/${deckId}/title`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+}
+
 // Löscht ein komplettes Folien-Deck aus dem Archiv.
 export async function deleteDeck(deckId: string): Promise<DeckDeleteResponse> {
   return await apiCall<DeckDeleteResponse>(

@@ -236,6 +236,7 @@ Nachträglich ändern lassen sich die Zuordnungen über `PUT /api/archive/questi
 | `GET`    | `/api/archive/topics` | Eigene finalisierte Themen (optional `?q=Suchbegriff`, `?course_id=...`, `?unassigned=true`) |
 | `GET`    | `/api/archive/{request_id}/questions` | Alle Fragen eines Themas (optional `?course_id=...`, `?unassigned=true`) |
 | `PUT`    | `/api/archive/{request_id}/questions` | Fragen eines Themas aktualisieren |
+| `PUT`    | `/api/archive/{request_id}/title` | Fragensammlung umbenennen: `{title}` (3 bis 255 Zeichen). Archiv, Suche und Exporte zeigen den Titel als `topic`; die KI bekommt weiter das ursprüngliche Thema |
 | `POST`   | `/api/archive/{request_id}/questions/delete` | Fragen löschen: `{question_ids}`. Mit der letzten Frage wird auch das Thema gelöscht (`collection_deleted`). `409` bei laufender Nachgenerierung |
 | `POST`   | `/api/archive/{request_id}/questions/regenerate` | Bis zu 300 Fragen neu generieren: `{question_ids, instruction?}`. `instruction` (höchstens 2000 Zeichen) sagt der KI, was nicht gepasst hat. Antwort `202` mit `job_id`; offene Entwürfe werden verworfen |
 | `GET`    | `/api/archive/{request_id}/drafts` | Offene Entwürfe. `target_question` nennt die bisherige Frage, `unrevised_count` die Fragen ohne brauchbare neue Fassung |
@@ -733,6 +734,7 @@ Speichert den generierten Foliensatz als Deck im Archiv. Der Name muss mindesten
 | `GET`    | `/api/slides/archive/{deck_id}` | Deck-Detail mit allen Folien und `course_ids` |
 | `PUT`    | `/api/slides/archive/{deck_id}` | Deck und Folien bearbeiten (die LV-Zuordnung bleibt) |
 | `PUT` / `PATCH` | `/api/slides/archive/{deck_id}/courses` | LV-Zuordnung des Decks ersetzen (SCRUM-85) |
+| `PUT`    | `/api/slides/archive/{deck_id}/title` | Deck umbenennen: `{title}` (3 bis 255 Zeichen) |
 | `DELETE` | `/api/slides/archive/{deck_id}` | Deck löschen (seine LV-Zuordnungen verschwinden, die LVs bleiben) |
 
 ### Foliendecks Lehrveranstaltungen zuordnen (SCRUM-85)

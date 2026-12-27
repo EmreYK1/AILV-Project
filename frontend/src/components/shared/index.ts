@@ -7,6 +7,7 @@ export { ErrorBoundary } from './ErrorBoundary';
 export { PdfUpload } from './PdfUpload';
 export { ConfirmDialog } from './ConfirmDialog';
 export { Modal } from './Modal';
+export { RenameDialog } from './RenameDialog';
 export { PromptEditorModal } from './PromptEditorModal';
 export { GenerationSkeleton } from './GenerationSkeleton';
 export { JobStatusBar } from './JobStatusBar';

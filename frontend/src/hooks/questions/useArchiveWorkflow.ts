@@ -2,9 +2,9 @@
 // Verwaltet Workflow: Archiv-Themen laden, Fragen eines Themas anzeigen, Bearbeitungsmodus
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry, deleteArchiveQuestions } from '../../services/questionsApi';
+import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry, deleteArchiveQuestions, renameCollection } from '../../services/questionsApi';
 import { listCourses, setQuestionCourses, updateCollectionCourses } from '../../services/coursesApi';
-import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import { toExtensionErrorMessage } from './useCollectionExtension';
 import { useAutoDismiss } from '../shared/useAutoDismiss';
 import type { ArchiveTopic, ArchiveFilterOptions } from '../../types/api';
@@ -59,6 +59,7 @@ export function useArchiveWorkflow(
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSuccess, setDeleteSuccess] = useState<boolean>(false);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
 
   useAutoDismiss(saveSuccess, () => setSaveSuccess(false));
   useAutoDismiss(deleteSuccess, () => setDeleteSuccess(false));
@@ -335,6 +336,34 @@ export function useArchiveWorkflow(
     }
   };
 
+  // Ergänzt die LV bei allen Fragen; bisherige Zuordnungen bleiben.
+  const handleAssignTopic = async (requestId: string, courseId: string) => {
+    setAssignmentNotice(null);
+    setAssignmentError(null);
+    try {
+      await updateCollectionCourses(requestId, [courseId], []);
+      const topicName = topics.find((topic) => topic.request_id === requestId)?.topic;
+      const courseName = courses.find((course) => course.id === courseId)?.name;
+      setAssignmentNotice(`„${topicName}“ wurde der Lehrveranstaltung „${courseName}“ zugeordnet.`);
+      await reloadTopics();
+    } catch (error) {
+      console.error('Fehler beim Zuordnen der Sammlung:', error);
+      setAssignmentError(getCourseAssignmentErrorMessage(error));
+    }
+  };
+
+  // Fehler zeigt der Dialog an, in dem der Titel geändert wird.
+  const handleRenameCollection = async (requestId: string, title: string) => {
+    await renameCollection(requestId, title);
+    const withNewTitle = (list: ArchiveTopic[]) =>
+      list.map((topic) => (topic.request_id === requestId ? { ...topic, topic: title } : topic));
+    setTopics(withNewTitle);
+    setGroupedTopics((prev) => Object.fromEntries(
+      Object.entries(prev).map(([courseId, list]) => [courseId, withNewTitle(list)]),
+    ));
+    if (selectedRequestId === requestId) setSelectedTopic(title);
+  };
+
   const removeTopic = (requestId: string) => {
     const withoutDeleted = (list: ArchiveTopic[]) => list.filter((t) => t.request_id !== requestId);
     setTopics(withoutDeleted);
@@ -419,6 +448,7 @@ export function useArchiveWorkflow(
     deleteError,
     deleteSuccess,
     assignmentNotice,
+    assignmentError,
     // Handlers
     handleBackToList,
     handleTopicSelect,
@@ -429,6 +459,8 @@ export function useArchiveWorkflow(
     handleSaveQuestion,
     handleSaveQuestionCourses,
     handleSaveCollectionCourses,
+    handleAssignTopic,
+    handleRenameCollection,
     handleReloadCollection,
     handleDeleteQuestions,
     handleDeleteArchiveEntry,

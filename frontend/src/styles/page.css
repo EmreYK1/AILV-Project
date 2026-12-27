@@ -11,6 +11,12 @@
   overflow-wrap: anywhere;
 }
 
+.page-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
 .page-description {
   max-width: var(--measure);
   text-wrap: pretty;

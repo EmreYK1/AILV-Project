@@ -4,7 +4,9 @@
 import React, { memo, useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
-import { Check, Circle, CircleDot, Pencil, RefreshCw, Square, SquareCheck, Trash2 } from 'lucide-react';
+import { Check, Circle, CircleDot, GripVertical, Pencil, RefreshCw, Square, SquareCheck, Trash2 } from 'lucide-react';
+import { useChoiceDrag } from '../../hooks/questions/useChoiceDrag';
+import { moveChoice } from '../../utils/questionUtils';
 import { FactCheckBadge } from './FactCheckBadge';
 
 // Interface für die Props dieser Komponente
@@ -149,6 +151,10 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
     reportQuestionChange(updated);
   };
 
+  const { draggedIndex, getGripProps, getDragStyle } = useChoiceDrag(
+    (from, to) => reportQuestionChange(moveChoice(localQuestion, from, to)),
+  );
+
   // Erwartete Antwort für Kurzantwort-Fragen bearbeiten
   const handleAnswerChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (readOnly || !onQuestionChange) return;
@@ -184,6 +190,8 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
   // Hilfsfunktionen zur Typbestimmung
   const isSCQ = localQuestion.type === 'SCQ' || localQuestion.type === 'TRUE_FALSE';
   const isMCQ = localQuestion.type === 'MCQ';
+  // Wahr/Falsch behält seine feste Reihenfolge.
+  const canReorder = !readOnly && Boolean(onQuestionChange) && localQuestion.type !== 'TRUE_FALSE';
   const hasChoices = (isSCQ || isMCQ) && localQuestion.choices && localQuestion.choices.length > 0;
 
   // Beim Bearbeiten bleibt auch ein geleertes Feld stehen.
@@ -298,7 +306,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
             return (
               <div
                 key={choiceId}
-                className={`question-choice-item${isCorrect ? ' question-choice-item--correct' : ''}`}
+                className={`question-choice-item${isCorrect ? ' question-choice-item--correct' : ''}${draggedIndex === index ? ' question-choice-item--dragged' : ''}`}
               >
                 <div className="question-choice-selector">
                   {showCorrectAnswer && !readOnly && (
@@ -316,7 +324,21 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
                     {String.fromCharCode(65 + index)})
                   </label>
                 </div>
-                <div className="question-choice-content">
+                <div
+                  className={`question-choice-content${canReorder ? ' question-choice-content--movable' : ''}`}
+                  style={getDragStyle(index)}
+                >
+                  {canReorder && (
+                    <button
+                      type="button"
+                      className="question-choice-grip"
+                      aria-label={`Antwort ${String.fromCharCode(65 + index)} verschieben`}
+                      title="Ziehen, um die Reihenfolge zu ändern"
+                      {...getGripProps(index)}
+                    >
+                      <GripVertical aria-hidden="true" />
+                    </button>
+                  )}
                   <textarea
                     id={choiceId}
                     value={choice}

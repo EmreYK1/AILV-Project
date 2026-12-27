@@ -52,7 +52,7 @@ def export_archive_pdf(
         for q in questions
     ]
 
-    topic = generation_request.topic or "Fragen"
+    topic = generation_request.display_title or "Fragen"
     pdf_bytes = build_questions_pdf(questions=questions_dicts, topic=topic)
 
     return file_download(pdf_bytes, "application/pdf", topic, "_fragen.pdf")
@@ -90,7 +90,7 @@ def export_archive_pdf_exam(
         for q in questions
     ]
 
-    topic = generation_request.topic or "Fragen"
+    topic = generation_request.display_title or "Fragen"
     pdf_bytes = build_questions_pdf_exam(questions=questions_dicts, topic=topic)
 
     return file_download(pdf_bytes, "application/pdf", topic, "_klausur.pdf")
@@ -128,7 +128,7 @@ def export_archive_xml(
         for q in questions
     ]
 
-    topic = generation_request.topic or "Fragen"
+    topic = generation_request.display_title or "Fragen"
     xml_str = build_moodle_xml(questions=questions_dicts, topic=topic)
     xml_bytes = xml_str.encode("utf-8")
 
