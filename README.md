@@ -244,9 +244,9 @@ Beide Generatoren – Prüfungsfragen und Folien – folgen demselben dreistufig
 3. **IMPROVE-Stage:** Sprachliche und didaktische Optimierung
 
 **Folien (SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE)**
-1. **SLIDES_OUTLINE-Stage:** Gliederung mit Folientiteln und -typen
-2. **SLIDES_CONTENT-Stage:** Vollständige Folieninhalte (Bullets)
-3. **SLIDES_IMPROVE-Stage:** Sprachliche und didaktische Optimierung
+1. **SLIDES_OUTLINE-Stage:** Gliederung mit Folientiteln, -typen und Darstellung (z. B. Vergleich, Ablauf, Verständnisfrage)
+2. **SLIDES_CONTENT-Stage:** Vollständige Folieninhalte mit Sprechernotizen
+3. **SLIDES_IMPROVE-Stage:** Fachliche, sprachliche und didaktische Prüfung
 
 Jede Stage wird validiert und bei Fehlern automatisch wiederholt (bis zu 3 Versuche). Beim Retry erhält das LLM die Fehlermeldung des vorigen Versuchs als Kontext. Große Anfragen (>10 Items) werden automatisch in **Batches à 10** aufgeteilt und sequenziell verarbeitet. Alle Prompts und Responses werden in der Datenbank gespeichert.
 

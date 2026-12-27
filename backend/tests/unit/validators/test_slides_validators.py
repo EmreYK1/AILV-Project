@@ -459,3 +459,105 @@ def test_both_stages_accept_single_closing_slide():
     content = _valid_content(outline)
     validate_slides_content(content, outline)
     validate_slides_improve(content, content)
+
+
+# ---------------------------------------------------------------------------
+# Folienarten und Sprechernotizen
+# ---------------------------------------------------------------------------
+
+_POINTS = ["Sucht einzelne Werte schnell", "Liest sortierte Bereiche"]
+
+
+def _layout_slide(layout: str) -> dict:
+    slide = {
+        "position": 2, "slide_type": "content", "title": "Indizes", "examples": ["Suche nach Matrikelnummer 4711"],
+        "bullets": ["Beschleunigt die Suche", "Kostet zusätzlichen Speicher", "Bremst jeden Schreibzugriff"],
+        "body_text": None, "columns": [], "notes": "Wort " * 60,
+    }
+    if layout in ("definition", "example", "question"):
+        slide["body_text"] = "Ein Index ist eine sortierte Hilfsstruktur."
+    if layout == "comparison":
+        slide["bullets"] = []
+        slide["columns"] = [{"heading": "B-Baum", "points": _POINTS}, {"heading": "Hash", "points": _POINTS}]
+    return slide
+
+
+def _layout_outline(layout: str) -> list[dict]:
+    return [{"position": 2, "slide_type": "content", "title": "Indizes", "layout": layout}]
+
+
+@pytest.mark.parametrize("layout", [
+    "objectives", "bullets", "definition", "comparison", "process", "example", "question",
+])
+def test_every_layout_is_accepted_by_both_stages(layout):
+    slide = _layout_slide(layout)
+    validate_slides_content([slide], _layout_outline(layout))
+    validate_slides_improve([slide], [{**slide, "layout": layout}])
+
+
+@pytest.mark.parametrize(("layout", "changes", "message"), [
+    ("bullets", {"bullets": ["Beschleunigt die Suche"]}, "3–6 bullets"),
+    ("bullets", {"bullets": ["wort " * 19, "Kostet mehr Speicher", "Bremst jedes Schreiben"]}, "19 word"),
+    ("bullets", {"notes": None}, "notes"),
+    ("bullets", {"notes": "Zu kurz"}, "got 2"),
+    ("bullets", {"notes": "Wort " * 251}, "got 251"),
+    ("definition", {"body_text": None}, "body_text"),
+    ("definition", {"body_text": "Wort " * 61}, "max. 60"),
+    ("question", {"body_text": "TODO"}, "placeholder"),
+    ("comparison", {"columns": []}, "2 or 3"),
+    ("comparison", {"columns": [{"heading": "A", "points": _POINTS}, "B"]}, "must be an object"),
+    ("comparison", {"columns": [{"heading": " ", "points": _POINTS}] * 2}, "heading"),
+    ("comparison", {"columns": [{"heading": "A", "points": _POINTS[:1]}] * 2}, "2 to 5 points"),
+    ("comparison", {"columns": [{"heading": "A"}] * 2}, "points"),
+])
+def test_both_stages_reject_content_that_does_not_fit_the_layout(layout, changes, message):
+    original = _layout_slide(layout)
+    slide = {**original, **changes}
+    with pytest.raises(SlidesContentValidationError, match=message):
+        validate_slides_content([slide], _layout_outline(layout))
+    bullets = slide["bullets"]
+    with pytest.raises(SlidesImproveValidationError, match=message):
+        validate_slides_improve([slide], [{**original, "layout": layout, "bullets": bullets}])
+
+
+def test_question_allows_single_word_answers_and_open_questions():
+    slide = _layout_slide("question")
+    outline = _layout_outline("question")
+    validate_slides_content([{**slide, "bullets": ["Ja", "Nein"], "examples": []}], outline)
+    validate_slides_content([{**slide, "bullets": [], "examples": []}], outline)
+
+
+def test_opening_problem_needs_no_bullets():
+    slide = {**_layout_slide("example"), "bullets": [], "examples": []}
+    validate_slides_content([slide], _layout_outline("example"))
+    validate_slides_improve([slide], [{**slide, "layout": "example"}])
+
+
+def test_worked_example_counts_as_example():
+    slide = {**_layout_slide("example"), "examples": []}
+    validate_slides_content([slide], _layout_outline("example"))
+
+
+def test_improve_keeps_the_number_of_columns():
+    slide = {**_layout_slide("comparison"), "layout": "comparison"}
+    changed = {**slide, "columns": [*slide["columns"], {"heading": "Bitmap", "points": _POINTS}]}
+    with pytest.raises(SlidesImproveValidationError, match="columns"):
+        validate_slides_improve([changed], [slide])
+
+
+@pytest.mark.parametrize(("index", "layout", "mode"), [
+    (1, "timeline", "bullets"),
+    (1, ["process"], "bullets"),
+    (0, "process", "bullets"),
+    (1, "process", "freetext"),
+])
+def test_outline_rejects_unsuitable_layouts(index, layout, mode):
+    outline = _outline(3)
+    outline[index]["layout"] = layout
+    with pytest.raises(SlideOutlineValidationError, match="layout"):
+        validate_slide_outline(outline, 3, mode)
+
+
+def test_outline_accepts_layouts_on_content_slides_only():
+    outline = [{**item, "layout": "process" if item["slide_type"] == "content" else None} for item in _outline(4)]
+    validate_slide_outline(outline, 4)

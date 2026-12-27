@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from .slides_models import SlideColumn, SlideLayout
+
 
 class DeckSlideItem(BaseModel):
     id: UUID
@@ -12,6 +14,9 @@ class DeckSlideItem(BaseModel):
     bullets: list[str] = Field(default_factory=list)
     body_text: str | None = None
     examples: list[str] = Field(default_factory=list)
+    layout: SlideLayout | None = None
+    columns: list[SlideColumn] = Field(default_factory=list)
+    notes: str | None = None
     created_at: datetime | None = None
 
 
@@ -50,6 +55,9 @@ class SlideUpdateItem(BaseModel):
     bullets: list[str] = Field(default_factory=list)
     body_text: str | None = None
     examples: list[str] = Field(default_factory=list)
+    layout: SlideLayout | None = None
+    columns: list[SlideColumn] = Field(default_factory=list)
+    notes: str | None = None
 
 class DeckUpdateRequest(BaseModel):
     slides: list[SlideUpdateItem] = Field(min_length=1)

@@ -180,6 +180,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 013 | `013_question_order.up.sql` / `.down.sql` | Spalte `sequence_number` in `questions`: Archivfragen behalten beim Bearbeiten ihren Platz |
 | 014 | `014_username_case.up.sql` / `.down.sql` | Eindeutiger Index auf `lower(username)`: „Emma“ und „emma“ sind derselbe Benutzername |
 | 015 | `015_email_verification.up.sql` / `.down.sql` | Spalte `email_verified_at` in `users` und Tabelle `rate_limit_attempts`; bestehende Konten gelten als bestätigt |
+| 016 | `016_teaching_slides.up.sql` / `.down.sql` | Spalten `layout`, `columns` und `notes` in `generated_slides` und `slides`, neue Prompt-Vorlagen `SLIDES_*` (de, en) |
 
 ### Ablauf (UP)
 

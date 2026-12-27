@@ -42,6 +42,9 @@ class FakeGeneratedSlide:
     bullets: list = field(default_factory=list)
     body_text: Optional[str] = None
     examples: list = field(default_factory=list)
+    layout: str | None = None
+    columns: list = field(default_factory=list)
+    notes: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +154,9 @@ class FakeSlidesGenerationPersistence:
                 bullets=s.get("bullets") or [],
                 body_text=s.get("body_text"),
                 examples=s.get("examples") or [],
+                layout=s.get("layout"),
+                columns=s.get("columns") or [],
+                notes=s.get("notes"),
             )
             for s in slides
         ]

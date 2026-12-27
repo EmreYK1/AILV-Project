@@ -47,6 +47,7 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
             return {
                 "topic": req.topic,
                 "slide_count": req.slide_count,
+                "content_mode": req.content_mode,
                 "language": language,
                 "context_text": req.context_text,
                 "upload_context": req.upload_context,
@@ -55,6 +56,8 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
             return {
                 "outline_data": "{{outline_data}}",
                 "full_outline_data": "{{full_outline_data}}",
+                # Wörtlich lassen: Jeder Batch hat seine eigene Anzahl.
+                "slide_count": "{{slide_count}}",
                 "topic": req.topic,
                 "language": language,
                 "context_text": req.context_text,

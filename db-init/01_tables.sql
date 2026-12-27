@@ -130,6 +130,9 @@ CREATE TABLE IF NOT EXISTS generated_slides (
     bullets JSONB,
     body_text TEXT NULL,
     examples JSONB NOT NULL DEFAULT '[]'::jsonb,
+    layout VARCHAR(20),
+    columns JSONB NOT NULL DEFAULT '[]'::jsonb,
+    notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
     );
 
@@ -156,6 +159,9 @@ CREATE TABLE IF NOT EXISTS slides (
     bullets JSONB,
     body_text TEXT NULL,
     examples JSONB NOT NULL DEFAULT '[]'::jsonb,
+    layout VARCHAR(20),
+    columns JSONB NOT NULL DEFAULT '[]'::jsonb,
+    notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
     );
 

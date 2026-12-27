@@ -104,7 +104,9 @@ class TestRenderTemplateSpecialContent:
 import re
 from pathlib import Path
 
-from app.models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
+from typing import get_args
+
+from app.models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS, SlideLayout
 
 _DB_INIT = Path(__file__).resolve().parents[3] / "db-init"
 
@@ -140,11 +142,9 @@ class TestSlidesTemplatesContentMode:
 
     def test_freetext_instructions_only_in_freetext_mode(self, stage, lang, mode):
         text = render_template(_SLIDES_TEMPLATES[(stage, lang)], {**_BASE, "language": lang, "content_mode": mode})
-        if mode == "freetext":
-            assert "body_text" in text
-            assert str(FREETEXT_MIN_WORDS) in text and str(FREETEXT_MAX_WORDS) in text
-        else:
-            assert "body_text" not in text
+        limits = rf"{FREETEXT_MIN_WORDS} (bis|to) {FREETEXT_MAX_WORDS}"
+        assert bool(re.search(limits, text)) == (mode == "freetext")
+        assert ("layout" in text) == (mode == "bullets")
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -154,8 +154,27 @@ def test_slides_content_freetext_requires_empty_bullets(lang):
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
-def test_slides_outline_has_no_content_mode(lang):
-    assert "content_mode" not in _SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)]
+@pytest.mark.parametrize("mode", ["bullets", "freetext"])
+def test_slides_outline_offers_layouts_only_in_bullet_mode(lang, mode):
+    context = {**_BASE, "language": lang, "content_mode": mode}
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)], context)
+    assert ("layout" in text) == (mode == "bullets")
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_bullet_mode_prompts_describe_every_layout(lang):
+    context = {**_BASE, "language": lang, "content_mode": "bullets"}
+    for stage in ("SLIDES_OUTLINE", "SLIDES_CONTENT"):
+        text = render_template(_SLIDES_TEMPLATES[(stage, lang)], context)
+        assert [layout for layout in get_args(SlideLayout) if f'- "{layout}":' not in text] == []
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_slides_outline_uses_notes_and_materials(lang):
+    context = {**_BASE, "language": lang, "content_mode": "bullets", "context_text": "Nur Grundlagen", "upload_context": "ATP speichert Energie."}
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)], context)
+    assert "Nur Grundlagen" in text
+    assert "ATP speichert Energie." in text
 
 
 def test_custom_prompt_without_content_mode_still_renders():
@@ -180,7 +199,6 @@ def test_slides_content_template_distinguishes_full_outline_and_excerpt(lang, mo
     )
     assert text.index(context["full_outline_data"]) < text.index(context["outline_data"])
     assert instruction in text
-    assert ("body_text" in text) == (mode == "freetext")
 
 
 def test_custom_prompt_replaces_placeholders_with_and_without_spaces():

@@ -1,6 +1,10 @@
-from ...core.exceptions import SlideOutlineValidationError
+from typing import get_args
 
-def validate_slide_outline(data, expected_count: int) -> None:
+from ...core.exceptions import SlideOutlineValidationError
+from ...models.slides_models import DEFAULT_CONTENT_MODE, SlideLayout
+
+
+def validate_slide_outline(data, expected_count: int, content_mode: str = DEFAULT_CONTENT_MODE) -> None:
     if not isinstance(data, list):
         raise SlideOutlineValidationError("Outline must be a JSON array.")
 
@@ -42,6 +46,18 @@ def validate_slide_outline(data, expected_count: int) -> None:
             raise SlideOutlineValidationError(
                 f"Slide at position {i + 1} must have slide_type 'content', "
                 f"got '{item['slide_type']}'."
+            )
+
+    # Eigene Prompts dürfen das Layout weglassen, Freitextfolien haben keines.
+    allowed_layouts = () if content_mode == "freetext" else get_args(SlideLayout)
+    for i, item in enumerate(data):
+        layout = item.get("layout")
+        if layout is None:
+            continue
+        if item["slide_type"] != "content" or layout not in allowed_layouts:
+            raise SlideOutlineValidationError(
+                f"Slide at position {i + 1} has invalid layout '{layout}'. "
+                f"Use null or, for content slides only, one of: {list(allowed_layouts)}."
             )
 
     # Positionen müssen aufsteigend und lückenlos sein

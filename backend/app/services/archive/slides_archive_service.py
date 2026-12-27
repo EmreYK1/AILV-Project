@@ -74,6 +74,9 @@ def _to_detail(db: Session, deck: SlideDeck) -> DeckDetailResponse:
                 bullets=slide.bullets or [],
                 body_text=getattr(slide, "body_text", None),
                 examples=slide.examples or [],
+                layout=slide.layout,
+                columns=slide.columns or [],
+                notes=slide.notes,
                 created_at=slide.created_at,
             )
             for slide in deck.slides

@@ -164,6 +164,9 @@ class GeneratedSlide(Base):
     bullets = Column(JSONB, nullable=True)
     body_text = Column(Text, nullable=True)
     examples = Column(JSONB, nullable=True, server_default="[]")
+    layout = Column(String(20), nullable=True)
+    columns = Column(JSONB, nullable=False, server_default="[]")
+    notes = Column(Text, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     generation_request = relationship("GenerationRequest")
@@ -204,6 +207,9 @@ class Slide(Base):
     bullets = Column(JSONB, nullable=True)
     body_text = Column(Text, nullable=True)
     examples = Column(JSONB, nullable=True, server_default="[]")
+    layout = Column(String(20), nullable=True)
+    columns = Column(JSONB, nullable=False, server_default="[]")
+    notes = Column(Text, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     deck = relationship("SlideDeck", back_populates="slides")

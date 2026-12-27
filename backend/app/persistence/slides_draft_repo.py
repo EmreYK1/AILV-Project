@@ -25,6 +25,9 @@ def store_generated_slides(
             bullets=s.get("bullets"),
             body_text=s.get("body_text"),
             examples=s.get("examples", []),
+            layout=s.get("layout"),
+            columns=s.get("columns", []),
+            notes=s.get("notes"),
         )
         objs.append(obj)
 

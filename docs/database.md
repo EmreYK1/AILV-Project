@@ -92,8 +92,11 @@ erDiagram
         varchar stage
         int position
         varchar slide_type
+        varchar layout
         text title
         jsonb bullets
+        jsonb columns
+        text notes
         timestamp created_at
     }
 
@@ -110,8 +113,11 @@ erDiagram
         uuid deck_id FK
         int position
         varchar slide_type
+        varchar layout
         text title
         jsonb bullets
+        jsonb columns
+        text notes
         timestamp created_at
     }
 
@@ -229,11 +235,13 @@ Finalisierte Fragen im Archiv. Struktur ähnlich wie `generated_questions`, aber
 
 Temporärer Speicher für Folien während des Generierungsprozesses. Jede Zeile gehört zu genau einer Stage (`SLIDES_OUTLINE`, `SLIDES_CONTENT` oder `SLIDES_IMPROVE`) und repräsentiert genau eine Folie mit ihrer Position im Deck.
 
-`bullets` ist ein JSONB-Array aus Strings (z. B. `["Erster Punkt", "Beispiel: ..."]`). Bei `SLIDES_OUTLINE`-Zeilen ist `bullets` typischerweise `NULL`, da die Outline-Stage nur Titel und Folientyp erzeugt.
+`bullets` ist ein JSONB-Array aus Strings (z. B. `["Erster Punkt", "Beispiel: ..."]`). Bei `SLIDES_OUTLINE`-Zeilen ist `bullets` typischerweise `NULL`, da die Outline-Stage nur Titel, Folientyp und Layout erzeugt.
+
+`layout` legt die Darstellung einer Inhaltsfolie fest: `objectives`, `bullets`, `definition`, `comparison`, `process`, `example` oder `question`. `NULL` steht für Titel- und Abschlussfolien, Fließtext-Folien und Decks aus der Zeit vor Migration 016. `columns` enthält die Spalten eines Vergleichs (`[{"heading": "...", "points": ["..."]}]`), `notes` die Sprechernotizen.
 
 **Wichtig:** Diese Tabelle enthält Zwischendaten. Nach dem Finalisieren eines Decks werden die Folien nach `slides` übertragen.
 
-**Hauptfelder:** `id`, `request_id`, `prompt_id`, `stage`, `position`, `slide_type`, `title`, `bullets`, `created_at`
+**Hauptfelder:** `id`, `request_id`, `prompt_id`, `stage`, `position`, `slide_type`, `layout`, `title`, `bullets`, `columns`, `notes`, `created_at`
 
 ### slide_decks
 
@@ -249,7 +257,7 @@ Einzelne Folien eines finalisierten Decks. Enthält dieselben Inhaltsfelder wie 
 
 `slide_type` kann `"title"`, `"content"` oder `"closing"` sein. `bullets` ist ein JSONB-Array aus Strings.
 
-**Hauptfelder:** `id`, `deck_id`, `position`, `slide_type`, `title`, `bullets`, `created_at`
+**Hauptfelder:** `id`, `deck_id`, `position`, `slide_type`, `layout`, `title`, `bullets`, `columns`, `notes`, `created_at`
 
 ### password_reset_tokens
 
@@ -288,9 +296,9 @@ Gebräuchliche Variablen: `{{topic}}`, `{{count}}`, `{{types}}`, `{{difficulty_d
 
 ### Folien
 
-- **SLIDES_OUTLINE** (`de` / `en`): Erstellt die Gliederung einer Präsentation (Titel, Position, Folientyp pro Folie)
-- **SLIDES_CONTENT** (`de` / `en`): Erzeugt die vollständigen Folieninhalte (Bullets) auf Basis der Outline; 3–7 Bullets je Inhaltsfolie, mind. 30 % mit Beispiel
-- **SLIDES_IMPROVE** (`de` / `en`): Optimiert Folien sprachlich und didaktisch, ohne Folienanzahl, Reihenfolge oder Folientyp zu verändern
+- **SLIDES_OUTLINE** (`de` / `en`): Erstellt die Gliederung einer Präsentation (Titel, Position, Folientyp, Layout und Gedanke pro Folie)
+- **SLIDES_CONTENT** (`de` / `en`): Erzeugt Folieninhalte und Sprechernotizen auf Basis der Outline, passend zum Layout; mind. 30 % der Inhaltsfolien mit Beispiel
+- **SLIDES_IMPROVE** (`de` / `en`): Prüft Folien fachlich, sprachlich und didaktisch, ohne Folienanzahl, Reihenfolge, Folientyp oder Layout zu verändern
 
 Gebräuchliche Variablen: `{{topic}}`, `{{slide_count}}`, `{{language}}`, `{{outline_data}}`, `{{slides_raw}}`, optional `{{context_text}}` / `{{upload_context}}`.
 

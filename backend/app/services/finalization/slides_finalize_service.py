@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
 from ...models.slides_finalize_models import FinalizeSlidesRequest, FinalizeSlidesResponse
+from ...models.slides_models import SlideDraft
 from ...models.sql_models import GenerationRequest
 from ...persistence.slides_draft_repo import (
     get_generated_slides_by_request,
@@ -49,17 +50,10 @@ def finalize_slides(
     course_ids = ensure_courses_belong_to_user(db, user_id, req.course_ids)
 
     # Folien in finale Tabellen übertragen
-    slides_data = [
-        {
-            "position": s.position,
-            "slide_type": s.slide_type,
-            "title": s.title,
-            "bullets": s.bullets,
-            "body_text": s.body_text,
-            "examples": s.examples or [],
-        }
-        for s in slides
-    ]
+    if req.slides is not None:
+        slides_data = [s.model_dump() for s in slides]
+    else:
+        slides_data = [{field: getattr(d, field) for field in SlideDraft.model_fields} for d in drafts]
 
     deck = create_slide_deck(
         db=db,

@@ -1,15 +1,9 @@
 from ...core.exceptions import SlidesImproveValidationError
 from ...models.slides_models import DEFAULT_CONTENT_MODE
-from .slides_content_validator import (
-    MIN_BULLET_WORDS,
-    _word_count,
-    validate_freetext_body,
-)
+from .slides_content_validator import _word_count, validate_slide_fields
 
 FREETEXT_MIN_LENGTH_RATIO = 0.6
 FREETEXT_MAX_LENGTH_RATIO = 1.4
-
-PLACEHOLDER_STRINGS = {"...", "placeholder", "tbd", "todo", "lorem ipsum"}
 
 
 def validate_slides_improve(
@@ -30,7 +24,7 @@ def validate_slides_improve(
         if not isinstance(new_item, dict):
             raise SlidesImproveValidationError(f"Item {i} is not an object.")
 
-        for key in ("position", "slide_type", "title", "bullets"):
+        for key in ("position", "slide_type", "title"):
             if key not in new_item:
                 raise SlidesImproveValidationError(
                     f"Item {i} missing field '{key}'."
@@ -54,7 +48,7 @@ def validate_slides_improve(
             )
 
         old_bullets = old_item.get("bullets")
-        new_bullets = new_item["bullets"]
+        new_bullets = new_item.get("bullets", [])
 
         if not isinstance(old_bullets, list):
             raise SlidesImproveValidationError(
@@ -72,81 +66,28 @@ def validate_slides_improve(
                 f"{len(old_bullets)} -> {len(new_bullets)}."
             )
 
-        slide_type = new_item["slide_type"]
+        layout = old_item.get("layout")
+        validate_slide_fields(new_item, layout, freetext, SlidesImproveValidationError)
 
-        if freetext and slide_type == "content":
-            if len(new_bullets) > 0:
+        if layout == "comparison" and len(new_item["columns"]) != len(old_item["columns"]):
+            raise SlidesImproveValidationError(f"Item {i} changed the number of 'columns'.")
+
+        old_body = old_item.get("body_text")
+        if freetext and new_item["slide_type"] == "content" and isinstance(old_body, str):
+            old_words = _word_count(old_body)
+            new_words = _word_count(new_item["body_text"])
+            if new_words < old_words * FREETEXT_MIN_LENGTH_RATIO:
                 raise SlidesImproveValidationError(
-                    f"Item {i} must keep 'bullets' empty in freetext mode; "
-                    f"the text belongs in 'body_text'."
+                    f"Item {i}: 'body_text' was shortened too much "
+                    f"({old_words} -> {new_words} words). Keep the length roughly the same."
                 )
-            new_words = validate_freetext_body(
-                new_item.get("body_text"), new_item["position"], SlidesImproveValidationError,
-            )
-            old_body = old_item.get("body_text")
-            if isinstance(old_body, str) and old_body.strip():
-                old_words = _word_count(old_body)
-                if new_words < old_words * FREETEXT_MIN_LENGTH_RATIO:
-                    raise SlidesImproveValidationError(
-                        f"Item {i}: 'body_text' was shortened too much "
-                        f"({old_words} -> {new_words} words). Keep the length roughly "
-                        f"the same (refine wording only)."
-                    )
-                if new_words > old_words * FREETEXT_MAX_LENGTH_RATIO:
-                    raise SlidesImproveValidationError(
-                        f"Item {i}: 'body_text' was extended too much "
-                        f"({old_words} -> {new_words} words). Keep the length roughly "
-                        f"the same (refine wording only)."
-                    )
-            continue_bullets = False
-        else:
-            continue_bullets = True
-
-        for j, bullet in enumerate(new_bullets if continue_bullets else []):
-            if not isinstance(bullet, str) or not bullet.strip():
+            if new_words > old_words * FREETEXT_MAX_LENGTH_RATIO:
                 raise SlidesImproveValidationError(
-                    f"Item {i}, bullet {j} is empty or invalid."
+                    f"Item {i}: 'body_text' was extended too much "
+                    f"({old_words} -> {new_words} words). Keep the length roughly the same."
                 )
-            if bullet.strip().lower() in PLACEHOLDER_STRINGS:
-                raise SlidesImproveValidationError(
-                    f"Item {i}, bullet {j} looks like a placeholder: '{bullet}'."
-                )
-            if slide_type not in ("title", "closing"):
-                words = _word_count(bullet)
-                if words < MIN_BULLET_WORDS:
-                    raise SlidesImproveValidationError(
-                        f"Item {i}, bullet {j} has only {words} word(s) "
-                        f"(min. {MIN_BULLET_WORDS}). Improvement must keep bullets as "
-                        f"complete declarative statements, not shorten them to bare "
-                        f"keywords. Got: '{bullet}'."
-                    )
 
-        old_examples = old_item.get("examples", [])
-        new_examples = new_item.get("examples", [])
-
-        if not isinstance(new_examples, list):
+        if old_item.get("examples") and not new_item.get("examples"):
             raise SlidesImproveValidationError(
-                f"Item {i} has invalid 'examples' (must be array)."
+                f"Item {i} removed all examples. The improve stage must preserve existing examples."
             )
-
-        if isinstance(old_examples, list) and len(old_examples) >= 1 and len(new_examples) == 0:
-            raise SlidesImproveValidationError(
-                f"Item {i} removed all examples. The improve stage must preserve "
-                f"existing examples (refine wording only, do not delete them)."
-            )
-
-        if slide_type in ("title", "closing") and len(new_examples) > 0:
-            raise SlidesImproveValidationError(
-                f"Item {i} ('{slide_type}') must not contain examples. "
-                f"Set 'examples' to an empty array []."
-            )
-
-        for k, example in enumerate(new_examples):
-            if not isinstance(example, str) or not example.strip():
-                raise SlidesImproveValidationError(
-                    f"Item {i}, example {k} is empty or invalid."
-                )
-            if example.strip().lower() in PLACEHOLDER_STRINGS:
-                raise SlidesImproveValidationError(
-                    f"Item {i}, example {k} looks like a placeholder: '{example}'."
-                )

@@ -96,11 +96,11 @@ Fragen im Archiv lassen sich neu generieren. Dafür läuft statt der drei Stages
 
 ### Folien: SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE
 
-1. **SLIDES_OUTLINE-Stage:** Erstellt die Gliederung der Präsentation – legt Folientitel, Position und Folientyp (`title`, `content`, `closing`) für jede Folie fest. Validiert wird, dass die gewünschte Folienanzahl eingehalten wird.
+1. **SLIDES_OUTLINE-Stage:** Erstellt die Gliederung der Präsentation – legt Folientitel, Position und Folientyp (`title`, `content`, `closing`) für jede Folie fest, dazu den Gedanken der Folie (`focus`) und im Stichpunkt-Modus ihre Darstellung (`layout`). Hinweise und Unterlagen fließen schon hier ein. Validiert werden Folienanzahl, Typen und Layouts.
 
-2. **SLIDES_CONTENT-Stage:** Erzeugt auf Basis der Outline vollständige Folieninhalte. Inhaltsfolien erhalten 3–7 Bullet-Points, davon mindestens 30 % mit einem konkreten Beispiel. `bullets` wird als JSONB-Array gespeichert.
+2. **SLIDES_CONTENT-Stage:** Erzeugt auf Basis der Outline vollständige Folieninhalte und Sprechernotizen. Welche Felder eine Folie füllt, bestimmt ihr Layout (Lernziele, Stichpunkte, Definition, Vergleich, Ablauf, Beispiel, Verständnisfrage); die Regeln stehen in `LAYOUT_RULES` (`slides_content_validator.py`). Mindestens 30 % der Inhaltsfolien enthalten ein konkretes Beispiel, Lernziele und Verständnisfragen zählen dabei nicht mit.
 
-3. **SLIDES_IMPROVE-Stage:** Optimiert Folien sprachlich und didaktisch. Folienanzahl, Reihenfolge und Folientyp werden dabei nicht verändert.
+3. **SLIDES_IMPROVE-Stage:** Prüft Folien fachlich, sprachlich und didaktisch. Folienanzahl, Reihenfolge, Folientyp und Layout werden dabei nicht verändert.
 
 ## 5. Validierung & Fehlerbehandlung
 

@@ -96,6 +96,9 @@ def _make_slide(position=1):
     s.title = f"Folie {position}"
     s.bullets = ["Punkt 1"]
     s.examples = []
+    s.layout = None
+    s.columns = []
+    s.notes = None
     s.created_at = None
     return s
 

@@ -84,7 +84,7 @@ def slides_stage(request):
             valid=content,
             invalid=[content[0], {**content[1], "bullets": []}],
             validation_error=SlidesContentValidationError,
-            validation_message="Slide at position 2 ('closing') must have 2–4 bullets, got 0.",
+            validation_message="Slide at position 2 ('closing') must have 2–5 bullets, got 0.",
         ),
         "SLIDES_IMPROVE": SlideStage(
             name="SLIDES_IMPROVE",
@@ -226,6 +226,26 @@ async def test_exhaustion_raises_last_error_not_first(slides_stage, last_error):
     assert_calls(slides_stage, runner, [failures[0][2]])
 
 
+async def test_content_drops_slides_of_other_batches_and_keeps_outline_titles():
+    outline = [
+        {"position": 1, "slide_type": "title", "title": "Einleitung"},
+        {"position": 2, "slide_type": "closing", "title": "Zusammenfassung"},
+    ]
+    content = [
+        {**outline[0], "bullets": ["Wozu Datenbanken"]},
+        {**outline[1], "bullets": ["Tabellen strukturieren Daten", "Schlüssel verbinden Tabellen"]},
+    ]
+    reworded = [content[0], {**content[1], "title": "Eine Zusammenfassung"}]
+    runner = FakeStageRunner([json.dumps(reworded)])
+
+    result = await slides_content_service.generate_valid_slides_content(
+        db=None, request_id=uuid4(), language="de", outline=outline[-1:],
+        base_context={}, full_outline=outline, stage_runner=runner,
+    )
+
+    assert result == content[-1:]
+
+
 async def test_content_uses_full_outline_for_context_and_only_validates_excerpt():
     outline = [
         {"position": 1, "slide_type": "title", "title": "Einleitung"},
@@ -243,3 +263,55 @@ async def test_content_uses_full_outline_for_context_and_only_validates_excerpt(
     context = runner.calls[0].context
     assert json.loads(context["outline_data"]) == outline[-1:]
     assert json.loads(context["full_outline_data"]) == outline
+
+
+async def test_layout_comes_from_outline_and_hidden_fields_are_dropped():
+    outline = [{"position": 2, "slide_type": "content", "layout": "process", "title": "Der Ablauf"}]
+    slide = {
+        "position": 2, "slide_type": "content", "layout": "bullets", "title": "Der Ablauf",
+        "bullets": ["Wurzel des Baums lesen", "Passendes Blatt suchen", "Datenseite des Treffers laden"],
+        "body_text": "Wird bei Abläufen nicht angezeigt.", "columns": [{"heading": "A", "points": []}],
+        "examples": ["Suche nach der Matrikelnummer 4711"], "notes": "Erklärung " * 30,
+    }
+    expected = {key: slide[key] for key in ("position", "slide_type", "title", "bullets", "examples", "notes")}
+    expected["layout"] = "process"
+
+    content = await slides_content_service.generate_valid_slides_content(
+        db=None, request_id=uuid4(), language="de", outline=outline, base_context={},
+        stage_runner=FakeStageRunner([json.dumps([slide])]),
+    )
+    improved = await slides_improve_service.generate_valid_improved_slides(
+        db=None, request_id=uuid4(), language="de", content_slides=content,
+        stage_runner=FakeStageRunner([json.dumps([slide])]),
+    )
+
+    assert content == improved == [expected]
+
+
+async def test_comparison_without_bullets_field_needs_no_retry():
+    outline = [{"position": 2, "slide_type": "content", "layout": "comparison", "title": "B-Baum und Hash"}]
+    points = ["Sucht einzelne Werte", "Liest ganze Bereiche"]
+    slide = {
+        "position": 2, "slide_type": "content", "title": "B-Baum und Hash", "examples": ["Suche nach Nummer 4711"],
+        "columns": [{"heading": "B-Baum", "points": points}, {"heading": "Hash", "points": points}],
+        "notes": "Erklärung " * 30,
+    }
+    runner = FakeStageRunner([json.dumps([slide])])
+
+    result = await slides_content_service.generate_valid_slides_content(
+        db=None, request_id=uuid4(), language="de", outline=outline, base_context={}, stage_runner=runner,
+    )
+
+    assert result[0]["bullets"] == []
+
+
+async def test_empty_body_text_does_not_turn_a_title_slide_into_freetext():
+    outline = [{"position": 1, "slide_type": "title", "title": "Datenbanken"}]
+    slide = {**outline[0], "bullets": ["Wozu Datenbanken"], "body_text": ""}
+
+    result = await slides_content_service.generate_valid_slides_content(
+        db=None, request_id=uuid4(), language="de", outline=outline, base_context={},
+        stage_runner=FakeStageRunner([json.dumps([slide])]),
+    )
+
+    assert "body_text" not in result[0]

@@ -7,6 +7,7 @@ from ...core.exceptions import LLMJSONError, SlideOutlineValidationError
 from ..validators.slides_outline_validator import validate_slide_outline
 from .stage_runner import StageRunner, run_stage
 from ..llm_provider import LLMProvider
+from ...models.slides_models import DEFAULT_CONTENT_MODE
 
 
 async def generate_valid_slides_outline(
@@ -19,6 +20,7 @@ async def generate_valid_slides_outline(
     custom_prompt: Optional[str] = None,
     stage_runner: Optional[StageRunner] = None,
     llm_provider: Optional[LLMProvider] = None,
+    content_mode: str = DEFAULT_CONTENT_MODE,
 ) -> list[dict]:
     runner = run_stage if stage_runner is None else stage_runner
     context = dict(base_context)
@@ -37,7 +39,7 @@ async def generate_valid_slides_outline(
 
         try:
             outline = safe_parse_json(llm_response)
-            validate_slide_outline(outline, expected_count)
+            validate_slide_outline(outline, expected_count, content_mode)
             return outline
 
         except (LLMJSONError, SlideOutlineValidationError) as e:

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from ..json_utils import safe_parse_json
 from ...core.exceptions import LLMJSONError, SlidesImproveValidationError
 from ..validators.slides_improve_validator import validate_slides_improve
+from .slides_content_service import apply_layouts
 from .stage_runner import StageRunner, run_stage
 from ..llm_provider import LLMProvider
 from ...models.slides_models import DEFAULT_CONTENT_MODE, FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
@@ -47,6 +48,7 @@ async def generate_valid_improved_slides(
         try:
             improved_slides = safe_parse_json(llm_response)
             validate_slides_improve(improved_slides, content_slides, content_mode)
+            apply_layouts(improved_slides, content_slides)
             return improved_slides
         except (LLMJSONError, SlidesImproveValidationError) as e:
             last_error = e

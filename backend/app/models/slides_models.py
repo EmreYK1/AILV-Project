@@ -11,6 +11,11 @@ DEFAULT_CONTENT_MODE: ContentMode = "bullets"
 MIN_SLIDE_COUNT = 5
 MAX_SLIDE_COUNT = 50
 
+# Darstellung einer Inhaltsfolie. Ohne Layout (Freitext, ältere Decks) stehen dort Stichpunkte oder Fließtext.
+SlideLayout = Literal[
+    "objectives", "bullets", "definition", "comparison", "process", "example", "question",
+]
+
 # Regeln des Freitext-Modus: gemeinsame Quelle fuer Prompts und Validatoren.
 FREETEXT_MIN_WORDS = 40
 FREETEXT_MAX_WORDS = 120
@@ -34,6 +39,10 @@ class SlideOutlineItem(BaseModel):
     slide_type: Literal["title", "content", "closing"]
     title: str
 
+class SlideColumn(BaseModel):
+    heading: str
+    points: list[str] = Field(default_factory=list)
+
 class SlideDraft(BaseModel):
     position: int
     slide_type: Literal["title", "content", "closing"]
@@ -41,6 +50,9 @@ class SlideDraft(BaseModel):
     bullets: list[str]
     body_text: str | None = None
     examples: list[str] = Field(default_factory=list)
+    layout: SlideLayout | None = None
+    columns: list[SlideColumn] = Field(default_factory=list)
+    notes: str | None = None
 
 class SlidesGenerateResponse(BaseModel):
     status: str

@@ -691,13 +691,22 @@ Startet die 3-Stage-Pipeline zur Foliengenerierung.
   "slides": [
     {
       "position": 1,
-      "slide_type": "title",
+      "slide_type": "content",
+      "layout": "comparison",
       "title": "string",
-      "bullets": []
+      "bullets": [],
+      "columns": [
+        { "heading": "string", "points": ["string"] },
+        { "heading": "string", "points": ["string"] }
+      ],
+      "notes": "string"
     }
   ]
 }
 ```
+
+- `layout` ist `objectives`, `bullets`, `definition`, `comparison`, `process`, `example`, `question` oder `null` (Titel, Abschluss, Fließtext, ältere Decks).
+- `columns` ist nur bei `comparison` gefüllt, `notes` sind die Sprechernotizen. Archiv-Endpunkte und PPTX-Export verwenden dieselben Felder.
 
 ### POST /api/slides/finalize
 
