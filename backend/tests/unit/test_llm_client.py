@@ -36,3 +36,20 @@ async def test_provider_errors_become_german_messages_with_technical_detail(erro
     assert expected in caught.value.message
     assert "interner Anbietertext" not in caught.value.message
     assert caught.value.detail == str(error)
+
+
+@pytest.mark.parametrize("model, extra_body", [
+    ("gpt-5", {"reasoning_effort": "none"}),
+    ("gpt-6-mini", {"reasoning_effort": "none"}),
+    ("gpt-4o", None),
+    ("gemini-3.5-flash-lite", None),
+])
+async def test_only_newer_gpt_models_are_called_without_reasoning(model, extra_body):
+    provider = OpenAILLMProvider(model=model)
+    answer = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Antwort"))])
+    create = AsyncMock(return_value=answer)
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    assert await provider.complete("Prompt") == "Antwort"
+
+    assert create.await_args.kwargs["extra_body"] == extra_body

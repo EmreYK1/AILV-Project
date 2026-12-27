@@ -40,6 +40,8 @@ class OpenAILLMProvider:
             raise ValueError("prompt must not be empty")
 
         client = self._get_client()
+        # Neuere Modelle erlauben temperature nur ohne Reasoning, ältere kennen den Parameter nicht.
+        extra_body = {"reasoning_effort": "none"} if self.model.startswith(("gpt-5", "gpt-6")) else None
 
         try:
             resp = await client.chat.completions.create(
@@ -52,6 +54,7 @@ class OpenAILLMProvider:
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.7,
+                extra_body=extra_body,
             )
 
             if not resp.choices:
