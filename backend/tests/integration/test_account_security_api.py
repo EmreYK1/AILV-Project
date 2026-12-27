@@ -53,6 +53,8 @@ def test_reset_finds_account_stored_before_the_migration(client, db_session, use
     ({"username": "x" * 101}, 422),
     ({"username": "x" * 100}, 200),
     ({"username": "nul\x00"}, 422),
+    ({"username": "emma@example.com"}, 422),
+    ({"username": "em@ma"}, 422),
     ({"password": "ä" * 37}, 422),
     ({"password": "ä" * 36}, 200),
 ])
@@ -61,8 +63,32 @@ def test_registration_limits(client, db_session, changes, status):
     assert db_session.query(User).count() == (1 if status == 200 else 0)
 
 
+def test_username_is_unique_and_usable_in_any_spelling(client, db_session):
+    assert _register(client, username=" Emma ").json()["username"] == "Emma"
+
+    response = _register(client, username="eMMA", email="andere@example.com")
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "auth_username_exists"
+
+    login = client.post("/api/auth/login", json={"username": "emma ", "password": "Passwort-123!"})
+    assert login.status_code == 200
+
+
+def test_login_checks_a_password_for_unknown_users_too(client, db_session, monkeypatch):
+    checked = []
+    monkeypatch.setattr(
+        auth_service, "verify_password", lambda *args: checked.append(args) or False,
+    )
+
+    response = client.post("/api/auth/login", json={"username": "niemand", "password": "x"})
+
+    assert response.status_code == 401
+    assert checked == [("x", None)]
+
+
 @pytest.mark.parametrize("taken, code", [
     ({"username": "emma", "email": "andere@example.com"}, "auth_username_exists"),
+    ({"username": "EMMA", "email": "andere@example.com"}, "auth_username_exists"),
     ({"username": "andere", "email": "emma@example.com"}, "auth_email_exists"),
 ])
 def test_parallel_registration_returns_conflict(client, db_session, monkeypatch, taken, code):
@@ -102,6 +128,29 @@ def test_password_change_ends_sessions_and_reset_links(client, two_users, test_p
     assert client.get("/api/courses", headers=owner["headers"]).status_code == 401
     assert client.get("/api/courses", headers=other["headers"]).status_code == 200
     assert _reset(client, reset_token).status_code == 400
+
+
+def test_new_password_must_differ_from_the_current_one(client, two_users, test_password):
+    headers = two_users[0]["headers"]
+
+    response = client.put(
+        "/api/auth/password", headers=headers,
+        json={"current_password": test_password, "new_password": test_password},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "auth_password_unchanged"
+    assert client.get("/api/courses", headers=headers).status_code == 200
+
+
+def test_reset_link_is_not_readable_in_the_database(client, db_session, test_user, emails):
+    token = _request_reset(client, emails, test_user.email)
+
+    stored = db_session.query(PasswordResetToken).one().token
+
+    assert stored != token
+    assert _reset(client, stored).status_code == 400
+    assert _reset(client, token).status_code == 200
 
 
 def test_password_reset_ends_sessions(client, two_users, emails):

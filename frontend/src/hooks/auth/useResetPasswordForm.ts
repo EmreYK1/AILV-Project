@@ -32,6 +32,7 @@ export function useResetPasswordForm({ token, onSuccess }: UseResetPasswordFormP
       } finally {
         setIsLoading(false);
       }
-    }
+    },
+    'onLeave'
   );
 }

@@ -20,8 +20,10 @@ from ..services.auth.auth_service import (
 )
 from ..core.auth_utils import get_current_user
 from ..core.rate_limiter import (
+    limit_change_password,
     limit_forgot_password,
     limit_login,
+    limit_register,
     limit_reset_password,
     login_succeeded,
 )
@@ -33,9 +35,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=UserResponse)
 def register(
     req: UserCreate,
+    request: Request,
     db: Session = Depends(get_db),
 ):
 
+    limit_register(request)
     user = register_user(db, req)
 
     return user
@@ -68,6 +72,7 @@ def change_password(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    limit_change_password(current_user.id)
     change_user_password(
         db,
         current_user,

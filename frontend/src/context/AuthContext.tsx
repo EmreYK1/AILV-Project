@@ -37,6 +37,7 @@ function getStoredToken(): string | null {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [token, setToken] = useState<string | null>(getStoredToken);
+  const [logoutState, setLogoutState] = useState<AuthContextValue['logoutState']>(null);
 
   // Speichert den Token dauerhaft und aktualisiert sofort den React-State.
   function login(nextToken: string): void {
@@ -45,14 +46,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }
 
   // Entfernt den Token aus Speicher und State, also ein sauberer Logout.
-  function logout(): void {
+  function logout(notice?: string): void {
     localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     setToken(null);
+    setLogoutState({ notice });
   }
 
-  // Registriert logout als Handler fuer 401-Antworten vom Backend.
+  // Bei 401-Antworten vom Backend ist die Anmeldung abgelaufen.
   useEffect(function () {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(() => {
+      localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+      setToken(null);
+      setLogoutState(null);
+    });
   }, []);
 
   // Dieses Objekt wird spaeter allen Kind-Komponenten ueber den Context bereitgestellt.
@@ -60,12 +66,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return {
       token,
       isAuthenticated: Boolean(token),
+      logoutState,
       login,
       logout,
     };
   }
 
-  const value = useMemo<AuthContextValue>(createAuthContextValue, [token]);
+  const value = useMemo<AuthContextValue>(createAuthContextValue, [token, logoutState]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

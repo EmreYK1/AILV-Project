@@ -1,9 +1,9 @@
 // Neues Passwort setzen. Token wird aus dem URL-Parameter ?token=... gelesen.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ErrorBanner } from '../../components/shared';
-import { PasswordVisibilityToggle } from '../../components/auth';
+import { AuthField, AuthForm } from '../../components/auth';
+import { PASSWORD_CHANGED_NOTICE } from '../../constants/authConstants';
 import { useResetPasswordForm } from '../../hooks/auth/useResetPasswordForm';
 
 export const ResetPasswordPage: React.FC = () => {
@@ -11,13 +11,10 @@ export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const token = searchParams.get('token') ?? '';
 
-  const [newPasswordVisible, setNewPasswordVisible] = useState(false);
-  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
-
   const { formValues, errors, submitError, isLoading, handleInputChange, handleBlur, handleSubmit } =
     useResetPasswordForm({
       token,
-      onSuccess: () => navigate('/login'),
+      onSuccess: () => navigate('/login', { state: { notice: PASSWORD_CHANGED_NOTICE } }),
     });
 
   // Kein Token im URL – der Link ist unvollständig oder wurde falsch aufgerufen.
@@ -26,9 +23,9 @@ export const ResetPasswordPage: React.FC = () => {
       <div className="page page--auth">
         <h1 className="page-title">Ungültiger Link</h1>
         <div className="card">
-          <p>Dieser Reset-Link ist ungültig. Bitte fordern Sie einen neuen an.</p>
+          <p>Dieser Link ist ungültig. Bitte fordern Sie einen neuen an.</p>
           <p className="auth-links">
-            <Link to="/forgot-password">Neuen Reset-Link anfordern</Link>
+            <Link to="/forgot-password">Neuen Link anfordern</Link>
           </p>
         </div>
       </div>
@@ -42,69 +39,38 @@ export const ResetPasswordPage: React.FC = () => {
         Danach melden Sie sich mit dem neuen Passwort an.
       </p>
 
-      <div className="card">
-        <form className="form" onSubmit={handleSubmit} noValidate autoComplete="on">
-          <div className="form-row">
-            <label className="form-label" htmlFor="newPassword">
-              Neues Passwort
-            </label>
-            <div className="form-input-wrapper form-input-wrapper--password">
-              <input
-                id="newPassword"
-                name="newPassword"
-                type={newPasswordVisible ? 'text' : 'password'}
-                className={`form-input${errors.newPassword ? ' form-input--error' : ''}`}
-                value={formValues.newPassword}
-                onChange={handleInputChange}
-                onBlur={handleBlur}
-                autoComplete="new-password"
-                required
-              />
-              <PasswordVisibilityToggle
-                isVisible={newPasswordVisible}
-                onToggle={() => setNewPasswordVisible((v) => !v)}
-              />
-            </div>
-            {errors.newPassword && <p className="form-error-message">{errors.newPassword}</p>}
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="confirmPassword">
-              Passwort bestätigen
-            </label>
-            <div className="form-input-wrapper form-input-wrapper--password">
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type={confirmPasswordVisible ? 'text' : 'password'}
-                className={`form-input${errors.confirmPassword ? ' form-input--error' : ''}`}
-                value={formValues.confirmPassword}
-                onChange={handleInputChange}
-                onBlur={handleBlur}
-                autoComplete="new-password"
-                required
-              />
-              <PasswordVisibilityToggle
-                isVisible={confirmPasswordVisible}
-                onToggle={() => setConfirmPasswordVisible((v) => !v)}
-              />
-            </div>
-            {errors.confirmPassword && (
-              <p className="form-error-message">{errors.confirmPassword}</p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button form-submit-button"
-            disabled={isLoading}
-          >
-            {isLoading ? 'Passwort wird gespeichert…' : 'Passwort speichern'}
-          </button>
-
-          <ErrorBanner message={submitError} />
-        </form>
-      </div>
+      <AuthForm
+        onSubmit={handleSubmit}
+        submitLabel="Passwort speichern"
+        loadingLabel="Passwort wird gespeichert…"
+        isLoading={isLoading}
+        submitError={submitError}
+        links={<span>Link abgelaufen? <Link to="/forgot-password">Neuen Link anfordern</Link></span>}
+      >
+        <AuthField
+          name="newPassword"
+          label="Neues Passwort"
+          type="password"
+          value={formValues.newPassword}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="new-password"
+          error={errors.newPassword}
+          helper="Mindestens 8 Zeichen, am besten mit Ziffern und Sonderzeichen."
+          showStrength
+          autoFocus
+        />
+        <AuthField
+          name="confirmPassword"
+          label="Neues Passwort bestätigen"
+          type="password"
+          value={formValues.confirmPassword}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="new-password"
+          error={errors.confirmPassword}
+        />
+      </AuthForm>
     </div>
   );
 };

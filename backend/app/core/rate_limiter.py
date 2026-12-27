@@ -3,6 +3,7 @@
 import math
 import threading
 import time
+from uuid import UUID
 
 from fastapi import HTTPException, Request, status
 
@@ -53,7 +54,7 @@ def limit_login(request: Request, username: str) -> None:
     ip = _client_ip(request)
     _count_attempt({
         # IP und Name zusammen, damit niemand fremde Konten aussperren kann
-        ("login-user", ip, username): settings.login_rate_limit_per_user,
+        ("login-user", ip, username.lower()): settings.login_rate_limit_per_user,
         ("login-ip", ip): settings.login_rate_limit_per_ip,
     })
 
@@ -62,9 +63,21 @@ def login_succeeded(request: Request, username: str) -> None:
     # Nur Fehlversuche sollen zählen.
     ip = _client_ip(request)
     with _lock:
-        _attempts.pop(("login-user", ip, username), None)
+        _attempts.pop(("login-user", ip, username.lower()), None)
         if _attempts.get(("login-ip", ip)):
             _attempts[("login-ip", ip)].pop()
+
+
+def limit_register(request: Request) -> None:
+    _count_attempt({
+        ("register-ip", _client_ip(request)): settings.register_rate_limit_per_ip,
+    })
+
+
+def limit_change_password(user_id: UUID) -> None:
+    _count_attempt({
+        ("change-user", user_id): settings.change_password_rate_limit_per_user,
+    })
 
 
 def limit_forgot_password(request: Request, email: str) -> None:

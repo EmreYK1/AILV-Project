@@ -15,12 +15,15 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     created_at = Column(TIMESTAMP, server_default=func.now(), nullable=False)
+    __table_args__ = (
+        Index("uq_users_username_lower", func.lower(username), unique=True),
+    )
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    token = Column(String(255), unique=True, nullable=False)
+    token = Column(String(255), unique=True, nullable=False)  # nur der Hash
     expires_at = Column(TIMESTAMP, nullable=False)
     used = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, server_default=func.now())

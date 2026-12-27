@@ -178,6 +178,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 011 | `011_revise_template.up.sql` / `.down.sql` | Prompt-Vorlage `REVISE` (de, en): ausgewählte Archivfragen neu generieren |
 | 012 | `012_collection_title.up.sql` / `.down.sql` | Spalte `title` in `generation_requests`: eigener Titel einer Fragensammlung |
 | 013 | `013_question_order.up.sql` / `.down.sql` | Spalte `sequence_number` in `questions`: Archivfragen behalten beim Bearbeiten ihren Platz |
+| 014 | `014_username_case.up.sql` / `.down.sql` | Eindeutiger Index auf `lower(username)`: „Emma“ und „emma“ sind derselbe Benutzername |
 
 ### Ablauf (UP)
 

@@ -67,8 +67,10 @@ export interface LoginResponse {
 
 // Beschreibt, welche Werte und Funktionen der Auth-Context spaeter bereitstellt.
 export interface AuthContextValue {
+  // Gesetzt nach bewusstem Abmelden, nicht bei abgelaufener Anmeldung.
+  logoutState: { notice?: string } | null;
   token: string | null;
   isAuthenticated: boolean;
   login: (token: string) => void;
-  logout: () => void;
+  logout: (notice?: string) => void;
 }

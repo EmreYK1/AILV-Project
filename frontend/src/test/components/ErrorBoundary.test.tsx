@@ -39,7 +39,7 @@ describe('Fehleransicht und unbekannte Adressen', () => {
       'Fehler beim Anzeigen der Seite:', expect.any(Error), expect.any(String),
     );
 
-    fireEvent.click(screen.getByRole('link', { name: 'Login' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Anmelden' }));
 
     expect(screen.queryByText('Etwas ist schiefgelaufen')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Benutzername/)).toBeInTheDocument();

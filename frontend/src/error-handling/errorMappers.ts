@@ -40,6 +40,10 @@ export const getRegistrationErrorMessage = (error: unknown): string => {
     return 'Diese E-Mail-Adresse ist bereits registriert.';
   }
 
+  if (error instanceof ApiError && error.statusCode === 422 && error.message.includes('body.email')) {
+    return 'Bitte geben Sie eine gültige E-Mail-Adresse ein.';
+  }
+
   // Fallback für ältere Backend-Fehler ohne code-Feld
   if (error instanceof ApiError && error.statusCode === 409) {
     const msg = error.message.toLowerCase();
@@ -65,7 +69,7 @@ export function getLoginErrorMessage(error: unknown): string {
 
 export function getResetPasswordErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.statusCode === 400) {
-    return 'Der Reset-Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.';
+    return 'Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.';
   }
 
   return getUserFriendlyMessage(error);

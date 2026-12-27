@@ -21,10 +21,13 @@ pwd_context = CryptContext(
 
 security = HTTPBearer()
 
+RESET_LINK_MINUTES = 15
+
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 
-def verify_password(password: str, password_hash: str) -> bool:
+def verify_password(password: str, password_hash: str | None) -> bool:
+    # Ohne Hash rechnet passlib trotzdem, damit die Dauer kein Konto verrät.
     return pwd_context.verify(password, password_hash)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):

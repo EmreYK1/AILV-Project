@@ -151,7 +151,7 @@ Der **Passwort-Reset** besteht aus zwei Schritten:
 
 Beim Erzeugen und Prüfen der Ablaufzeit werden Zeitwerte mit und ohne Zeitzone verwendet. Die Datenbankspalte speichert keine Zeitzone. Tests müssen deshalb prüfen, ob die Gültigkeitsdauer auch nach dem Speichern und erneuten Laden korrekt bleibt.
 
-Weitere Prüfpunkte sind die gleichzeitige Verwendung desselben Reset-Tokens und der fest auf `http://localhost:3000` eingestellte Reset-Link. Reset-Tokens werden derzeit im Klartext gespeichert. Eine ausdrückliche Sperrung bereits ausgestellter JWTs nach einer Passwortänderung ist nicht implementiert.
+Weitere Prüfpunkte sind die gleichzeitige Verwendung desselben Reset-Tokens und der fest auf `http://localhost:3000` eingestellte Reset-Link. Reset-Tokens werden nur als Hash gespeichert. Eine ausdrückliche Sperrung bereits ausgestellter JWTs nach einer Passwortänderung ist nicht implementiert.
 
 Die **Benutzertrennung** wird an unterschiedlichen Stellen geprüft: teilweise in den Routen, teilweise in Services und teilweise direkt in Datenbankabfragen. Einige interne Funktionen erhalten nur eine Objekt-ID und setzen voraus, dass die Berechtigung bereits geprüft wurde. Tests müssen deshalb den vollständigen Aufrufweg prüfen: Ein Benutzer darf fremde Inhalte weder lesen noch verändern, löschen, finalisieren oder exportieren.
 

@@ -55,8 +55,10 @@ const PASSWORD_ENTRY: NavEntry = { to: '/change-password', label: 'Passwort änd
 const TITLED_ENTRIES = [
   ...NAV_GROUPS.flat(),
   PASSWORD_ENTRY,
-  { to: '/login', label: 'Login' },
+  { to: '/login', label: 'Anmelden' },
   { to: '/register', label: 'Registrieren' },
+  { to: '/forgot-password', label: 'Passwort vergessen' },
+  { to: '/reset-password', label: 'Neues Passwort setzen' },
 ];
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -184,7 +186,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           </>
         ) : (
           <nav className="app-guest-nav" aria-label="Hauptnavigation">
-            <NavLink to="/login" className={navLinkClass}>Login</NavLink>
+            <NavLink to="/login" className={navLinkClass}>Anmelden</NavLink>
             <NavLink to="/register" className={navLinkClass}>Registrieren</NavLink>
           </nav>
         )}

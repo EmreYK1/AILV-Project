@@ -10,6 +10,9 @@ CREATE TABLE users (
                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- "Emma" und "emma" sind derselbe Benutzername
+CREATE UNIQUE INDEX uq_users_username_lower ON users (lower(username));
+
 CREATE TABLE IF NOT EXISTS generation_requests (
                                                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

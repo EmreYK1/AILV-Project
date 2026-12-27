@@ -20,6 +20,8 @@ export function validateChangePasswordForm(
     errors.newPassword = `Das neue Passwort muss mindestens ${REGISTER_PASSWORD_MIN_LENGTH} Zeichen lang sein.`;
   } else if (isPasswordTooLong(values.newPassword)) {
     errors.newPassword = ERROR_CODE_MESSAGES.auth_password_too_long;
+  } else if (values.newPassword === values.currentPassword) {
+    errors.newPassword = ERROR_CODE_MESSAGES.auth_password_unchanged;
   }
 
   if (!values.confirmPassword) {

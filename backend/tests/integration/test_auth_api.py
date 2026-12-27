@@ -269,3 +269,49 @@ def test_me_returns_the_logged_in_user_only(client, two_users):
         }
 
     assert client.get("/api/auth/me").status_code in (401, 403)
+
+
+def test_failed_logins_count_for_every_spelling_of_a_username(client, test_user, test_password):
+    from app.config import settings
+
+    for _ in range(settings.login_rate_limit_per_user):
+        assert login(client, test_user.username.upper(), "wrong").status_code == 401
+
+    assert login(client, test_user.username, test_password).status_code == 429
+
+
+def test_registration_is_blocked_until_window_expires(
+    client, registration_data, fake_time, monkeypatch,
+):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "register_rate_limit_per_ip", 2)
+
+    def register(number):
+        return client.post("/api/auth/register", json={
+            **registration_data, "username": f"user{number}", "email": f"user{number}@example.com",
+        }).status_code
+
+    assert [register(1), register(2), register(3)] == [200, 200, 429]
+
+    fake_time[0] += settings.rate_limit_window_seconds
+    assert register(3) == 200
+
+
+def test_password_change_attempts_are_limited_per_user(client, two_users, test_password, fake_time):
+    from app.config import settings
+
+    owner, other = two_users
+
+    def change(user, current):
+        return client.put("/api/auth/password", headers=user["headers"], json={
+            "current_password": current, "new_password": "Neues-Passwort-456!",
+        }).status_code
+
+    for _ in range(settings.change_password_rate_limit_per_user):
+        assert change(owner, "wrong") == 400
+    assert change(owner, test_password) == 429
+    assert change(other, test_password) == 200
+
+    fake_time[0] += settings.rate_limit_window_seconds
+    assert change(owner, test_password) == 200

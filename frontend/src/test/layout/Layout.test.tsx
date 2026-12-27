@@ -87,13 +87,13 @@ describe('Layout', () => {
     expect(await screen.findByRole('link', { name: 'Passwort ändern' })).toBeInTheDocument();
   });
 
-  it('zeigt Gästen nur Login und Registrieren', () => {
+  it('zeigt Gästen nur Anmelden und Registrieren', () => {
     auth.isAuthenticated = false;
     auth.token = null;
     renderLayout('/');
 
     const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Login', 'Registrieren']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Anmelden', 'Registrieren']);
     expect(screen.queryByRole('button', { name: 'Menü' })).not.toBeInTheDocument();
     expect(getCurrentUser).not.toHaveBeenCalled();
   });

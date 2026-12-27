@@ -17,6 +17,7 @@ export function PasswordVisibilityToggle({
     <button
       type="button"
       className="password-toggle-button"
+      onMouseDown={(event) => event.preventDefault()} // Cursor bleibt im Passwortfeld
       onClick={onToggle}
       aria-label={label}
       aria-pressed={isVisible}

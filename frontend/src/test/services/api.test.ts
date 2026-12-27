@@ -94,6 +94,16 @@ describe('API Services', () => {
     expect(headers.get('Authorization')).toBe('Bearer mein-token');
   });
 
+  it('loginUser sendet keinen alten Token mit', async () => {
+    localStorage.setItem('authToken', 'alter-token');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await loginUser('emma', 'geheim');
+
+    expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBeNull();
+  });
+
   it('loginUser sollte den Login-Endpunkt mit Benutzername und Passwort aufrufen', async () => {
     const mockResponse = {
       access_token: 'jwt-token',

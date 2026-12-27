@@ -10,9 +10,10 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_rate_limited: 'Zu viele Versuche. Bitte warten Sie einige Minuten und versuchen Sie es erneut.',
   auth_invalid_credentials: 'Benutzername oder Passwort sind nicht korrekt.',
   auth_current_password_incorrect: 'Das aktuelle Passwort ist nicht korrekt.',
+  auth_password_unchanged: 'Das neue Passwort muss sich vom aktuellen unterscheiden.',
   auth_password_too_long: 'Das Passwort ist zu lang. Erlaubt sind höchstens 72 Zeichen, Umlaute und Emojis zählen mehrfach.',
-  auth_reset_token_invalid: 'Der Reset-Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.',
-  auth_reset_token_expired: 'Der Reset-Link ist abgelaufen. Bitte fordern Sie einen neuen an.',
+  auth_reset_token_invalid: 'Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.',
+  auth_reset_token_expired: 'Der Link ist abgelaufen. Bitte fordern Sie einen neuen an.',
   // Validierung
   validation_error: 'Bitte prüfen Sie Ihre Eingaben und versuchen Sie es erneut.',
   context_text_too_long: `Der Kontexttext ist zu lang. Bitte auf maximal ${formatInteger(MAX_CONTEXT_TEXT_LENGTH)} Zeichen kürzen.`,

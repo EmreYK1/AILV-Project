@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from ...models.sql_models import User, PasswordResetToken
 from ...models.auth_models import UserCreate, UserLogin
 from ...core.auth_utils import (
+    RESET_LINK_MINUTES,
     hash_password,
     verify_password,
     create_user_token,
@@ -38,8 +40,16 @@ def _find_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(func.lower(User.email) == email).first()
 
 
+def _find_user_by_username(db: Session, username: str) -> User | None:
+    return db.query(User).filter(func.lower(User.username) == func.lower(username)).first()
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def _ensure_account_is_available(db: Session, req: UserCreate) -> None:
-    if db.query(User).filter(User.username == req.username).first():
+    if _find_user_by_username(db, req.username):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
@@ -82,20 +92,9 @@ def register_user(db: Session, req: UserCreate) -> User:
 
 def login_user(db: Session, req: UserLogin) -> str:
 
-    user = db.query(User).filter(
-        User.username == req.username
-    ).first()
+    user = _find_user_by_username(db, req.username)
 
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "message": "Invalid username or password",
-                "code": "auth_invalid_credentials",
-            },
-        )
-
-    if not verify_password(req.password, user.password_hash):
+    if not verify_password(req.password, user.password_hash if user else None):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
@@ -113,6 +112,14 @@ def change_user_password(db: Session, user: User, current_password: str, new_pas
             detail={
                 "message": "Current password is incorrect",
                 "code": "auth_current_password_incorrect",
+            },
+        )
+    if new_password == current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "message": "New password must differ from the old one",
+                "code": "auth_password_unchanged",
             },
         )
     user.password_hash = _hash_new_password(new_password)
@@ -140,11 +147,11 @@ def request_password_reset(db: Session, email: str, background_tasks: Background
     if not user:
         return
     raw_token = secrets.token_urlsafe(32)
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=RESET_LINK_MINUTES)
     _invalidate_reset_links(db, user.id)
     reset_entry = PasswordResetToken(
         user_id=user.id,
-        token=raw_token,
+        token=_hash_reset_token(raw_token),
         expires_at=expires_at,
         used=False,
     )
@@ -156,7 +163,7 @@ def request_password_reset(db: Session, email: str, background_tasks: Background
 def reset_password_with_token(db: Session, token: str, new_password: str) -> None:
     reset_entry = (
         db.query(PasswordResetToken)
-        .filter(PasswordResetToken.token == token)
+        .filter(PasswordResetToken.token == _hash_reset_token(token))
         .with_for_update()
         .first()
     )

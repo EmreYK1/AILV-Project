@@ -1,3 +1,4 @@
+import { PASSWORD_CHANGED_NOTICE } from '../../constants/authConstants';
 import { changePassword } from '../../services/authApi';
 import { useAuth } from '../../context/AuthContext';
 import type { ChangePasswordFormValues } from '../../types/auth';
@@ -11,11 +12,7 @@ const INITIAL_VALUES: ChangePasswordFormValues = {
   confirmPassword: '',
 };
 
-interface UseChangePasswordFormProps {
-  onSuccess?: () => void;
-}
-
-export function useChangePasswordForm({ onSuccess }: UseChangePasswordFormProps = {}) {
+export function useChangePasswordForm() {
   const { logout } = useAuth();
 
   return useFormWithTouchedValidation(
@@ -25,13 +22,13 @@ export function useChangePasswordForm({ onSuccess }: UseChangePasswordFormProps 
       setIsLoading(true);
       try {
         await changePassword(values.currentPassword, values.newPassword);
-        logout();
-        onSuccess?.();
+        logout(PASSWORD_CHANGED_NOTICE);
       } catch (error) {
         setSubmitError(getChangePasswordErrorMessage(error));
       } finally {
         setIsLoading(false);
       }
-    }
+    },
+    'onLeave'
   );
 }

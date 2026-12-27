@@ -1,18 +1,22 @@
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
 from uuid import UUID
 
 LowercaseEmail = Annotated[EmailStr, AfterValidator(str.lower)]
+# Ohne @, damit niemand eine E-Mail-Adresse (auch keine fremde) als Namen verwendet.
+NewUsername = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^@]+$"),
+]
 
 
 class UserCreate(BaseModel):
-    username: str = Field(..., max_length=100, pattern=r"\S")
+    username: NewUsername
     email: LowercaseEmail
     password: str = Field(..., min_length=8)
 
 class UserLogin(BaseModel):
-    username: str
+    username: Annotated[str, StringConstraints(strip_whitespace=True)]
     password: str
 
 class UserResponse(BaseModel):

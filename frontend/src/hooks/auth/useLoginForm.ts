@@ -8,21 +8,18 @@ import { getLoginErrorMessage } from '../../error-handling/errorMappers';
 import { validateLoginForm } from '../../validators/loginValidator';
 import { useFormWithTouchedValidation } from '../shared/useFormWithTouchedValidation';
 
-const INITIAL_VALUES: LoginFormValues = {
-  username: '',
-  password: '',
-};
-
 interface UseLoginFormProps {
+  initialUsername: string;
   onSuccess?: () => void;
 }
 
-export function useLoginForm({ onSuccess }: UseLoginFormProps = {}) {
+export function useLoginForm({ initialUsername, onSuccess }: UseLoginFormProps) {
   const { login } = useAuth();
+  const initialValues: LoginFormValues = { username: initialUsername, password: '' };
 
   // Nutzt useFormWithTouchedValidation, um Formularzustand und Validierung zu verwalten. Bei Erfolg wird das Token im AuthContext gespeichert.
   return useFormWithTouchedValidation(
-    INITIAL_VALUES,
+    initialValues,
     validateLoginForm,
     async (values, setSubmitError, setIsLoading) => {
       setIsLoading(true);
@@ -35,6 +32,7 @@ export function useLoginForm({ onSuccess }: UseLoginFormProps = {}) {
       } finally {
         setIsLoading(false);
       }
-    }
+    },
+    'onLeave'
   );
 }

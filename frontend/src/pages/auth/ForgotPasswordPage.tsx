@@ -1,33 +1,26 @@
-// Passwort vergessen. Zeigt nach Absenden immer eine Erfolgsmeldung (Sicherheitsstandard).
+// Passwort vergessen. Verrät nicht, ob es zu der Adresse ein Konto gibt.
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ErrorBanner } from '../../components/shared';
+import { AuthField, AuthForm } from '../../components/auth';
 import { useForgotPasswordForm } from '../../hooks/auth/useForgotPasswordForm';
 
 export const ForgotPasswordPage: React.FC = () => {
-  const {
-    email,
-    emailError,
-    submitError,
-    isLoading,
-    isSuccess,
-    handleChange,
-    handleBlur,
-    handleSubmit,
-  } = useForgotPasswordForm();
+  const { formValues, errors, submitError, isLoading, isSuccess, handleInputChange, handleBlur, handleSubmit } =
+    useForgotPasswordForm();
 
   if (isSuccess) {
     return (
       <div className="page page--auth">
-        <h1 className="page-title">E-Mail gesendet</h1>
-        <div className="card">
+        <h1 className="page-title">Posteingang prüfen</h1>
+        <div className="card form" role="status">
           <p>
-            Falls diese E-Mail-Adresse bei uns registriert ist, haben wir Ihnen einen Reset-Link
-            zugesendet. Bitte prüfen Sie Ihren Posteingang.
+            Wenn es zu dieser Adresse ein Konto gibt, erhalten Sie in Kürze eine E-Mail mit einem
+            Link. Er gilt 15 Minuten.
           </p>
+          <p>Nichts angekommen? Sehen Sie bitte auch im Spam-Ordner nach.</p>
           <p className="auth-links">
-            <Link to="/login">Zurück zum Login</Link>
+            <Link to="/login">Zurück zur Anmeldung</Link>
           </p>
         </div>
       </div>
@@ -41,41 +34,26 @@ export const ForgotPasswordPage: React.FC = () => {
         Wir schicken Ihnen einen Link zum Zurücksetzen, falls es zu dieser Adresse ein Konto gibt.
       </p>
 
-      <div className="card">
-        <form className="form" onSubmit={handleSubmit} noValidate>
-          <div className="form-row">
-            <label className="form-label" htmlFor="email">
-              E-Mail-Adresse
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              className={`form-input${emailError ? ' form-input--error' : ''}`}
-              value={email}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              autoComplete="email"
-              required
-            />
-            {emailError && <p className="form-error-message">{emailError}</p>}
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button form-submit-button"
-            disabled={isLoading}
-          >
-            {isLoading ? 'Wird gesendet…' : 'Reset-Link anfordern'}
-          </button>
-
-          <ErrorBanner message={submitError} />
-
-          <p className="auth-links">
-            <Link to="/login">Zurück zum Login</Link>
-          </p>
-        </form>
-      </div>
+      <AuthForm
+        onSubmit={handleSubmit}
+        submitLabel="Link anfordern"
+        loadingLabel="Wird gesendet…"
+        isLoading={isLoading}
+        submitError={submitError}
+        links={<Link to="/login">Zurück zur Anmeldung</Link>}
+      >
+        <AuthField
+          name="email"
+          label="E-Mail-Adresse"
+          type="email"
+          value={formValues.email}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="email"
+          error={errors.email}
+          autoFocus
+        />
+      </AuthForm>
     </div>
   );
 };

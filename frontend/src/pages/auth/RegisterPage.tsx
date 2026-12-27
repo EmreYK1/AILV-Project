@@ -1,26 +1,17 @@
 // src/pages/RegisterPage.tsx
-// Registrierungs-Seite. Formular und Passwortstärke-Anzeige.
+// Registrierungs-Seite. Nach der automatischen Anmeldung leitet GuestRoute zur Startseite weiter.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PasswordStrengthMeter, PasswordVisibilityToggle } from '../../components/auth';
-import { ErrorBanner } from '../../components/shared';
+import { AuthField, AuthForm } from '../../components/auth';
 import { useRegisterForm } from '../../hooks/auth/useRegisterForm';
 
 export const RegisterPage: React.FC = () => {
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
   const navigate = useNavigate();
-  const {
-    formValues,
-    errors,
-    submitError,
-    isLoading,
-    handleInputChange,
-    handleBlur,
-    handleSubmit,
-  } = useRegisterForm({
-    onSuccess: () => navigate('/login'),
+  const { formValues, errors, submitError, isLoading, handleInputChange, handleBlur, handleSubmit } = useRegisterForm({
+    onAutoLoginFailed: (username) => navigate('/login', {
+      state: { notice: 'Ihr Konto wurde erstellt. Sie können sich jetzt anmelden.', username },
+    }),
   });
 
   return (
@@ -30,130 +21,58 @@ export const RegisterPage: React.FC = () => {
         Mit einem Konto erstellen und speichern Sie Fragen und Folien.
       </p>
 
-      <div className="card">
-        <form className="form" onSubmit={handleSubmit} noValidate autoComplete="on">
-          <div className="form-row">
-            <label className="form-label" htmlFor="username">
-              Benutzername
-            </label>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              className={`form-input${errors.username ? ' form-input--error' : ''}`}
-              value={formValues.username}
-              onChange={handleInputChange}
-              onBlur={handleBlur}
-              autoComplete="username"
-              required
-            />
-            {errors.username && (
-              <p className="form-error-message">{errors.username}</p>
-            )}
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="email">
-              E-Mail
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              className={`form-input${errors.email ? ' form-input--error' : ''}`}
-              value={formValues.email}
-              onChange={handleInputChange}
-              onBlur={handleBlur}
-              autoComplete="email"
-              required
-            />
-            {errors.email && (
-              <p className="form-error-message">{errors.email}</p>
-            )}
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="password">
-              Passwort
-            </label>
-            <p id="register-password-tips" className="form-helper">
-              Mindestens 8 Zeichen, am besten mit Ziffern und Sonderzeichen.
-            </p>
-            <div className="form-input-wrapper form-input-wrapper--password">
-              <input
-                id="password"
-                name="password"
-                type={isPasswordVisible ? 'text' : 'password'}
-                className={`form-input${errors.password ? ' form-input--error' : ''}`}
-                value={formValues.password}
-                onChange={handleInputChange}
-                onBlur={handleBlur}
-                autoComplete="new-password"
-                required
-                aria-describedby={[
-                  'register-password-tips',
-                  formValues.password.length > 0 ? 'register-password-strength' : '',
-                  errors.password ? 'register-password-error' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ') || undefined}
-              />
-              <PasswordVisibilityToggle
-                isVisible={isPasswordVisible}
-                onToggle={() => setIsPasswordVisible((prev) => !prev)}
-              />
-            </div>
-            <PasswordStrengthMeter password={formValues.password} idPrefix="register" />
-            {errors.password && (
-              <p id="register-password-error" className="form-error-message">
-                {errors.password}
-              </p>
-            )}
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="confirmPassword">
-              Passwort bestätigen
-            </label>
-            <div className="form-input-wrapper form-input-wrapper--password">
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type={isConfirmPasswordVisible ? 'text' : 'password'}
-                className={`form-input${errors.confirmPassword ? ' form-input--error' : ''}`}
-                value={formValues.confirmPassword}
-                onChange={handleInputChange}
-                onBlur={handleBlur}
-                autoComplete="new-password"
-                required
-              />
-              <PasswordVisibilityToggle
-                isVisible={isConfirmPasswordVisible}
-                onToggle={() => setIsConfirmPasswordVisible((prev) => !prev)}
-                showLabel="Bestätigungspasswort anzeigen"
-                hideLabel="Bestätigungspasswort verbergen"
-              />
-            </div>
-            {errors.confirmPassword && (
-              <p className="form-error-message">{errors.confirmPassword}</p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button form-submit-button"
-            disabled={isLoading}
-          >
-            {isLoading ? 'Registrierung läuft …' : 'Konto erstellen'}
-          </button>
-
-          <ErrorBanner message={submitError} />
-
-          <div className="auth-links">
-            <span>Schon ein Konto? <Link to="/login">Zum Login</Link></span>
-          </div>
-        </form>
-      </div>
+      <AuthForm
+        onSubmit={handleSubmit}
+        submitLabel="Konto erstellen"
+        loadingLabel="Konto wird erstellt…"
+        isLoading={isLoading}
+        submitError={submitError}
+        links={<span>Schon ein Konto? <Link to="/login">Zur Anmeldung</Link></span>}
+      >
+        <AuthField
+          name="username"
+          label="Benutzername"
+          type="text"
+          value={formValues.username}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="username"
+          error={errors.username}
+          autoFocus
+        />
+        <AuthField
+          name="email"
+          label="E-Mail-Adresse"
+          type="email"
+          value={formValues.email}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="email"
+          error={errors.email}
+        />
+        <AuthField
+          name="password"
+          label="Passwort"
+          type="password"
+          value={formValues.password}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="new-password"
+          error={errors.password}
+          helper="Mindestens 8 Zeichen, am besten mit Ziffern und Sonderzeichen."
+          showStrength
+        />
+        <AuthField
+          name="confirmPassword"
+          label="Passwort bestätigen"
+          type="password"
+          value={formValues.confirmPassword}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="new-password"
+          error={errors.confirmPassword}
+        />
+      </AuthForm>
     </div>
   );
 };

@@ -59,7 +59,19 @@ Lokale KI-Modelle mit Ollama (Funktionsweise, Einrichtung, Modellwahl):
    MAIL_FROM=test@example.com
    ```
 
-   Für `SMTP_*` eignet sich [Mailtrap](https://mailtrap.io) als kostenloser Test-Dienst.
+   Für `SMTP_*` eignet sich [Mailtrap](https://mailtrap.io) als kostenloser Test-Dienst. Mailtrap fängt die E-Mails nur ab.
+
+   Damit Reset-Mails wirklich beim Empfänger ankommen, einen echten Mailserver eintragen, zum Beispiel Gmail:
+
+   ```env
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=ihre-adresse@gmail.com
+   SMTP_PASSWORD=app-passwort-ohne-leerzeichen
+   MAIL_FROM=ihre-adresse@gmail.com
+   ```
+
+   Das [App-Passwort](https://myaccount.google.com/apppasswords) setzt die Bestätigung in zwei Schritten voraus. Danach `docker-compose up -d backend` ausführen.
 
 3. Projekt starten:
    ```bash
