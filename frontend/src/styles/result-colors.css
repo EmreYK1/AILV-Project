@@ -1,6 +1,8 @@
 /* Farben für generierte und archivierte Inhalte: Ergebnis-Dialoge und die geöffnete Fragensammlung.
    Aufbau und Abstände kommen aus den gemeinsamen Styles. */
-.result-colors {
+/* Im dunklen Design gelten hier die Farben aus base.css, nur die Markierung bleibt grün */
+:root:not([data-theme='dark']) .result-colors,
+.slides-preview__frame {
   /* Richtige Antworten und Belegzitate sind hier grün statt gelb */
   --color-marker: #d8f5e8;
 
@@ -13,7 +15,8 @@
   --color-warning-border: #fde68a;
   --color-warning-text: #92400e;
   --color-error: #dc2626;
-  --color-error-hover: #b91c1c;
+  --color-error-fill: #dc2626;
+  --color-error-fill-hover: #b91c1c;
   --color-error-bg: #fef2f2;
   --color-error-border: #fecaca;
   --color-error-text: #991b1b;
@@ -28,7 +31,13 @@
   --color-border-light: #f1f5f9;
   --color-border: #e2e8f0;
   --color-border-strong: #cbd5e1;
+}
 
+[data-theme='dark'] .result-colors {
+  --color-marker: #1d4a3b;
+}
+
+.result-colors {
   color: var(--color-text-primary);
 }
 

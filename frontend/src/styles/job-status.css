@@ -58,7 +58,7 @@ button.job-status-bar__inner:hover {
   height: 1.125rem;
   border-radius: 50%;
   background: var(--color-success);
-  color: #ffffff;
+  color: var(--color-bg-card);
 }
 
 .job-status-bar__done svg {

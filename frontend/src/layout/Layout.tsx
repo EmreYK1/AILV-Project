@@ -12,7 +12,9 @@ import {
   Library,
   LogOut,
   Menu,
+  Moon,
   Presentation,
+  Sun,
   UserRound,
   X,
   type LucideIcon,
@@ -22,6 +24,7 @@ import { ConfirmDialog, ErrorBoundary, JobStatusBar } from '../components/shared
 import { ESCAPE_KEY } from '../constants/appConstants';
 import { useAuth } from '../context/AuthContext';
 import { useCurrentUser } from '../hooks/auth/useCurrentUser';
+import { useTheme } from '../hooks/shared/useTheme';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -88,6 +91,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const username = user?.username;
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { theme, toggleTheme } = useTheme();
+  const ThemeIcon = theme === 'dark' ? Sun : Moon;
+  const themeLabel = theme === 'dark' ? 'Helles Design' : 'Dunkles Design';
   const [logoutPending, setLogoutPending] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
@@ -181,7 +187,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     <ChevronDown className="app-nav-user-chevron" aria-hidden="true" />
                   </button>
                 </li>
-                {isAccountOpen && <NavItem {...PASSWORD_ENTRY} />}
+                {isAccountOpen && (
+                  <>
+                    <li>
+                      <button type="button" className="app-nav-link" onClick={toggleTheme}>
+                        <ThemeIcon aria-hidden="true" />
+                        {themeLabel}
+                      </button>
+                    </li>
+                    <NavItem {...PASSWORD_ENTRY} />
+                  </>
+                )}
                 <li>
                   <button type="button" className="app-nav-link" onClick={handleLogoutRequest}>
                     <LogOut aria-hidden="true" />
@@ -195,6 +211,15 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           <nav className="app-guest-nav" aria-label="Hauptnavigation">
             <NavLink to="/login" className={navLinkClass}>Anmelden</NavLink>
             <NavLink to="/register" className={navLinkClass}>Registrieren</NavLink>
+            <button
+              type="button"
+              className="app-nav-link"
+              aria-label={themeLabel}
+              title={themeLabel}
+              onClick={toggleTheme}
+            >
+              <ThemeIcon aria-hidden="true" />
+            </button>
           </nav>
         )}
       </header>

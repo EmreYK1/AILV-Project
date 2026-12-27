@@ -240,8 +240,8 @@
 
 .archive-filter-btn--active,
 .archive-filter-btn--active:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-primary-fill);
+  background: var(--color-primary-fill);
   color: #ffffff;
 }
 
@@ -288,7 +288,7 @@
 
 .archive-filter-btn--drop-over,
 .archive-filter-btn--drop-over:hover {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: #ffffff;
 }
 

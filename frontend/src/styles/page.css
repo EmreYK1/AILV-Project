@@ -128,12 +128,12 @@
 
 .home-action--primary {
   border-color: transparent;
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: #ffffff;
 }
 
 .home-action--primary:hover {
-  background: var(--color-primary-hover);
+  background: var(--color-primary-fill-hover);
   color: #ffffff;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .home-action--primary > svg:first-child {
-  color: var(--color-marker);
+  color: var(--color-nav-accent);
 }
 
 .home-action--primary > svg:last-child,
@@ -268,7 +268,11 @@
 .home-stage {
   padding: 3rem 2.5rem;
   border-radius: var(--radius-xl);
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
+}
+
+[data-theme='dark'] .home-stage {
+  background: var(--color-primary-light);
 }
 
 .home-sheet {

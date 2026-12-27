@@ -6,13 +6,20 @@
   box-sizing: border-box;
 }
 
-:root {
+/* Folien bleiben auch im dunklen Design hell, weil sie so exportiert werden */
+:root,
+.slides-preview__frame {
+  color-scheme: light;
+
   /* Tintenblau für Aktionen und Navigation, Textmarker-Gelb für richtige Antworten und Belege */
   --color-primary: #2b3a8f;
   --color-primary-hover: #222f78;
-  --color-primary-active: #1a2460;
   --color-primary-light: #eceefa;
   --color-primary-border: #c2c9ea;
+  /* Flächen mit weißem Text */
+  --color-primary-fill: #2b3a8f;
+  --color-primary-fill-hover: #222f78;
+  --color-primary-fill-active: #1a2460;
   --color-marker: #ffe27a;
 
   /* Navigation: dunkle Fläche, Text darauf mindestens 4,5:1 */
@@ -20,6 +27,7 @@
   --color-nav-hover: #28336f;
   --color-nav-active: #35418a;
   --color-nav-text: #cdd4f1;
+  --color-nav-accent: #ffe27a;
 
   /* Lehrveranstaltungen: nur als Punkt oder Folienkante, nie als Textfarbe */
   --color-course-1: #2f6fdb;
@@ -33,7 +41,8 @@
 
   --color-success: #0b7a55;
   --color-error: #c62828;
-  --color-error-hover: #a31f1f;
+  --color-error-fill: #c62828;
+  --color-error-fill-hover: #a31f1f;
   --color-warning: #b45309;
 
   /* Status-Flächen: je Hintergrund, Rahmen, Text (Text mindestens 4,5:1 auf dem Hintergrund) */
@@ -65,6 +74,76 @@
   /* Rahmen von Eingabefeldern, 3:1 auf Weiß */
   --color-border-input: #8a91a6;
 
+  /* Schatten nur für das, was wirklich über der Seite liegt */
+  --shadow-popover: 0 8px 24px rgba(22, 27, 46, 0.14);
+  --shadow-dialog: 0 24px 64px rgba(22, 27, 46, 0.28);
+  --focus-ring: 0 0 0 3px rgba(43, 58, 143, 0.2);
+}
+
+/* Das Attribut setzen index.html beim Laden und useTheme beim Umschalten */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-primary: #a3b6f7;
+  --color-primary-hover: #becbfa;
+  --color-primary-light: #232b4a;
+  --color-primary-border: #46528a;
+  --color-primary-fill: #4358bd;
+  --color-primary-fill-hover: #5167cf;
+  --color-primary-fill-active: #394ca6;
+  /* Als Fläche hinter hellem Text, deshalb gedämpft */
+  --color-marker: #5c4d14;
+
+  --color-nav-bg: #161d42;
+  --color-nav-hover: #232c5c;
+  --color-nav-active: #303c7c;
+
+  --color-course-1: #5b92f0;
+  --color-course-2: #e5814d;
+  --color-course-3: #2fb0a8;
+  --color-course-4: #e0669a;
+  --color-course-5: #cf9d24;
+  --color-course-6: #74b04f;
+  --color-course-7: #4db3d9;
+  --color-course-8: #b98463;
+
+  --color-success: #4fc596;
+  --color-error: #f58e88;
+  --color-warning: #eda04f;
+
+  --color-success-bg: #14302a;
+  --color-success-border: #2b5f4e;
+  --color-success-text: #9be0c4;
+  --color-error-bg: #3a1f25;
+  --color-error-border: #75383d;
+  --color-error-text: #fab9b4;
+  --color-warning-bg: #372817;
+  --color-warning-border: #6f4f27;
+  --color-warning-text: #f5c78f;
+  --color-info-bg: #232b4a;
+  --color-info-border: #46528a;
+  --color-info-text: #c3cffb;
+
+  --color-bg: #10131f;
+  --color-bg-card: #191d2c;
+  --color-bg-hover: #1e2334;
+  --color-bg-secondary: #242a3c;
+  --color-text-primary: #e8ebf4;
+  --color-text-secondary: #bcc3d6;
+  --color-text-muted: #9aa2b9;
+  --color-disabled-bg: #2a3044;
+  --color-disabled-text: #9aa2b9;
+  --color-border-light: #262c3e;
+  --color-border: #31384d;
+  --color-border-strong: #475069;
+  --color-border-input: #747d98;
+
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(163, 182, 247, 0.3);
+}
+
+:root {
   --spacing-xs: 0.25rem;
   --spacing-sm: 0.5rem;
   --spacing-md: 1rem;
@@ -84,11 +163,6 @@
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
-
-  /* Schatten nur für das, was wirklich über der Seite liegt */
-  --shadow-popover: 0 8px 24px rgba(22, 27, 46, 0.14);
-  --shadow-dialog: 0 24px 64px rgba(22, 27, 46, 0.28);
-  --focus-ring: 0 0 0 3px rgba(43, 58, 143, 0.2);
 
   /* Lesbare Zeilenlänge für Fließtext */
   --measure: 68ch;

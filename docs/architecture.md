@@ -170,7 +170,11 @@ Fehler beim Rendern fängt `ErrorBoundary` in `layout/Layout.tsx` ab. Kopfzeile 
 
 `styles/main.css` importiert alle Dateien. `base.css` enthält Farben, Abstände und Schriftgrößen als CSS-Variablen. `layout.css`, `forms.css`, `buttons.css`, `modal.css` und `shared.css` gelten überall, Dateien wie `slides.css` oder `archive.css` für einen Bereich. Neue Styles verwenden die Variablen, Regeln für schmale Fenster stehen in derselben Datei.
 
-Das Textmarker-Gelb (`--color-marker`) kennzeichnet richtige Antworten und Belegzitate; auf dunkelblauem Grund setzt es einzelne Symbole ab. Generierte und archivierte Fragen und Folien haben eigene Farben aus `result-colors.css`: Indigo für Aktionen, Grün statt Gelb für richtige Antworten und Belegzitate. Die Klasse `result-colors` setzen `Modal` mit `variant="result"` und die geöffnete Fragensammlung. Jede Lehrveranstaltung hat eine feste Farbe aus `utils/courseColor.ts`, die nur als Punkt oder Folienkante neben dem Namen erscheint. Schatten haben nur Elemente, die über anderen liegen, etwa Menüs und Dialoge. Lange Formulare bestehen aus `FormSection`-Abschnitten.
+Das Textmarker-Gelb (`--color-marker`) kennzeichnet richtige Antworten und Belegzitate; auf dunkelblauem Grund setzt es als `--color-nav-accent` einzelne Symbole ab. Generierte und archivierte Fragen und Folien haben eigene Farben aus `result-colors.css`: Indigo für Aktionen, Grün statt Gelb für richtige Antworten und Belegzitate. Die Klasse `result-colors` setzen `Modal` mit `variant="result"` und die geöffnete Fragensammlung.
+
+Das dunkle Design überschreibt dieselben Variablen in `base.css` unter `:root[data-theme='dark']`. Ohne eigene Auswahl gilt die Einstellung des Systems; das Skript in `index.html` setzt sie vor dem ersten Zeichnen, `hooks/shared/useTheme.ts` schaltet um und merkt sich die Auswahl im `localStorage`. Neue Farben brauchen deshalb einen hellen und einen dunklen Wert. Flächen mit weißem Text verwenden `--color-primary-fill`, Text und Rahmen `--color-primary`. Folien bleiben immer hell, weil sie so exportiert werden.
+
+Jede Lehrveranstaltung hat eine feste Farbe aus `utils/courseColor.ts`, die nur als Punkt oder Folienkante neben dem Namen erscheint. Schatten haben nur Elemente, die über anderen liegen, etwa Menüs und Dialoge. Lange Formulare bestehen aus `FormSection`-Abschnitten.
 
 Ab 1024px Breite steht die Navigation links, darunter öffnet sie sich über „Menü“ in der Kopfzeile. Neue Seiten kommen in `NAV_GROUPS` in `layout/Layout.tsx`; daraus entsteht auch der Fenstertitel.
 

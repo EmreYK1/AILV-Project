@@ -473,7 +473,7 @@
 
 .evaluation-progress-track {
   height: 0.5rem;
-  background: #ffffff;
+  background: var(--color-bg-card);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
