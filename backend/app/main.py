@@ -1,5 +1,6 @@
 import logging
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
@@ -63,6 +64,12 @@ async def handle_app_error(request: Request, exc: AppError):
             "detail": exc.detail,
         },
     )
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, exc: RequestValidationError):
+    # Ohne die Eingabe selbst: Sie kann ein Passwort oder nicht darstellbare Zeichen enthalten.
+    errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 @app.get("/health")
 def health():

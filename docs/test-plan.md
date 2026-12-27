@@ -140,7 +140,7 @@ PyMuPDF extrahiert den Text. Das Backend bereinigt überflüssige Leerzeichen un
 
 Bei der **Registrierung** prüft das Backend, ob Benutzername und E-Mail bereits vergeben sind. Das Passwort wird mit bcrypt gehasht und der Benutzer gespeichert. Gleichzeitige Registrierungen mit denselben Daten müssen zusätzlich durch die Eindeutigkeitsregeln der Datenbank abgesichert werden.
 
-Beim **Login** wird das Passwort mit dem gespeicherten Hash verglichen. Bei Erfolg erhält der Benutzer ein JWT mit seiner Benutzer-ID und standardmäßig 60 Minuten Gültigkeit. Geschützte Endpunkte prüfen das Token und laden den zugehörigen Benutzer aus der Datenbank.
+Beim **Login** wird das Passwort mit dem gespeicherten Hash verglichen. Bei Erfolg erhält der Benutzer ein JWT mit seiner Benutzer-ID und 8 Stunden Gültigkeit. Geschützte Endpunkte prüfen das Token und laden den zugehörigen Benutzer aus der Datenbank.
 
 Für eine **Passwortänderung** muss das bisherige Passwort korrekt sein. Bei Passwortänderung und Passwort-Reset verlangt das Eingabemodell mindestens acht Zeichen für das neue Passwort. Das Registrierungsmodell enthält diese Mindestlänge derzeit nicht.
 

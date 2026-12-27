@@ -13,11 +13,18 @@ class User(Base):
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     username = Column(String(100), unique=True, nullable=False, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
+    email_verified_at = Column(TIMESTAMP, nullable=True)
     password_hash = Column(String(255), nullable=False)
     created_at = Column(TIMESTAMP, server_default=func.now(), nullable=False)
     __table_args__ = (
         Index("uq_users_username_lower", func.lower(username), unique=True),
     )
+
+class RateLimitAttempt(Base):
+    __tablename__ = "rate_limit_attempts"
+    id = Column(Integer, Identity(), primary_key=True)
+    key = Column(String(64), nullable=False, index=True)
+    attempted_at = Column(Float, nullable=False)
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"

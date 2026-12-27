@@ -12,6 +12,10 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   auth_current_password_incorrect: 'Das aktuelle Passwort ist nicht korrekt.',
   auth_password_unchanged: 'Das neue Passwort muss sich vom aktuellen unterscheiden.',
   auth_password_too_long: 'Das Passwort ist zu lang. Erlaubt sind höchstens 72 Zeichen, Umlaute und Emojis zählen mehrfach.',
+  auth_password_too_common: 'Dieses Passwort ist zu leicht zu erraten. Bitte wählen Sie ein anderes.',
+  auth_email_not_sent: 'Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.',
+  auth_email_already_verified: 'Ihre E-Mail-Adresse ist schon bestätigt.',
+  auth_verification_link_invalid: 'Der Link ist ungültig oder abgelaufen.',
   auth_reset_token_invalid: 'Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.',
   auth_reset_token_expired: 'Der Link ist abgelaufen. Bitte fordern Sie einen neuen an.',
   // Validierung

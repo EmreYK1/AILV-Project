@@ -13,6 +13,7 @@ erDiagram
         uuid id PK
         varchar username
         varchar email
+        timestamp email_verified_at
         varchar password_hash
         timestamp created_at
     }
@@ -161,7 +162,13 @@ erDiagram
 
 Basistabelle für authentifizierte User. Alle Generation-Requests und Slide-Decks sind einem User zugeordnet.
 
-**Hauptfelder:** `id`, `username`, `email`, `password_hash`, `created_at`
+**Hauptfelder:** `id`, `username`, `email`, `email_verified_at` (`NULL` = noch nicht bestätigt), `password_hash`, `created_at`
+
+### rate_limit_attempts
+
+Versuche für Anmeldung, Registrierung, Passwort und E-Mails innerhalb des Zeitfensters. Alte Einträge löscht jeder neue Versuch.
+
+**Hauptfelder:** `id`, `key` (Hash aus Art des Versuchs, IP-Adresse und Konto), `attempted_at` (Unix-Zeit)
 
 ### generation_requests
 

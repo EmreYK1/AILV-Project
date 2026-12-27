@@ -3,9 +3,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthContextValue } from '../types/auth';
 import { setUnauthorizedHandler } from '../services/apiClient';
+import { refreshSession } from '../services/authApi';
 
 // Fester Schluessel, unter dem der Token im localStorage liegt.
 const AUTH_TOKEN_STORAGE_KEY = 'authToken';
+const MIN_REFRESH_DELAY_MS = 60_000;
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -13,13 +15,13 @@ interface AuthProviderProps {
   children: React.ReactNode;
 }
 
-// Liest den JWT-Payload aus und prueft, ob der Token abgelaufen ist.
-function isTokenExpired(token: string): boolean {
+// Liest aus dem JWT-Payload, wie lange der Token noch gilt. Unlesbare Tokens gelten als abgelaufen.
+function getRemainingMs(token: string): number {
   try {
     const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.exp * 1000 < Date.now();
+    return payload.exp * 1000 - Date.now();
   } catch {
-    return true;
+    return 0;
   }
 }
 
@@ -27,7 +29,7 @@ function isTokenExpired(token: string): boolean {
 function getStoredToken(): string | null {
   const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
 
-  if (token && isTokenExpired(token)) {
+  if (token && getRemainingMs(token) <= 0) {
     localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     return null;
   }
@@ -60,6 +62,35 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setLogoutState(null);
     });
   }, []);
+
+  // Verlaengert die Anmeldung nach der halben Laufzeit, damit bei der Arbeit nichts verloren geht.
+  useEffect(function keepSessionAlive() {
+    if (!token) return;
+    let isActive = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function scheduleRefresh(currentToken: string): void {
+      const delay = Math.max(getRemainingMs(currentToken) / 2, MIN_REFRESH_DELAY_MS);
+      timer = setTimeout(async () => {
+        let nextToken = currentToken;
+        try {
+          nextToken = (await refreshSession()).access_token;
+        } catch (error) {
+          console.error('Anmeldung konnte nicht verlängert werden:', error);
+        }
+        if (!isActive) return;
+        // Nur im Speicher: apiClient liest ihn dort, ein neuer State würde alle Seiten neu laden lassen.
+        localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, nextToken);
+        scheduleRefresh(nextToken);
+      }, delay);
+    }
+
+    scheduleRefresh(token);
+    return () => {
+      isActive = false;
+      clearTimeout(timer);
+    };
+  }, [token]);
 
   // Dieses Objekt wird spaeter allen Kind-Komponenten ueber den Context bereitgestellt.
   function createAuthContextValue(): AuthContextValue {

@@ -36,6 +36,16 @@ export interface ChangePasswordValidationErrors {
   confirmPassword?: string;
 }
 
+export interface ChangeEmailFormValues {
+  email: string;
+  currentPassword: string;
+}
+
+export interface ChangeEmailValidationErrors {
+  email?: string;
+  currentPassword?: string;
+}
+
 export interface ForgotPasswordFormValues {
   email: string;
 }
@@ -58,6 +68,7 @@ export interface CurrentUser {
   id: string;
   username: string;
   email: string;
+  email_verified: boolean;
 }
 
 export interface LoginResponse {

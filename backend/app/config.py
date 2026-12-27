@@ -75,6 +75,7 @@ class Settings:
     login_rate_limit_per_ip: int = 50
     register_rate_limit_per_ip: int = 20
     change_password_rate_limit_per_user: int = 5
+    verification_email_rate_limit_per_user: int = 3
     forgot_password_rate_limit_per_email: int = 3
     forgot_password_rate_limit_per_ip: int = 10
     reset_password_rate_limit_per_ip: int = 10
@@ -144,6 +145,7 @@ class Settings:
             login_rate_limit_per_ip=_read_limit("LOGIN_RATE_LIMIT_PER_IP", 50),
             register_rate_limit_per_ip=_read_limit("REGISTER_RATE_LIMIT_PER_IP", 20),
             change_password_rate_limit_per_user=_read_limit("CHANGE_PASSWORD_RATE_LIMIT_PER_USER", 5),
+            verification_email_rate_limit_per_user=_read_limit("VERIFICATION_EMAIL_RATE_LIMIT_PER_USER", 3),
             forgot_password_rate_limit_per_email=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL", 3),
             forgot_password_rate_limit_per_ip=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_IP", 10),
             reset_password_rate_limit_per_ip=_read_limit("RESET_PASSWORD_RATE_LIMIT_PER_IP", 10),

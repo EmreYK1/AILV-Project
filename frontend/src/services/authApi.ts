@@ -84,6 +84,32 @@ export async function changePassword(
   });
 }
 
+// Ersetzt eine noch nicht bestätigte E-Mail-Adresse.
+export async function changeEmail(email: string, currentPassword: string): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/auth/email`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, current_password: currentPassword }),
+  });
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/auth/verification-email`, { method: 'POST' });
+}
+
+export async function verifyEmail(token: string): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+    token: null,
+  });
+}
+
+export async function refreshSession(): Promise<LoginResponse> {
+  return await apiCall<LoginResponse>(`${API_BASE_URL}/api/auth/refresh`, { method: 'POST' });
+}
+
 export async function getCurrentUser(): Promise<CurrentUser> {
   return await apiCall<CurrentUser>(`${API_BASE_URL}/api/auth/me`, { method: 'GET' });
 }

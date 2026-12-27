@@ -1,24 +1,29 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { AuthProvider } from '../../context/AuthContext';
 import { ApiError, NetworkError } from '../../error-handling/AppErrors';
 import {
+  changeEmail,
   changePassword,
   forgotPassword,
   getCurrentUser,
   loginUser,
+  refreshSession,
   registerUser,
+  resendVerificationEmail,
   resetPassword,
+  verifyEmail,
 } from '../../services/authApi';
 import { DataRouter } from '../DataRouter';
 
 vi.mock('../../services/authApi');
 
 const PASSWORD = 'Neues-Passwort1';
+const USER = { id: '1', username: 'emma', email: 'emma@example.com', email_verified: true };
 
-function createToken(): string {
-  return `header.${btoa(JSON.stringify({ exp: Date.now() / 1000 + 3600 }))}.signature`;
+function createToken(seconds = 3600): string {
+  return `header.${btoa(JSON.stringify({ exp: Date.now() / 1000 + seconds }))}.signature`;
 }
 
 function renderApp(path: string): void {
@@ -55,7 +60,7 @@ describe('Anmeldung und Konto', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
-    vi.mocked(getCurrentUser).mockResolvedValue({ id: '1', username: 'emma', email: 'emma@example.com' });
+    vi.mocked(getCurrentUser).mockResolvedValue(USER);
   });
 
   describe('Passwort ändern', () => {
@@ -293,6 +298,124 @@ describe('Anmeldung und Konto', () => {
 
       expect(screen.getByLabelText('Benutzername')).toHaveAccessibleDescription(/darf kein @ enthalten/);
       expect(registerUser).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['ein häufiges Wort', 'Passwort1!'],
+    ['nur Ziffern', '12345678'],
+    ['den Benutzernamen', 'Emma2026!'],
+  ])('lehnt %s als Passwort ab', (_name, password) => {
+    renderApp('/register');
+
+    fillRegistration({ Passwort: password, 'Passwort bestätigen': password });
+    submit('Konto erstellen');
+
+    expect(screen.getByText(/zu leicht zu erraten/)).toBeInTheDocument();
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  describe('E-Mail-Adresse bestätigen', () => {
+    beforeEach(() => {
+      localStorage.setItem('authToken', createToken());
+      vi.mocked(getCurrentUser).mockResolvedValue({ ...USER, email_verified: false });
+    });
+
+    it('erinnert nur Nutzer mit unbestätigter Adresse', async () => {
+      renderApp('/');
+      expect(await screen.findByText(/Bitte bestätigen Sie/)).toHaveTextContent('emma@example.com');
+    });
+
+    it('zeigt bei bestätigter Adresse keinen Hinweis', async () => {
+      vi.mocked(getCurrentUser).mockResolvedValue(USER);
+      renderApp('/');
+      expect(await screen.findByRole('button', { name: 'Angemeldet als emma' })).toBeInTheDocument();
+      expect(screen.queryByText(/Bitte bestätigen Sie/)).not.toBeInTheDocument();
+    });
+
+    it('sendet den Link erneut und meldet das Ergebnis', async () => {
+      vi.mocked(resendVerificationEmail)
+        .mockRejectedValueOnce(new ApiError('x', 502, 'auth_email_not_sent'))
+        .mockResolvedValueOnce(undefined);
+      renderApp('/');
+
+      const button = await screen.findByRole('button', { name: 'Link erneut senden' });
+      fireEvent.click(button);
+      expect(await screen.findByText(/konnte nicht gesendet werden/)).toBeInTheDocument();
+      fireEvent.click(button);
+      expect(await screen.findByText(/Wir haben Ihnen einen neuen Link gesendet/)).toBeInTheDocument();
+    });
+
+    it('korrigiert eine vertippte Adresse', async () => {
+      vi.mocked(changeEmail).mockResolvedValue(undefined);
+      renderApp('/');
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Adresse ändern' }));
+      vi.mocked(getCurrentUser).mockResolvedValue({ ...USER, email: 'neu@example.com', email_verified: false });
+      fill({ 'Neue E-Mail-Adresse': ' neu@example.com ', 'Aktuelles Passwort': PASSWORD });
+      submit('Adresse speichern');
+
+      expect(await screen.findByText('neu@example.com')).toBeInTheDocument();
+      expect(changeEmail).toHaveBeenCalledWith('neu@example.com', PASSWORD);
+    });
+
+    it('bestätigt über den Link und blendet den Hinweis aus', async () => {
+      vi.mocked(verifyEmail).mockResolvedValue(undefined);
+      renderApp('/verify-email?token=abc');
+
+      expect(await screen.findByText(/Ihre E-Mail-Adresse ist bestätigt/)).toBeInTheDocument();
+      expect(verifyEmail).toHaveBeenCalledWith('abc');
+
+      vi.mocked(getCurrentUser).mockResolvedValue(USER);
+      fireEvent.click(screen.getByRole('link', { name: 'Weiter zur App' }));
+      await waitFor(() => expect(getCurrentUser).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByText(/Bitte bestätigen Sie/)).not.toBeInTheDocument());
+    });
+
+    it('erklärt einen ungültigen Link', async () => {
+      vi.mocked(verifyEmail).mockRejectedValue(new ApiError('x', 400, 'auth_verification_link_invalid'));
+      renderApp('/verify-email?token=alt');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('ungültig oder abgelaufen');
+    });
+  });
+
+  describe('Sitzung', () => {
+    it('verlängert die Anmeldung, bevor sie abläuft, auch nach einem Netzwerkfehler', async () => {
+      vi.useFakeTimers();
+      try {
+        localStorage.setItem('authToken', createToken(3600));
+        const renewed = createToken(9999);
+        vi.mocked(refreshSession)
+          .mockRejectedValueOnce(new NetworkError('offline'))
+          .mockResolvedValueOnce({ access_token: renewed, token_type: 'bearer' });
+        renderApp('/');
+
+        await act(() => vi.advanceTimersByTimeAsync(29 * 60_000));
+        expect(refreshSession).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+
+        expect(refreshSession).toHaveBeenCalledTimes(2);
+        expect(localStorage.getItem('authToken')).toBe(renewed);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('verlängert nach dem Abmelden nicht mehr', async () => {
+      vi.useFakeTimers();
+      try {
+        localStorage.setItem('authToken', createToken(3600));
+        renderApp('/');
+        fireEvent.click(screen.getByRole('button', { name: 'Abmelden' }));
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Abmelden' }));
+
+        await act(() => vi.advanceTimersByTimeAsync(59 * 60_000));
+
+        expect(refreshSession).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

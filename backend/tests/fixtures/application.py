@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_db
+from fakes.fake_email_sender import FakeEmailSender
 
 
 @pytest.fixture
@@ -26,8 +27,9 @@ def app(monkeypatch):
 
     monkeypatch.setattr("app.main.fail_interrupted_jobs", lambda: None)
 
-    from app.core.rate_limiter import reset_limits
-    reset_limits()
+    monkeypatch.setattr(
+        "app.services.auth.auth_service.send_verification_email", FakeEmailSender(), raising=False,
+    )
 
     previous = application.dependency_overrides.copy()
     application.dependency_overrides[get_db] = no_database

@@ -41,6 +41,7 @@ services:
       LOGIN_RATE_LIMIT_PER_IP: ${LOGIN_RATE_LIMIT_PER_IP:-50}
       REGISTER_RATE_LIMIT_PER_IP: ${REGISTER_RATE_LIMIT_PER_IP:-20}
       CHANGE_PASSWORD_RATE_LIMIT_PER_USER: ${CHANGE_PASSWORD_RATE_LIMIT_PER_USER:-5}
+      VERIFICATION_EMAIL_RATE_LIMIT_PER_USER: ${VERIFICATION_EMAIL_RATE_LIMIT_PER_USER:-3}
       FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL: ${FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL:-3}
       FORGOT_PASSWORD_RATE_LIMIT_PER_IP: ${FORGOT_PASSWORD_RATE_LIMIT_PER_IP:-10}
       RESET_PASSWORD_RATE_LIMIT_PER_IP: ${RESET_PASSWORD_RATE_LIMIT_PER_IP:-10}
@@ -63,11 +64,24 @@ services:
       dockerfile: Dockerfile.prod
       args:
         VITE_API_BASE: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL to the public frontend origin}
-    ports:
-      - "80:80"
     depends_on:
       - backend
     restart: always
 
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - frontend
+    restart: always
+
 volumes:
+  caddy-data:
   db-data:

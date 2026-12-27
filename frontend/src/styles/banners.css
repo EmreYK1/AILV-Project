@@ -33,3 +33,21 @@
   border-color: var(--color-warning-border);
   color: var(--color-warning-text);
 }
+
+.email-confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-xl);
+}
+
+.email-confirmation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.email-confirmation [role='status']:empty {
+  display: none;
+}

@@ -98,7 +98,7 @@ def test_registration_with_too_short_password_does_not_create_user(
 
 def test_registration_accepts_password_with_minimum_length(client, registration_data):
     response = client.post(
-        "/api/auth/register", json={**registration_data, "password": "a" * 8},
+        "/api/auth/register", json={**registration_data, "password": "Zebra-42"},
     )
     assert response.status_code == 200
 
@@ -242,7 +242,7 @@ def test_real_ip_header_only_counts_behind_proxy(
     ),
     (
         "/api/auth/reset-password",
-        {"token": "invalid", "new_password": "a" * 8},
+        {"token": "invalid", "new_password": "Zebra-42"},
         "reset_password_rate_limit_per_ip",
         400,
     ),
@@ -266,6 +266,7 @@ def test_me_returns_the_logged_in_user_only(client, two_users):
         assert response.status_code == 200
         assert response.json() == {
             "id": str(entry["user"].id), "username": entry["user"].username, "email": entry["user"].email,
+            "email_verified": False,
         }
 
     assert client.get("/api/auth/me").status_code in (401, 403)
@@ -315,3 +316,51 @@ def test_password_change_attempts_are_limited_per_user(client, two_users, test_p
 
     fake_time[0] += settings.rate_limit_window_seconds
     assert change(owner, test_password) == 200
+
+
+def test_attempts_are_counted_across_server_processes(client, db_session, test_user, test_password):
+    """Ein anderer Prozess kennt nur, was in der Datenbank steht."""
+    import importlib
+
+    from app.config import settings
+    from app.core import rate_limiter
+
+    for _ in range(settings.login_rate_limit_per_user):
+        assert login(client, test_user.username, "wrong").status_code == 401
+
+    importlib.reload(rate_limiter)
+
+    assert login(client, test_user.username, test_password).status_code == 429
+
+
+def _claims(token):
+    from jose import jwt
+    return jwt.get_unverified_claims(token)
+
+
+def _refresh(client, token):
+    return client.post("/api/auth/refresh", headers={"Authorization": f"Bearer {token}"})
+
+
+def test_session_can_be_extended_up_to_the_maximum(client, test_user):
+    import time
+
+    from app.core.auth_utils import MAX_SESSION_LIFETIME, SESSION_LIFETIME, create_user_token
+
+    now = int(time.time())
+    short = create_user_token(test_user, expires_delta=timedelta(minutes=1), auth_time=now - 60)
+    renewed = _claims(_refresh(client, short).json()["access_token"])
+    assert renewed["auth_time"] == now - 60
+    assert renewed["exp"] == pytest.approx(now + SESSION_LIFETIME.total_seconds(), abs=5)
+
+    almost_over = now - int(MAX_SESSION_LIFETIME.total_seconds()) + 120
+    old = create_user_token(test_user, expires_delta=timedelta(minutes=1), auth_time=almost_over)
+    assert _claims(_refresh(client, old).json()["access_token"])["exp"] == pytest.approx(now + 120, abs=5)
+
+
+def test_expired_session_cannot_be_extended(client, test_user):
+    from app.core.auth_utils import create_user_token
+
+    expired = create_user_token(test_user, expires_delta=timedelta(minutes=-1))
+
+    assert _refresh(client, expired).status_code == 401

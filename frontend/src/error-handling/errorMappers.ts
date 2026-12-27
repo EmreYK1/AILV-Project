@@ -32,6 +32,16 @@ export const getUserFriendlyMessage = (error: unknown): string => {
   return 'Ein unerwarteter Fehler ist aufgetreten.';
 };
 
+const INVALID_EMAIL_MESSAGE = 'Bitte geben Sie eine gültige E-Mail-Adresse ein.';
+
+function isInvalidEmailError(error: unknown): boolean {
+  return error instanceof ApiError && error.statusCode === 422 && error.message.includes('body.email');
+}
+
+export function getChangeEmailErrorMessage(error: unknown): string {
+  return isInvalidEmailError(error) ? INVALID_EMAIL_MESSAGE : getUserFriendlyMessage(error);
+}
+
 export const getRegistrationErrorMessage = (error: unknown): string => {
   if (error instanceof ApiError && error.code === 'auth_username_exists') {
     return 'Dieser Benutzername ist bereits vergeben.';
@@ -40,9 +50,7 @@ export const getRegistrationErrorMessage = (error: unknown): string => {
     return 'Diese E-Mail-Adresse ist bereits registriert.';
   }
 
-  if (error instanceof ApiError && error.statusCode === 422 && error.message.includes('body.email')) {
-    return 'Bitte geben Sie eine gültige E-Mail-Adresse ein.';
-  }
+  if (isInvalidEmailError(error)) return INVALID_EMAIL_MESSAGE;
 
   // Fallback für ältere Backend-Fehler ohne code-Feld
   if (error instanceof ApiError && error.statusCode === 409) {

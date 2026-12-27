@@ -17,10 +17,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { EmailConfirmationBanner } from '../components/auth';
 import { ConfirmDialog, ErrorBoundary, JobStatusBar } from '../components/shared';
 import { ESCAPE_KEY } from '../constants/appConstants';
 import { useAuth } from '../context/AuthContext';
-import { useCurrentUsername } from '../hooks/auth/useCurrentUsername';
+import { useCurrentUser } from '../hooks/auth/useCurrentUser';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -58,8 +59,13 @@ const TITLED_ENTRIES = [
   { to: '/login', label: 'Anmelden' },
   { to: '/register', label: 'Registrieren' },
   { to: '/forgot-password', label: 'Passwort vergessen' },
+  { to: '/change-email', label: 'E-Mail-Adresse ändern' },
+  { to: '/verify-email', label: 'E-Mail-Adresse bestätigen' },
   { to: '/reset-password', label: 'Neues Passwort setzen' },
 ];
+
+// Dort geht es schon um die Adresse, der Hinweis wäre doppelt.
+const EMAIL_PAGES = ['/change-email', '/verify-email'];
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return `app-nav-link${isActive ? ' app-nav-link--active' : ''}`;
@@ -78,7 +84,8 @@ function NavItem({ to, label, icon: Icon }: NavEntry) {
 
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { isAuthenticated, logout } = useAuth();
-  const username = useCurrentUsername();
+  const user = useCurrentUser();
+  const username = user?.username;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [logoutPending, setLogoutPending] = useState(false);
@@ -170,7 +177,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     <UserRound aria-hidden="true" />
                     {username && <span className="sr-only">Angemeldet als</span>}
                     {' '}
-                    <span className="app-nav-user-name" title={username ?? undefined}>{username ?? 'Konto'}</span>
+                    <span className="app-nav-user-name" title={username}>{username ?? 'Konto'}</span>
                     <ChevronDown className="app-nav-user-chevron" aria-hidden="true" />
                   </button>
                 </li>
@@ -193,6 +200,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       </header>
 
       <main id="inhalt" className="app-content" tabIndex={-1}>
+        {user && !user.email_verified && !EMAIL_PAGES.includes(pathname) && (
+          <EmailConfirmationBanner email={user.email} />
+        )}
         {/* Der Schlüssel setzt die Fehleransicht beim Seitenwechsel zurück. */}
         <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
       </main>

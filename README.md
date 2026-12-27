@@ -286,8 +286,11 @@ docker-compose -f docker-compose.prod.yml up --build -d
 Für den Produktivbetrieb steht `docker-compose.prod.yml` bereit:
 
 - **Backend:** Multi-Worker Uvicorn (`Dockerfile.prod`), Healthcheck auf `/health`
-- **Frontend:** Multi-Stage Build → nginx:alpine (Port 80), SPA-Fallback, `/api/`-Reverse-Proxy zum Backend
+- **Frontend:** Multi-Stage Build → nginx:alpine, SPA-Fallback, `/api/`-Reverse-Proxy zum Backend
+- **HTTPS:** Caddy nimmt Anfragen auf den Ports 80 und 443 an, holt das Zertifikat und erneuert es (`Caddyfile`)
 - **Datenbank:** PostgreSQL mit Healthcheck und konfigurierbaren Credentials
+
+In der `.env` `FRONTEND_BASE_URL` und `ALLOWED_ORIGINS` auf die öffentliche Adresse setzen, zum Beispiel `https://ailv.example.com`. Die Domain muss auf den Server zeigen, und die Ports 80 und 443 müssen von außen erreichbar sein. Mit `http://` läuft die App unverschlüsselt, das ist nur für Tests gedacht.
 
 ```bash
 docker-compose -f docker-compose.prod.yml up --build -d

@@ -23,7 +23,7 @@ describe('Layout', () => {
   beforeEach(() => {
     auth.isAuthenticated = true;
     auth.token = 'token';
-    getCurrentUser.mockReset().mockResolvedValue({ id: 'u1', username: 'maria', email: 'maria@example.com' });
+    getCurrentUser.mockReset().mockResolvedValue({ id: 'u1', username: 'maria', email: 'maria@example.com', email_verified: true });
     auth.logout.mockClear();
   });
 

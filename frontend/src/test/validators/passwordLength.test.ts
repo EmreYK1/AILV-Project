@@ -7,10 +7,10 @@ const register = { username: 'emma', email: 'emma@example.com' };
 
 describe('Längengrenzen für Konten', () => {
   it.each([
-    ['72 einfache Zeichen', 'x'.repeat(72), false],
-    ['73 einfache Zeichen', 'x'.repeat(73), true],
-    ['36 Umlaute mit 72 Byte', 'ä'.repeat(36), false],
-    ['37 Umlaute mit 74 Byte', 'ä'.repeat(37), true],
+    ['72 einfache Zeichen', 'abcdefgh'.repeat(9), false],
+    ['73 einfache Zeichen', `${'abcdefgh'.repeat(9)}x`, true],
+    ['36 Umlaute mit 72 Byte', 'äöüß'.repeat(9), false],
+    ['37 Umlaute mit 74 Byte', `${'äöüß'.repeat(9)}ä`, true],
   ])('prüft das Passwort in Byte: %s', (_name, password, tooLong) => {
     const errors = [
       validateRegisterForm({ ...register, password, confirmPassword: password }).password,
