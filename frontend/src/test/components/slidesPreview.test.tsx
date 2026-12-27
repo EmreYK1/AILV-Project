@@ -138,3 +138,93 @@ describe('SlidesPreview Component – Freitext', () => {
     });
   });
 });
+
+describe('SlidesPreview Component – Folienarten', () => {
+  const slide = (fields: Partial<SlideDraft>): SlideDraft => ({
+    position: 1, slide_type: 'content', title: 'Indizes', bullets: [], examples: [], ...fields,
+  });
+  const comparison = slide({
+    layout: 'comparison',
+    columns: [
+      { heading: 'B-Baum', points: ['Sortiert', 'Bereiche möglich'] },
+      { heading: 'Hash', points: ['Unsortiert'] },
+    ],
+  });
+
+  function renderEditor(edited: SlideDraft) {
+    const onSlideChange = vi.fn();
+    render(<SlidesPreview slides={[edited]} isEditing onSlideChange={onSlideChange} />);
+    return () => onSlideChange.mock.lastCall?.[1] as SlideDraft;
+  }
+
+  it('zeigt Definition und Merkmale zusammen', () => {
+    render(<SlidesPreview slides={[slide({
+      layout: 'definition', body_text: 'Ein Index ist eine Hilfsstruktur.', bullets: ['Beschleunigt Suchen'],
+    })]} />);
+
+    expect(currentSlide().getByText('Ein Index ist eine Hilfsstruktur.')).toBeInTheDocument();
+    expect(currentSlide().getByText('Beschleunigt Suchen')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['process' as const, ['1', '2']],
+    ['question' as const, ['A', 'B']],
+  ])('nummeriert die Punkte bei %s', (layout, markers) => {
+    render(<SlidesPreview slides={[slide({ layout, bullets: ['Erstens', 'Zweitens'] })]} />);
+
+    const items = currentSlide().getAllByRole('listitem');
+    expect(items.map((item) => item.firstElementChild?.textContent)).toEqual(markers);
+  });
+
+  it('zeigt einen Vergleich als Tabelle mit gleich vielen Zeilen', () => {
+    render(<SlidesPreview slides={[comparison]} />);
+
+    const rows = within(currentSlide().getByRole('table')).getAllByRole('row');
+    expect(rows.map((row) => Array.from(row.children, (cell) => cell.textContent))).toEqual([
+      ['B-Baum', 'Hash'], ['Sortiert', 'Unsortiert'], ['Bereiche möglich', ''],
+    ]);
+  });
+
+  it('bearbeitet Überschriften und Zellen eines Vergleichs', () => {
+    const lastSlide = renderEditor(comparison);
+
+    fireEvent.change(screen.getByLabelText('Überschrift Spalte 2'), { target: { value: 'Hash-Index' } });
+    expect(lastSlide().columns?.[1].heading).toBe('Hash-Index');
+
+    fireEvent.change(screen.getByLabelText('Spalte 2, Zeile 2'), { target: { value: 'Nur Gleichheit' } });
+    expect(lastSlide().columns?.map((column) => column.points)).toEqual([
+      ['Sortiert', 'Bereiche möglich'], ['Unsortiert', 'Nur Gleichheit'],
+    ]);
+  });
+
+  it('löscht und ergänzt Zeilen in allen Spalten', () => {
+    const lastSlide = renderEditor(comparison);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Zeile löschen' })[0]);
+    expect(lastSlide().columns?.map((column) => column.points)).toEqual([['Bereiche möglich'], ['']]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zeile hinzufügen' }));
+    expect(lastSlide().columns?.map((column) => column.points.length)).toEqual([3, 3]);
+  });
+
+  it('zeigt die Notizen der aktuellen Folie neben der Folie', () => {
+    render(<SlidesPreview slides={[slide({ notes: 'An der Tafel erklären.' }), slide({ position: 2 })]} />);
+
+    const notes = within(screen.getByRole('complementary', { name: 'Sprechernotizen' }));
+    expect(notes.getByText('An der Tafel erklären.')).toBeInTheDocument();
+    expect(currentSlide().queryByText('An der Tafel erklären.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Weiter/ }));
+    expect(notes.getByText('Zu dieser Folie gibt es keine Notizen.')).toBeInTheDocument();
+  });
+
+  it('blendet das Notizfeld bei Decks ohne Notizen erst beim Bearbeiten ein', () => {
+    const { rerender } = render(<SlidesPreview slides={mockSlides} />);
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+
+    const onSlideChange = vi.fn();
+    rerender(<SlidesPreview slides={mockSlides} isEditing onSlideChange={onSlideChange} />);
+    fireEvent.change(screen.getByLabelText('Notizen zu dieser Folie'), { target: { value: 'Neu' } });
+    expect(onSlideChange).toHaveBeenCalledWith(0, { ...mockSlides[0], notes: 'Neu' });
+  });
+});

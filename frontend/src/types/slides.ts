@@ -22,6 +22,20 @@ export interface SlidesGenerateResponse {
   slides: SlideDraft[];
 }
 
+export type SlideLayout =
+  | 'objectives'
+  | 'bullets'
+  | 'definition'
+  | 'comparison'
+  | 'process'
+  | 'example'
+  | 'question';
+
+export interface SlideColumn {
+  heading: string;
+  points: string[];
+}
+
 export interface SlideDraft {
   position: number;
   slide_type: string;
@@ -29,6 +43,10 @@ export interface SlideDraft {
   bullets: string[];
   body_text?: string | null;
   examples: string[];
+  // Fehlt bei Titel, Zusammenfassung, Freitext und älteren Decks.
+  layout?: SlideLayout | null;
+  columns?: SlideColumn[];
+  notes?: string | null;
 }
 
 export interface FinalizeSlidesRequest {
@@ -51,6 +69,9 @@ export interface DeckSlideItem {
   bullets: string[];
   body_text?: string | null;
   examples: string[];
+  layout?: SlideLayout | null;
+  columns?: SlideColumn[];
+  notes?: string | null;
   created_at: string | null;
 }
 

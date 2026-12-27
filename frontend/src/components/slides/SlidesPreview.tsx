@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SlideDraft } from '../../types/slides';
 import { useSlideFit } from '../../hooks/slides/useSlideFit';
+import { SlideContent } from './SlideContent';
 import { SlideThumbnail } from './SlideThumbnail';
 
 interface SlidesPreviewProps {
@@ -17,7 +18,7 @@ const getFrameClassName = (slideType: string): string =>
 
 export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing, onSlideChange }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const activeThumbRef = useRef<HTMLButtonElement>(null);
+  const activeThumbRef = useRef<HTMLDivElement>(null);
 
   useEffect(
     function keepActiveThumbVisible() {
@@ -67,45 +68,11 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
 
   const isFirstSlide = currentIndex === 0;
   const isLastSlide = currentIndex === slides.length - 1;
-  const isFreetext = typeof currentSlide.body_text === 'string';
-
-  const handleTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    onSlideChange?.(currentIndex, { ...currentSlide, title: e.target.value });
-  };
-
-  const handleBodyTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    onSlideChange?.(currentIndex, { ...currentSlide, body_text: e.target.value });
-  };
-
-  const handleBulletChange = (idx: number, value: string) => {
-    const newBullets = [...currentSlide.bullets];
-    newBullets[idx] = value;
-    onSlideChange?.(currentIndex, { ...currentSlide, bullets: newBullets });
-  };
-
-  const handleAddBullet = () => {
-    const newBullets = [...currentSlide.bullets, 'Neuer Punkt'];
-    onSlideChange?.(currentIndex, { ...currentSlide, bullets: newBullets });
-  };
-
-  const handleRemoveBullet = (idx: number) => {
-    const newBullets = currentSlide.bullets.filter((_, i) => i !== idx);
-    onSlideChange?.(currentIndex, { ...currentSlide, bullets: newBullets });
-  };
-
-  const handleExampleChange = (idx: number, value: string) => {
-    const newExamples = [...(currentSlide.examples ?? [])];
-    newExamples[idx] = value;
-    onSlideChange?.(currentIndex, { ...currentSlide, examples: newExamples });
-  };
-
-  const handleRemoveExample = (idx: number) => {
-    const newExamples = (currentSlide.examples ?? []).filter((_, i) => i !== idx);
-    onSlideChange?.(currentIndex, { ...currentSlide, examples: newExamples });
-  };
+  const showNotes = isEditing || slides.some((slide) => slide.notes);
+  const changeSlide = (slide: SlideDraft) => onSlideChange?.(currentIndex, slide);
 
   return (
-    <section className="slides-preview" aria-label="Folien-Vorschau">
+    <section className={`slides-preview${showNotes ? ' slides-preview--with-notes' : ''}`} aria-label="Folien-Vorschau">
       <div className="slides-preview__stage">
       <div
         key={currentIndex}
@@ -115,114 +82,8 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
         aria-roledescription="Folie"
         aria-label={`Folie ${currentIndex + 1} von ${slides.length}: ${currentSlide.title}`}
       >
-        <div className="slides-preview__content">
-          {isEditing ? (
-            <textarea
-              className="slides-preview__title slides-preview__input slides-preview__input--title"
-              aria-label="Folientitel"
-              value={currentSlide.title}
-              onChange={handleTitleChange}
-              rows={2}
-            />
-          ) : (
-            <h2 className="slides-preview__title">{currentSlide.title}</h2>
-          )}
+        <SlideContent slide={currentSlide} onChange={isEditing ? changeSlide : undefined} />
 
-          {isFreetext && (
-            isEditing ? (
-              <textarea
-                className="slides-preview__input slides-preview__input--body"
-                aria-label="Freitext"
-                value={currentSlide.body_text ?? ''}
-                onChange={handleBodyTextChange}
-                rows={8}
-              />
-            ) : (
-              <p className="slides-preview__body-text">{currentSlide.body_text}</p>
-            )
-          )}
-
-          {!isFreetext && (
-          <ul className="slides-preview__bullets">
-            {currentSlide.bullets.map((bullet, idx) => (
-              <li 
-                className="slides-preview__bullet" 
-                key={idx} 
-              >
-                <span className="slides-preview__bullet-marker" aria-hidden="true" />
-                {isEditing ? (
-                  <div className="slides-preview__bullet-edit-group">
-                    <textarea
-                      className="slides-preview__input slides-preview__input--bullet"
-                      aria-label={`Punkt ${idx + 1}`}
-                      value={bullet}
-                      onChange={(e) => handleBulletChange(idx, e.target.value)}
-                      rows={2}
-                    />
-                    <button 
-                      type="button" 
-                      className="icon-button icon-button--danger"
-                      onClick={() => handleRemoveBullet(idx)}
-                      title="Punkt löschen"
-                      aria-label="Punkt löschen"
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <span>{bullet}</span>
-                )}
-              </li>
-            ))}
-            
-            {isEditing && currentSlide.slide_type !== 'title' && (
-              <li className="slides-preview__bullet slides-preview__bullet--add">
-                <button 
-                  type="button" 
-                  className="slides-preview__add-btn"
-                  onClick={handleAddBullet}
-                >
-                  <Plus size={18} aria-hidden="true" />
-                  Punkt hinzufügen
-                </button>
-              </li>
-            )}
-          </ul>
-          )}
-
-          {(currentSlide.examples ?? []).length > 0 && (
-            <ul className="slides-preview__examples" aria-label="Beispiele">
-              {(currentSlide.examples ?? []).map((example, idx) => (
-                <li className="slides-preview__example" key={idx}>
-                  <span className="slides-preview__example-label" aria-hidden="true">Bsp.</span>
-                  {isEditing ? (
-                    <div className="slides-preview__bullet-edit-group">
-                      <textarea
-                        className="slides-preview__input slides-preview__input--bullet"
-                        aria-label={`Beispiel ${idx + 1}`}
-                        value={example}
-                        onChange={(e) => handleExampleChange(idx, e.target.value)}
-                        rows={2}
-                      />
-                      <button
-                        type="button"
-                        className="icon-button icon-button--danger"
-                        onClick={() => handleRemoveExample(idx)}
-                        title="Beispiel löschen"
-                        aria-label="Beispiel löschen"
-                      >
-                        <X aria-hidden="true" />
-                      </button>
-                    </div>
-                  ) : (
-                    <span>{example}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        
         <div className="slides-preview__footer" aria-hidden="true">
           <span className="slides-preview__footer-brand">AI-LV Assistant</span>
           <span className="slides-preview__footer-number">{String(currentIndex + 1).padStart(2, '0')}</span>
@@ -256,20 +117,39 @@ export const SlidesPreview: React.FC<SlidesPreviewProps> = ({ slides, isEditing,
 
       <nav className="slides-preview__filmstrip" aria-label="Folienübersicht">
         {slides.map((slide, index) => (
-          <button
+          <div
             key={slide.position}
             ref={index === currentIndex ? activeThumbRef : undefined}
-            type="button"
-            className="slides-preview__thumb-button"
-            onClick={() => setCurrentIndex(index)}
-            aria-label={`Zu Folie ${index + 1} springen`}
-            aria-current={index === currentIndex ? 'true' : undefined}
+            className="slides-preview__thumb-item"
           >
+            <button
+              type="button"
+              className="slides-preview__thumb-button"
+              onClick={() => setCurrentIndex(index)}
+              aria-label={`Zu Folie ${index + 1} springen`}
+              aria-current={index === currentIndex ? 'true' : undefined}
+            />
             <span className="slides-preview__thumb-number" aria-hidden="true">{index + 1}</span>
             <SlideThumbnail slide={slide} frameClassName={getFrameClassName(slide.slide_type)} />
-          </button>
+          </div>
         ))}
       </nav>
+
+      {showNotes && (
+        <aside className="slides-preview__notes" aria-label="Sprechernotizen">
+          <h3 className="slides-preview__notes-title">Sprechernotizen</h3>
+          {isEditing ? (
+            <textarea
+              className="slides-preview__input slides-preview__input--notes"
+              aria-label="Notizen zu dieser Folie"
+              value={currentSlide.notes ?? ''}
+              onChange={(event) => changeSlide({ ...currentSlide, notes: event.target.value })}
+            />
+          ) : (
+            <p>{currentSlide.notes || 'Zu dieser Folie gibt es keine Notizen.'}</p>
+          )}
+        </aside>
+      )}
     </section>
   );
 };

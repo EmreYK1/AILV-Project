@@ -20,6 +20,9 @@ const toDrafts = (slides: DeckSlideItem[]): SlideDraft[] =>
     bullets: slide.bullets || [],
     body_text: slide.body_text ?? null,
     examples: slide.examples || [],
+    layout: slide.layout ?? null,
+    columns: slide.columns ?? [],
+    notes: slide.notes ?? null,
   }));
 
 export const SlidesDeckDetailPage: React.FC = () => {

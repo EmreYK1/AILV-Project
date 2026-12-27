@@ -57,11 +57,12 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
     await waitFor(() => expect(handleUpdateCourses).toHaveBeenCalledWith(['course-a']));
   });
 
-  it('behält den Freitext nach Abbrechen und erneutem Speichern', async () => {
+  it('behält Text, Folienart und Notizen nach Abbrechen und erneutem Speichern', async () => {
     const handleUpdateDeck = vi.fn();
     const slide = {
       id: 'slide-1', position: 1, slide_type: 'content', title: 'Freitextfolie',
       bullets: [], body_text: 'Originaltext', examples: [], created_at: null,
+      layout: 'question', columns: [], notes: 'Lösung erklären',
     };
     (slidesHook.useDeckDetail as any).mockReturnValue({
       ...slidesHook.useDeckDetail('deck-1'),
@@ -71,14 +72,14 @@ describe('SlidesDeckDetailPage – LV-Zuordnung', () => {
     renderDeckPage();
 
     fireEvent.click(screen.getByRole('button', { name: /bearbeiten/i }));
-    fireEvent.change(screen.getByLabelText('Freitext'), { target: { value: 'Verworfen' } });
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Verworfen' } });
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(within(screen.getByRole('group')).getByText('Originaltext')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /bearbeiten/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
     await waitFor(() => expect(handleUpdateDeck).toHaveBeenCalledWith([
-      expect.objectContaining({ body_text: 'Originaltext' }),
+      expect.objectContaining({ body_text: 'Originaltext', layout: 'question', notes: 'Lösung erklären' }),
     ]));
   });
 });
