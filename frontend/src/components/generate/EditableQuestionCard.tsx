@@ -1,10 +1,10 @@
 // src/components/EditableQuestionCard.tsx
 // Einzelne Frage-Karte, die bearbeitet werden kann
 
-import React, { memo, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
-import { Check, Circle, CircleDot, Square, SquareCheck } from 'lucide-react';
+import { Check, Circle, CircleDot, Pencil, RefreshCw, Square, SquareCheck, Trash2 } from 'lucide-react';
 import { FactCheckBadge } from './FactCheckBadge';
 
 // Interface für die Props dieser Komponente
@@ -15,15 +15,29 @@ interface EditableQuestionCardProps {
   onQuestionChange?: (updatedQuestion: GeneratedQuestion) => void;
   showCorrectAnswer?: boolean;
   readOnly?: boolean;
+  onEdit?: (questionId: string) => void;
   onRegenerate?: (questionId: string) => void;
   isRegenerateDisabled?: boolean;
+  onDelete?: (questionId: string) => void;
+  isSelected?: boolean;
+  onToggleSelected?: (questionId: string) => void;
+  onCardClick?: (questionId: string) => void; // Klick auf die Karte, aber nicht auf ihre Knöpfe und Felder
   headerExtra?: React.ReactNode; // optionaler Zusatz im Kartenkopf (z. B. Auswahl/Duplikat-Badge bei Entwürfen)
-  footer?: React.ReactNode; // optionaler Bereich am Kartenende (z. B. LV-Zuordnung im Archiv)
+  // Als Funktion statt fertiger Inhalt, damit unveränderte Karten nicht neu gezeichnet werden.
+  renderFooter?: (question: GeneratedQuestion) => React.ReactNode;
 }
 
 function ChoiceIcon({ isMultiple, isSelected }: { isMultiple: boolean; isSelected: boolean }) {
   if (isMultiple) return isSelected ? <SquareCheck aria-hidden="true" /> : <Square aria-hidden="true" />;
   return isSelected ? <CircleDot aria-hidden="true" /> : <Circle aria-hidden="true" />;
+}
+
+// Ein Klick auf eine Beschriftung löst einen zweiten auf ihrem Feld aus, deshalb zählt nur dieser.
+const OWN_CLICK_SELECTOR = 'a, button, input, select, label, summary, textarea:not([readonly])';
+
+function hasMarkedText(target: Element): boolean {
+  if (target instanceof HTMLTextAreaElement) return target.selectionStart !== target.selectionEnd;
+  return Boolean(window.getSelection()?.toString());
 }
 
 const cardsToFit = new Set<HTMLElement>();
@@ -43,7 +57,7 @@ function fitTextareasToContent(): void {
   textareas.forEach((textarea, index) => { textarea.style.height = `${heights[index]}px`; });
 }
 
-// Bei bis zu 300 Karten soll ein Tastendruck nur die bearbeitete Karte neu zeichnen.
+// Bei bis zu 300 Karten soll ein Tastendruck oder ein Häkchen nur die betroffene Karte neu zeichnen.
 export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(function EditableQuestionCard({
   question,
   questionNumber,
@@ -51,11 +65,18 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
   onQuestionChange,
   showCorrectAnswer = false,
   readOnly = false,
+  onEdit,
   onRegenerate,
   isRegenerateDisabled = false,
+  onDelete,
+  isSelected = false,
+  onToggleSelected,
+  onCardClick,
   headerExtra,
-  footer,
+  renderFooter,
 }) {
+  // Im Dialog steht dieselbe Frage noch einmal, ihre ID allein wäre nicht eindeutig.
+  const fieldId = useId();
   const [localQuestion, setLocalQuestion] = useState<GeneratedQuestion>(question);
 
   // Lokalen State aktualisieren, wenn sich die Frage von außen ändert
@@ -140,6 +161,12 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
     reportQuestionChange({ ...localQuestion, rationale: e.target.value });
   };
 
+  const handleCardClick = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    if (target.closest(OWN_CLICK_SELECTOR) || hasMarkedText(target)) return;
+    onCardClick?.(localQuestion.id);
+  };
+
   const cardRef = useRef<HTMLElement>(null);
 
   // Nur bei Änderungen an dieser Karte messen: Bei vielen Fragen ruckelt sonst jeder Tastendruck.
@@ -165,9 +192,23 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
   const showRationale = hasRationale && (showCorrectAnswer || !readOnly || localQuestion.type === 'SHORT_ANSWER');
 
   return (
-    <article ref={cardRef} className={`question-card${readOnly ? ' question-card--readonly' : ''}`}>
+    <article
+      ref={cardRef}
+      className={`question-card${readOnly ? ' question-card--readonly' : ''}${isSelected ? ' question-card--selected' : ''}`}
+      onClick={handleCardClick}
+    >
       <header className="question-header">
         <div className="question-header-left">
+          {onToggleSelected && (
+            <label className="question-select">
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelected(localQuestion.id)}
+                aria-label={`Frage ${questionNumber ?? ''} markieren`}
+              />
+            </label>
+          )}
           {questionNumber && totalQuestions && (
             <span className="question-number">
               Frage {questionNumber} von {totalQuestions}
@@ -187,24 +228,52 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
           </select>
           {headerExtra}
         </div>
-        {onRegenerate && (
-          <button
-            type="button"
-            className="secondary-button question-regenerate-button"
-            onClick={() => onRegenerate(localQuestion.id)}
-            disabled={isRegenerateDisabled}
-          >
-            Neu generieren
-          </button>
+        {(onEdit || onRegenerate || onDelete) && (
+          <div className="question-header-actions">
+            {onEdit && (
+              <button
+                type="button"
+                className="icon-button question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} bearbeiten`}
+                title="Frage bearbeiten"
+                onClick={() => onEdit(localQuestion.id)}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
+            )}
+            {onRegenerate && (
+              <button
+                type="button"
+                className="icon-button question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} neu generieren`}
+                title="Frage neu generieren"
+                onClick={() => onRegenerate(localQuestion.id)}
+                disabled={isRegenerateDisabled}
+              >
+                <RefreshCw aria-hidden="true" />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="icon-button icon-button--danger question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} löschen`}
+                title="Frage löschen"
+                onClick={() => onDelete(localQuestion.id)}
+              >
+                <Trash2 aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
       </header>
 
       <div className="question-text-container">
-        <label htmlFor={`question-text-${localQuestion.id}`} className="sr-only">
+        <label htmlFor={`${fieldId}-text`} className="sr-only">
           Fragetext
         </label>
         <textarea
-          id={`question-text-${localQuestion.id}`}
+          id={`${fieldId}-text`}
           value={localQuestion.question}
           onChange={handleQuestionTextChange}
           readOnly={readOnly}
@@ -225,7 +294,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
                 ? (localQuestion.correct_indices ?? []).includes(index)
                 : localQuestion.correct_index === index
             );
-            const choiceId = `choice-${localQuestion.id}-${index}`;
+            const choiceId = `${fieldId}-choice-${index}`;
             return (
               <div
                 key={choiceId}
@@ -271,13 +340,13 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
       {localQuestion.type === 'SHORT_ANSWER' && (
         <div className="question-answer-container">
           <label
-            htmlFor={`answer-${localQuestion.id}`}
+            htmlFor={`${fieldId}-answer`}
             className="question-answer-label"
           >
             Erwartete Antwort:
           </label>
           <textarea
-            id={`answer-${localQuestion.id}`}
+            id={`${fieldId}-answer`}
             value={localQuestion.answer || ''}
             onChange={handleAnswerChange}
             readOnly={readOnly}
@@ -289,11 +358,11 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
       )}
       {showRationale && (
         <div className="question-answer-container">
-          <label htmlFor={`rationale-${localQuestion.id}`} className="question-answer-label">
+          <label htmlFor={`${fieldId}-rationale`} className="question-answer-label">
             Begründung:
           </label>
           <textarea
-            id={`rationale-${localQuestion.id}`}
+            id={`${fieldId}-rationale`}
             value={localQuestion.rationale ?? ''}
             onChange={handleRationaleChange}
             readOnly={readOnly}
@@ -304,7 +373,7 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(fu
         </div>
       )}
       <FactCheckBadge factCheck={localQuestion.fact_check} questionId={localQuestion.id} />
-      {footer && <div className="question-card-footer">{footer}</div>}
+      {renderFooter && <div className="question-card-footer">{renderFooter(question)}</div>}
     </article>
   );
 });

@@ -136,6 +136,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
           courses={[]}
           onSaveQuestionCourses={vi.fn()}
           onSaveCollectionCourses={vi.fn()}
+          onSaveQuestion={vi.fn()}
           saveSuccess={false}
           isEditMode={false}
           editableQuestions={[]}
@@ -146,6 +147,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
           onArchivedQuestionChange={onArchivedQuestionChange}
           onCancelEdit={vi.fn()}
           onSaveArchivedQuestions={onSaveArchivedQuestions}
+          onDeleteQuestions={vi.fn()}
           onRequestDelete={vi.fn()}
           activeFilterName="Mathematik 1"
           {...overrides}

@@ -3,13 +3,15 @@
 ## Ablauf im Archiv
 
 1. **Sammlung erweitern:** Das Formular lädt Thema, Sprache und Vorschläge für Anzahl, Typen und Schwierigkeit. Die Pipeline verwendet den gespeicherten Kontext, das Server-Standardmodell und Standard-Prompts. Historische Custom Prompts werden nicht übernommen.
-2. **Einzelfrage neu generieren:** Derselbe Job startet mit `count=1`, dem Typ und 100 % der Schwierigkeit der Zielfrage. Der Worker prüft diese Vorgaben auch am Ergebnis.
+2. **Fragen neu generieren:** Derselbe Job startet für eine oder mehrere Zielfragen und auf Wunsch mit einer Anmerkung. Er nutzt die Stage `REVISE`. Typ und Schwierigkeit bleiben gleich, außer die Anmerkung verlangt etwas anderes.
 3. **Fortschritt und Neuladen:** Der Hook pollt den Job. Beim Öffnen oder Neuladen findet er über den Entwurfs-Endpunkt den aktiven Job oder die offene Vorschau. Bei `409 job_active` setzt er das Polling mit der gelieferten Job-ID fort. Bei einem Endstatus lädt er die Vorschau erneut und zeigt gegebenenfalls die Fehlermeldung an.
-4. **Vorschau:** Lehrende können ausgewählte Entwürfe übernehmen oder verwerfen. Eine Einzelalternative kann zusätzlich gespeichert werden oder das Original ersetzen. Beim Ersetzen bleiben Frage-ID und LV-Zuordnungen erhalten. Nach einer Aktion oder einem Konflikt lädt der Hook Archiv und Vorschau neu.
+4. **Vorschau:** Lehrende können ausgewählte Entwürfe übernehmen oder verwerfen. Neue Fassungen können zusätzlich gespeichert werden oder ihr Original samt eigenen Änderungen ersetzen, einzeln oder alle auf einmal. Beim Ersetzen bleiben Frage-ID und LV-Zuordnungen erhalten. Nach einer Aktion oder einem Konflikt lädt der Hook Archiv und Vorschau neu.
 
 Die Sammlung ist ein bestehender `generation_requests`-Eintrag vom Typ `questions`. Formularwerte stammen aus dem Request. Standardwerte sind 10 Fragen, bei fehlenden oder ungültigen Altwerten `SCQ` und eine Schwierigkeit von 50/30/20. Der Server lädt Thema, Sprache und Kontext aus der Sammlung. Das Standardmodell ist `openai` mit `settings.openai_model_name`. Als LV-Vorauswahl dient die Schnittmenge über alle finalen Fragen. Bei leerer Sammlung oder einer Frage ohne LV ist die Auswahl leer.
 
 ## API-Vertrag
+
+Die Tabelle zeigt den Entwurf aus Sprint 4. Die umgesetzten Endpunkte stehen in [InnoLab1/api.md](InnoLab1/api.md#fragen-archiv).
 
 Alle sieben Archiv-Endpunkte verwenden den Präfix `/api/archive/{request_id}` und das bestehende JWT-Verfahren. IDs sind UUIDs. JSON-Objekte akzeptieren nur die dokumentierten Felder. Die Responses in der Tabelle sind vollständige fachliche Antwortformen. Typen sind darunter definiert.
 

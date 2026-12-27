@@ -4,10 +4,14 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ...models.archive_models import AcceptArchiveDraftsRequest, ArchiveDraft, DuplicateOf
+from ...models.archive_models import (
+    AcceptArchiveDraftsRequest, ArchiveDraft, ArchiveDraftsResponse, EditedArchiveDraftSelection,
+)
 from ...models.finalization_models import FinalQuestion
+from ...models.generate_models import GeneratedQuestion as QuestionResponse
 from ...models.sql_models import GeneratedQuestion, GenerationRequest, Job, Question
-from ...persistence.archive_repo import get_question_by_id, get_questions_by_request_id
+from ...persistence.archive_repo import get_questions_by_request_id
+from ...persistence.course_repo import get_course_ids_for_questions
 from ...persistence.job_repository import (
     ACTIVE_JOB_STATUSES, find_active_extension_job, find_latest_extension_job, get_job,
     lock_question_collection, update_job,
@@ -16,7 +20,9 @@ from ...persistence.question_repo import (
     delete_generated_questions_by_ids, delete_generated_questions_by_request,
     get_generated_questions_by_ids, get_generated_questions_by_request,
 )
-from ..finalization.finalize_service import persist_final_questions
+from ..finalization.finalize_service import (
+    ensure_valid_question, final_question_values, persist_final_questions,
+)
 from .duplicate_check import TextCandidate, annotate_drafts
 
 
@@ -34,62 +40,73 @@ def load_question_collection(
     return collection
 
 
-def _to_draft_preview(
-    item: GeneratedQuestion | Question, *, duplicate_of: DuplicateOf | None = None,
-) -> ArchiveDraft:
-    return ArchiveDraft(
-        id=item.id, question=item.stem, type=item.type, difficulty=item.difficulty,
-        choices=item.choices, correct_index=item.correct_index,
-        correct_indices=item.correct_indices, answer=item.answer, rationale=item.rationale,
-        fact_check=item.fact_check, duplicate_of=duplicate_of,
-    )
+def _question_fields(item: GeneratedQuestion | Question) -> dict:
+    return {
+        "id": item.id, "question": item.stem, "type": item.type, "difficulty": item.difficulty,
+        "choices": item.choices, "correct_index": item.correct_index,
+        "correct_indices": item.correct_indices, "answer": item.answer, "rationale": item.rationale,
+        "fact_check": item.fact_check,
+    }
 
 
 def _candidate(item: GeneratedQuestion | Question) -> TextCandidate:
     return TextCandidate(id=item.id, text=item.stem, created_at=getattr(item, "created_at", None))
 
 
-def _extract_target_question_id(job: Job | None) -> UUID | None:
-    if job is None or not isinstance(job.request_data, dict):
-        return None
-    raw = job.request_data.get("target_question_id")
-    if not raw:
-        return None
-    try:
-        return UUID(str(raw))
-    except ValueError:
-        return None
+def _revised_question_ids(job: Job | None) -> dict[UUID, UUID]:
+    """Zu jedem Entwurf die Frage, deren neue Fassung er ist."""
+    if job is None or "revision" not in job.request_data:
+        return {}
+    return {
+        UUID(draft["id"]): UUID(draft["target_question_id"])
+        for draft in (job.result_data or {}).get("questions", [])
+    }
 
 
-def list_archive_drafts_with_target(
-    db: Session, request_id: UUID, user_id: UUID,
-) -> tuple[list[ArchiveDraft], UUID | None]:
+def list_archive_drafts(db: Session, request_id: UUID, user_id: UUID) -> ArchiveDraftsResponse:
     try:
         load_question_collection(db, request_id, user_id, lock=True)
-        active_job = find_active_extension_job(db, request_id, user_id, include_expired=True)
-        if active_job:
-            return [], _extract_target_question_id(active_job)
-        latest_job = find_latest_extension_job(db, request_id, user_id)
-        target_question_id = _extract_target_question_id(latest_job)
-        raw_drafts = get_generated_questions_by_request(db, request_id)
+        if find_active_extension_job(db, request_id, user_id, include_expired=True):
+            return ArchiveDraftsResponse(request_id=request_id, drafts=[])
+
+        job = find_latest_extension_job(db, request_id, user_id)
+        target_ids = _revised_question_ids(job)
         existing = get_questions_by_request_id(db, request_id)
+        targets = {question.id: question for question in existing if question.id in set(target_ids.values())}
+        courses = get_course_ids_for_questions(db, list(targets))
+        positions = {question.id: position for position, question in enumerate(existing)}
+        raw_drafts = sorted(
+            get_generated_questions_by_request(db, request_id),
+            key=lambda draft: positions.get(target_ids.get(draft.id), len(positions)),
+        )
         duplicates = annotate_drafts(
             [_candidate(draft) for draft in raw_drafts],
             existing=[_candidate(question) for question in existing],
-            original_id=target_question_id,
+            original_ids=target_ids,
         )
-        drafts = [
-            _to_draft_preview(draft, duplicate_of=duplicates.get(draft.id))
-            for draft in raw_drafts
-        ]
-        return drafts, target_question_id
+
+        revision = job.request_data.get("revision") if job is not None else None
+        drafts = []
+        for draft in raw_drafts:
+            duplicate_of = duplicates[draft.id]
+            # Bemängelt die Anmerkung nur die Antworten, bleibt der Fragetext zu Recht gleich.
+            if duplicate_of and duplicate_of.kind == "original" and revision["instruction"]:
+                duplicate_of = None
+            target = targets.get(target_ids.get(draft.id))
+            drafts.append(ArchiveDraft(
+                **_question_fields(draft),
+                duplicate_of=duplicate_of,
+                target_question=target and QuestionResponse(
+                    **_question_fields(target), course_ids=courses.get(target.id, []),
+                ),
+            ))
+        return ArchiveDraftsResponse(
+            request_id=request_id,
+            drafts=drafts,
+            unrevised_count=len(revision["question_ids"]) - len(target_ids) if revision and drafts else 0,
+        )
     finally:
         db.rollback()
-
-
-def list_archive_drafts(db: Session, request_id: UUID, user_id: UUID) -> list[ArchiveDraft]:
-    drafts, _ = list_archive_drafts_with_target(db, request_id, user_id)
-    return drafts
 
 
 def _load_selected_drafts(
@@ -114,17 +131,21 @@ def _delete_selection(db: Session, request_id: UUID, ids: list[UUID]) -> int:
     return deleted
 
 
+def _selections(payload: EditedArchiveDraftSelection) -> list[FinalQuestion]:
+    edits = {change.generated_question_id: change for change in payload.changes}
+    return [
+        edits.get(draft_id) or FinalQuestion(generated_question_id=draft_id)
+        for draft_id in payload.generated_question_ids
+    ]
+
+
 def accept_archive_drafts(
     db: Session, request_id: UUID, user_id: UUID, payload: AcceptArchiveDraftsRequest,
 ) -> int:
     try:
         ids = payload.generated_question_ids
         drafts = _load_selected_drafts(db, request_id, user_id, ids)
-        edits = {change.generated_question_id: change for change in payload.changes}
-        selections = [edits[draft_id] if draft_id in edits else FinalQuestion(
-            generated_question_id=draft_id,
-        ) for draft_id in ids]
-        questions = persist_final_questions(db, drafts, selections, payload.course_ids, user_id)
+        questions = persist_final_questions(db, drafts, _selections(payload), payload.course_ids, user_id)
         _delete_selection(db, request_id, ids)
         db.commit()
         return len(questions)
@@ -138,32 +159,29 @@ def accept_archive_drafts(
         raise
 
 
-def replace_archive_question(
-    db: Session, question_id: UUID, user_id: UUID, generated_question_id: UUID,
-) -> tuple[UUID, ArchiveDraft]:
+def replace_archive_questions(
+    db: Session, request_id: UUID, user_id: UUID, payload: EditedArchiveDraftSelection,
+) -> int:
     try:
-        question = get_question_by_id(db, question_id)
-        if question is None:
-            raise HTTPException(404, "Question not found.")
+        ids = payload.generated_question_ids
+        drafts = {draft.id: draft for draft in _load_selected_drafts(db, request_id, user_id, ids)}
+        target_ids = _revised_question_ids(find_latest_extension_job(db, request_id, user_id))
+        questions = {question.id: question for question in get_questions_by_request_id(db, request_id)}
 
-        drafts = _load_selected_drafts(db, question.request_id, user_id, [generated_question_id])
-        draft = drafts[0]
-        if draft.type != question.type:
-            raise HTTPException(422, "Draft type does not match the target question type.")
+        for selection in _selections(payload):
+            draft = drafts[selection.generated_question_id]
+            question = questions.get(target_ids.get(draft.id))
+            if question is None:
+                raise HTTPException(409, "The question to replace is no longer available.")
+            # ID und LV-Zuordnung der bestehenden Frage bleiben erhalten.
+            question.prompt_id = draft.prompt_id
+            for field, value in final_question_values(draft, selection).items():
+                setattr(question, field, value)
+            ensure_valid_question(question)
 
-        # ID, Typ, Schwierigkeit und LV-Zuordnung der bestehenden Frage bleiben erhalten.
-        question.prompt_id = draft.prompt_id
-        question.stem = draft.stem
-        question.choices = draft.choices
-        question.correct_index = draft.correct_index
-        question.correct_indices = draft.correct_indices
-        question.answer = draft.answer
-        question.rationale = draft.rationale
-        question.fact_check = draft.fact_check
-
-        _delete_selection(db, question.request_id, [draft.id])
+        replaced = _delete_selection(db, request_id, ids)
         db.commit()
-        return question.request_id, _to_draft_preview(question)
+        return replaced
     except Exception:
         db.rollback()
         raise

@@ -24,8 +24,8 @@ vi.mock('../../services/questionsApi', () => ({
   getArchiveDrafts: vi.fn(),
   acceptArchiveDrafts: vi.fn(),
   discardArchiveDrafts: vi.fn(),
-  regenerateArchiveQuestion: vi.fn(),
-  replaceArchiveQuestion: vi.fn(),
+  regenerateArchiveQuestions: vi.fn(),
+  replaceArchiveQuestions: vi.fn(),
 }));
 
 const COURSES: Course[] = [
@@ -100,6 +100,7 @@ function DetailView({ onReloadCollection }: { onReloadCollection: () => Promise<
       courses={COURSES}
       onSaveQuestionCourses={vi.fn().mockResolvedValue(undefined)}
       onSaveCollectionCourses={vi.fn()}
+      onSaveQuestion={vi.fn()}
       saveSuccess={false}
       isEditMode={false}
       editableQuestions={[]}
@@ -111,6 +112,7 @@ function DetailView({ onReloadCollection }: { onReloadCollection: () => Promise<
       onCancelEdit={vi.fn()}
       onSaveArchivedQuestions={vi.fn()}
       onReloadCollection={onReloadCollection}
+      onDeleteQuestions={vi.fn()}
       onRequestDelete={vi.fn()}
     />
   );
@@ -145,7 +147,6 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [],
-      target_question_id: null,
     });
   });
 
@@ -188,8 +189,8 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
       });
 
     vi.mocked(questionsApi.getArchiveDrafts)
-      .mockResolvedValueOnce({ request_id: 'req-1', drafts: [], target_question_id: null })
-      .mockResolvedValueOnce({ request_id: 'req-1', drafts: DRAFTS, target_question_id: null });
+      .mockResolvedValueOnce({ request_id: 'req-1', drafts: [] })
+      .mockResolvedValueOnce({ request_id: 'req-1', drafts: DRAFTS });
 
     renderDetailView();
 
@@ -235,7 +236,6 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: DRAFTS,
-      target_question_id: null,
     });
 
     renderDetailView();
@@ -268,7 +268,6 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: DRAFTS,
-      target_question_id: null,
     });
     vi.mocked(questionsApi.acceptArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
@@ -307,7 +306,6 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: DRAFTS,
-      target_question_id: null,
     });
     vi.mocked(questionsApi.discardArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
@@ -335,7 +333,6 @@ describe('DraftPreview & Erweiterungsjob-Fortschritt', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [DRAFTS[0], DRAFTS[1]],
-      target_question_id: null,
     });
 
     const firstRender = renderDetailView();
@@ -378,6 +375,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     choices: ['Neu A', 'Neu B'],
     correct_index: 1,
     duplicate_of: null,
+    target_question: EXISTING_QUESTIONS[0],
   };
 
   beforeEach(() => {
@@ -397,12 +395,11 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [],
-      target_question_id: null,
     });
   });
 
   it('startet über "Neu generieren" an der Fragenkarte einen Job und sperrt die Aktion währenddessen', async () => {
-    vi.mocked(questionsApi.regenerateArchiveQuestion).mockResolvedValue({
+    vi.mocked(questionsApi.regenerateArchiveQuestions).mockResolvedValue({
       job_id: 'regen-job-1',
       status: 'pending',
     });
@@ -420,19 +417,26 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     });
 
     renderDetailView();
-    const regenButtons = await screen.findAllByRole('button', { name: 'Neu generieren' });
+    const regenButtons = await screen.findAllByRole('button', { name: /^Frage \d neu generieren$/ });
     expect(regenButtons).toHaveLength(2);
     expect(regenButtons[0]).toBeEnabled();
 
     fireEvent.click(regenButtons[0]);
 
-    await waitFor(() => {
-      expect(questionsApi.regenerateArchiveQuestion).toHaveBeenCalledWith('existing-1');
+    const dialog = screen.getByRole('dialog', { name: 'Frage neu generieren' });
+    fireEvent.change(within(dialog).getByLabelText('Was hat nicht gepasst? (optional)'), {
+      target: { value: 'Zu leicht' },
     });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Neu generieren' }));
+
+    await waitFor(() => {
+      expect(questionsApi.regenerateArchiveQuestions).toHaveBeenCalledWith('req-1', ['existing-1'], 'Zu leicht');
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     // Während der Job aktiv ist, sind alle "Neu generieren"-Buttons gesperrt
     await waitFor(() => {
-      screen.getAllByRole('button', { name: 'Neu generieren' }).forEach((btn) => {
+      screen.getAllByRole('button', { name: /^Frage \d neu generieren$/ }).forEach((btn) => {
         expect(btn).toBeDisabled();
       });
     });
@@ -446,7 +450,6 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
 
     renderDetailView();
@@ -459,26 +462,25 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     expect(screen.getByDisplayValue('Alternative zu Frage 1')).toBeInTheDocument();
   });
 
-  it('ersetzt die bestehende Frage über "Ersetzen" und lädt die Sammlung neu', async () => {
+  it('ersetzt die bestehende Frage samt eigenen Änderungen und lädt die Sammlung neu', async () => {
     const onReload = vi.fn().mockResolvedValue(undefined);
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
-    vi.mocked(questionsApi.replaceArchiveQuestion).mockResolvedValue({
-      request_id: 'req-1',
-      question_id: 'existing-1',
-      question: { ...ALTERNATIVE, id: 'existing-1' },
-    });
+    vi.mocked(questionsApi.replaceArchiveQuestions).mockResolvedValue({ request_id: 'req-1', replaced_count: 1 });
 
     renderDetailView(onReload);
     await openComparison();
 
+    fireEvent.change(screen.getByDisplayValue('Alternative zu Frage 1'), { target: { value: 'Von Hand verbessert' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ersetzen' }));
 
     await waitFor(() => {
-      expect(questionsApi.replaceArchiveQuestion).toHaveBeenCalledWith('existing-1', 'alt-draft-1');
+      expect(questionsApi.replaceArchiveQuestions).toHaveBeenCalledWith('req-1', {
+        generated_question_ids: ['alt-draft-1'],
+        changes: [{ generated_question_id: 'alt-draft-1', stem: 'Von Hand verbessert' }],
+      });
     });
     expect(questionsApi.acceptArchiveDrafts).not.toHaveBeenCalled();
     await waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
@@ -489,7 +491,6 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
     vi.mocked(questionsApi.acceptArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
@@ -508,7 +509,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
         course_ids: ['course-1', 'course-2'],
       });
     });
-    expect(questionsApi.replaceArchiveQuestion).not.toHaveBeenCalled();
+    expect(questionsApi.replaceArchiveQuestions).not.toHaveBeenCalled();
     await waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
   });
 
@@ -517,7 +518,6 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
     vi.mocked(questionsApi.discardArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
@@ -532,7 +532,7 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     await waitFor(() => {
       expect(questionsApi.discardArchiveDrafts).toHaveBeenCalledWith('req-1', ['alt-draft-1']);
     });
-    expect(questionsApi.replaceArchiveQuestion).not.toHaveBeenCalled();
+    expect(questionsApi.replaceArchiveQuestions).not.toHaveBeenCalled();
     expect(questionsApi.acceptArchiveDrafts).not.toHaveBeenCalled();
     await waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
   });
@@ -541,7 +541,6 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
     renderDetailView();
     await openComparison();
@@ -557,9 +556,8 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
       request_id: 'req-1',
       drafts: [ALTERNATIVE],
-      target_question_id: 'existing-1',
     });
-    vi.mocked(questionsApi.replaceArchiveQuestion).mockRejectedValue(new Error('Speichern fehlgeschlagen'));
+    vi.mocked(questionsApi.replaceArchiveQuestions).mockRejectedValue(new Error('Speichern fehlgeschlagen'));
     renderDetailView();
     await openComparison();
 
@@ -567,5 +565,67 @@ describe('Einzelne Frage neu generieren & Vergleichsansicht', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen');
+  });
+
+  describe('mit mehreren Alternativen', () => {
+    const SECOND: ArchiveDraft = {
+      ...ALTERNATIVE, id: 'alt-draft-2', question: 'Alternative zu Frage 2', target_question: EXISTING_QUESTIONS[1],
+    };
+
+    beforeEach(() => {
+      vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
+        request_id: 'req-1', drafts: [ALTERNATIVE, SECOND], unrevised_count: 1,
+      });
+      vi.mocked(questionsApi.replaceArchiveQuestions).mockResolvedValue({ request_id: 'req-1', replaced_count: 1 });
+      vi.mocked(questionsApi.discardArchiveDrafts).mockResolvedValue({ request_id: 'req-1', discarded_count: 1 });
+    });
+
+    it('geht nach jeder Entscheidung zur nächsten und schließt nach der letzten', async () => {
+      renderDetailView();
+      await openComparison();
+      expect(screen.getByText('1 von 2')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ersetzen' }));
+      const dialog = screen.getByRole('dialog');
+      expect(await within(dialog).findByDisplayValue('Alternative zu Frage 2')).toBeInTheDocument();
+      expect(within(dialog).getByDisplayValue('Bestehende Frage 2')).toBeInTheDocument();
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Verwerfen' })).toBeEnabled());
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(questionsApi.discardArchiveDrafts).toHaveBeenCalledWith('req-1', ['alt-draft-2']);
+    });
+
+    it('blättert, ohne Änderungen zu verlieren', async () => {
+      renderDetailView();
+      await openComparison();
+      fireEvent.change(screen.getByDisplayValue('Alternative zu Frage 1'), { target: { value: 'Geändert' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Nächste Alternative' }));
+      expect(screen.getByDisplayValue('Alternative zu Frage 2')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Vorherige Alternative' }));
+
+      expect(screen.getByDisplayValue('Geändert')).toBeInTheDocument();
+    });
+
+    it('ersetzt erst nach Rückfrage alle auf einmal', async () => {
+      renderDetailView();
+      fireEvent.click(await screen.findByRole('button', { name: 'Alle ersetzen' }));
+      expect(questionsApi.replaceArchiveQuestions).not.toHaveBeenCalled();
+
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Alle ersetzen' }));
+
+      await waitFor(() => expect(questionsApi.replaceArchiveQuestions).toHaveBeenCalledWith('req-1', {
+        generated_question_ids: ['alt-draft-1', 'alt-draft-2'],
+        changes: [{ generated_question_id: 'alt-draft-1' }, { generated_question_id: 'alt-draft-2' }],
+      }));
+      await waitFor(() => expect(screen.queryByText(/Neue Alternativen zu/)).not.toBeInTheDocument());
+    });
+
+    it('nennt Fragen ohne brauchbare neue Fassung', async () => {
+      renderDetailView();
+
+      expect(await screen.findByText(/Zu 1 markierten Frage hat die KI keine/)).toBeInTheDocument();
+    });
   });
 });

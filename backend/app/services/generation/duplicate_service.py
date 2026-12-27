@@ -1,4 +1,3 @@
-import json
 import logging
 import math
 import random
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session
 from ...config import settings
 from ...core.exceptions import AppError, ContentValidationError, LLMJSONError
 from ...models.generate_models import GenerateRequest
-from ..json_utils import safe_parse_json
+from ..json_utils import parse_json_array, to_json_lines
 from ..llm_provider import LLMProvider
 from ..validators.duplicate_validator import validate_replacement
 from .choice_shuffler import shuffle_choices
@@ -37,25 +36,14 @@ def _correct_answer(question: dict) -> str | list[str]:
     return question["choices"][question["correct_index"]]
 
 
-def _json_lines(items: list[dict]) -> str:
-    return "\n".join(json.dumps(item, ensure_ascii=False) for item in items)
-
-
 def _normalize(knowledge: str) -> str:
     return " ".join(knowledge.split()).casefold()
-
-
-def _parse_array(llm_response: str) -> list:
-    data = safe_parse_json(llm_response)
-    if not isinstance(data, list):
-        raise ContentValidationError("Response must be a JSON array")
-    return data
 
 
 def _parse_notes(llm_response: str) -> dict[int, dict]:
     notes = {
         item["number"]: item
-        for item in _parse_array(llm_response)
+        for item in parse_json_array(llm_response)
         if isinstance(item, dict)
         and type(item.get("number")) is int
         and isinstance(item.get("knowledge"), str)
@@ -90,7 +78,7 @@ def _parse_replacements(
     known = {_normalize(knowledge) for knowledge in covered}
     replacements = {}
     new_knowledge = []
-    items = _parse_array(llm_response)
+    items = parse_json_array(llm_response)
     for item in items:
         try:
             validate_replacement(item, originals)
@@ -130,7 +118,7 @@ async def _find_duplicates(run: Callable, topic: str, questions: list[dict]) -> 
     # Jeder Batch hat dieselbe Abfolge von Fragetypen. Ungemischt paart die KI die Fragen
     # nach ihrer Position (11 mit 1, 12 mit 2, ...) statt nach ihrem Inhalt.
     questions = random.sample(questions, len(questions))
-    lines = _json_lines([
+    lines = to_json_lines([
         {
             "number": number,
             "type": question["type"],
@@ -152,7 +140,7 @@ async def _replace(
         "language": req.language.value,
         # Sortiert, weil die KI sonst die zuletzt ergänzten Einträge der Reihe nach übernimmt.
         "covered_knowledge": "\n".join(f"- {knowledge}" for knowledge in sorted(covered)),
-        "questions_raw": _json_lines([
+        "questions_raw": to_json_lines([
             {"number": number, "type": question["type"], "difficulty": question["difficulty"]}
             for number, question in enumerate(originals, start=1)
         ]),

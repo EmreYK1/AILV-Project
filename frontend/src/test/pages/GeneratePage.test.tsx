@@ -7,6 +7,7 @@ import { GeneratePage } from '../../pages/questions/GeneratePage';
 import { listCourses } from '../../services/coursesApi';
 import { getGenerationModels } from '../../services/generationModelsApi';
 import { exportEditedQuestions, exportJobAsPdf } from '../../services/exportApi';
+import { finalizeQuestions } from '../../services/questionsApi';
 import { getJobStatus } from '../../services/jobsApi';
 import type { JobStatusResponse } from '../../types/jobs';
 
@@ -14,6 +15,7 @@ vi.mock('../../services/coursesApi');
 vi.mock('../../services/generationModelsApi');
 vi.mock('../../services/jobsApi');
 vi.mock('../../services/exportApi');
+vi.mock('../../services/questionsApi');
 
 const RUNNING_JOB: JobStatusResponse = {
   job_id: 'job-1',
@@ -89,6 +91,50 @@ describe('GeneratePage', () => {
     expect(exportEditedQuestions).toHaveBeenCalledWith('job-1', 'pdf', [
       expect.objectContaining({ id: 'q1', question: 'Wofür steht SQL?' }),
     ]);
+  });
+
+  describe('mit mehreren Fragen', () => {
+    beforeEach(() => {
+      const questions = ['q1', 'q2', 'q3'].map((id) => ({
+        id, type: 'SHORT_ANSWER', difficulty: 'easy', question: `Text ${id}`, answer: 'A',
+      }));
+      vi.mocked(getJobStatus).mockResolvedValue({
+        ...RUNNING_JOB, status: 'completed', progress: 100, result_data: { request_id: 'request-1', questions },
+      });
+      vi.mocked(finalizeQuestions).mockResolvedValue({
+        success: true, request_id: 'request-1', finalized_count: 1, message: '',
+      });
+    });
+
+    function confirmDeletion(): void {
+      fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    }
+
+    it('speichert gelöschte Fragen nicht mit', async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Frage 1 löschen' }));
+      confirmDeletion();
+      expect(screen.queryByDisplayValue('Text q1')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Frage 2 markieren' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Markierte löschen' }));
+      confirmDeletion();
+      fireEvent.click(screen.getByRole('button', { name: 'Fragen speichern' }));
+
+      await waitFor(() => expect(finalizeQuestions).toHaveBeenCalledWith(
+        expect.objectContaining({ questions: [{ generated_question_id: 'q2' }] }),
+      ));
+    });
+
+    it('verwirft das Ergebnis, wenn keine Frage übrig bleibt', async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Alle markieren' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Markierte löschen' }));
+      expect(screen.getByText(/Das ganze Ergebnis wird verworfen/)).toBeInTheDocument();
+      confirmDeletion();
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
   });
 
   it('zeigt einen Fehler während der Generierung ohne Speichern und vergisst ihn beim Schließen', async () => {

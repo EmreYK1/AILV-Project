@@ -236,6 +236,10 @@ Nachträglich ändern lassen sich die Zuordnungen über `PUT /api/archive/questi
 | `GET`    | `/api/archive/topics` | Eigene finalisierte Themen (optional `?q=Suchbegriff`, `?course_id=...`, `?unassigned=true`) |
 | `GET`    | `/api/archive/{request_id}/questions` | Alle Fragen eines Themas (optional `?course_id=...`, `?unassigned=true`) |
 | `PUT`    | `/api/archive/{request_id}/questions` | Fragen eines Themas aktualisieren |
+| `POST`   | `/api/archive/{request_id}/questions/delete` | Fragen löschen: `{question_ids}`. Mit der letzten Frage wird auch das Thema gelöscht (`collection_deleted`). `409` bei laufender Nachgenerierung |
+| `POST`   | `/api/archive/{request_id}/questions/regenerate` | Bis zu 300 Fragen neu generieren: `{question_ids, instruction?}`. `instruction` (höchstens 2000 Zeichen) sagt der KI, was nicht gepasst hat. Antwort `202` mit `job_id`; offene Entwürfe werden verworfen |
+| `GET`    | `/api/archive/{request_id}/drafts` | Offene Entwürfe. `target_question` nennt die bisherige Frage, `unrevised_count` die Fragen ohne brauchbare neue Fassung |
+| `POST`   | `/api/archive/{request_id}/drafts/replace` | Bisherige Fragen durch ihre neuen Fassungen ersetzen: `{generated_question_ids, changes?}`. Frage-ID und LV-Zuordnung bleiben |
 | `DELETE` | `/api/archive/{request_id}` | Themen-Eintrag löschen |
 | `PUT` / `PATCH` | `/api/archive/questions/{question_id}/courses` | Vollständige LV-Zuordnung einer Frage setzen oder entfernen |
 | `PUT` | `/api/archive/{request_id}/courses` | LVs bei allen Fragen eines Themas ergänzen oder entfernen |

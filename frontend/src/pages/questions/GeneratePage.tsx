@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { GenerateForm, QuestionsList, QuestionsStats } from '../../components/generate';
-import { ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, ExportDropdownButton } from '../../components/shared';
+import React, { useCallback, useEffect, useState } from 'react';
+import { GenerateForm, QuestionSelectionBar, QuestionsList, QuestionsStats } from '../../components/generate';
+import { ConfirmDialog, ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, ExportDropdownButton } from '../../components/shared';
 import { useQuestionWorkflow } from '../../hooks/questions/useQuestionWorkflow';
 import { useGenerateForm } from '../../hooks/questions/useGenerateForm';
+import { useQuestionSelection } from '../../hooks/questions/useQuestionSelection';
 import { useJobContext } from '../../context/JobContext';
 import { getJobPart } from '../../utils/jobProgress';
 import { getPromptPreview, toQuestionsPromptPreviewRequest } from '../../services/promptsApi';
@@ -23,6 +24,7 @@ export const GeneratePage: React.FC = () => {
     handleFormSubmit,
     dismissResults,
     handleQuestionChange,
+    handleDeleteQuestions,
     handleFinalizeQuestions,
     cancelGeneration,
   } = useQuestionWorkflow();
@@ -49,6 +51,10 @@ export const GeneratePage: React.FC = () => {
   const [previewPrompts, setPreviewPrompts] = useState<RenderedPrompt[] | null>(null);
   const [promptPreviewLoading, setPromptPreviewLoading] = useState(false);
   const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
+
+  const { selectedIds, toggleQuestion, toggleAll } = useQuestionSelection(questions);
+  const [idsToDelete, setIdsToDelete] = useState<string[]>([]);
+  const deleteSingle = useCallback((questionId: string) => setIdsToDelete([questionId]), []);
 
   const hasQuestions = questions.length > 0;
   const hasUnsavedChanges = questions !== originalQuestions;
@@ -103,6 +109,11 @@ export const GeneratePage: React.FC = () => {
     if (jobStatus === 'failed') {
       dismissResults();
     }
+  }
+
+  function confirmDeleteQuestions(): void {
+    handleDeleteQuestions(idsToDelete);
+    setIdsToDelete([]);
   }
 
   function handlePromptModalClose(): void {
@@ -200,9 +211,22 @@ export const GeneratePage: React.FC = () => {
 
             <QuestionsStats questions={questions} />
 
+            {hasQuestions && (
+              <QuestionSelectionBar
+                selectedCount={selectedIds.length}
+                totalCount={questions.length}
+                onToggleAll={toggleAll}
+                onDelete={() => setIdsToDelete(selectedIds)}
+                isDisabled={isLoading || Boolean(successMessage)}
+              />
+            )}
+
             <QuestionsList
               questions={questions}
               onQuestionChange={handleQuestionChange}
+              onDeleteQuestion={isLoading || successMessage ? undefined : deleteSingle}
+              selectedIds={selectedIds}
+              onToggleQuestion={toggleQuestion}
             />
 
             <div className="questions-modal-actions">
@@ -243,6 +267,18 @@ export const GeneratePage: React.FC = () => {
           </>
         )}
       </Modal>
+      <ConfirmDialog
+        isOpen={idsToDelete.length > 0}
+        title={idsToDelete.length === 1 ? 'Frage löschen' : 'Fragen löschen'}
+        description={
+          idsToDelete.length === questions.length
+            ? 'Damit bleibt keine Frage übrig. Das ganze Ergebnis wird verworfen.'
+            : `${idsToDelete.length === 1 ? 'Diese Frage wird' : `${idsToDelete.length} Fragen werden`} entfernt und nicht mitgespeichert.`
+        }
+        confirmLabel="Löschen"
+        onConfirm={confirmDeleteQuestions}
+        onCancel={() => setIdsToDelete([])}
+      />
     </div>
   );
 };

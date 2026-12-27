@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ...models.finalization_models import FinalizeQuestionsRequest, FinalQuestion
-from ...models.generate_models import manual_edit_fact_check
+from ...models.generate_models import FACT_CHECK_CONTENT_FIELDS, manual_edit_fact_check
 from ...models.sql_models import GeneratedQuestion, Question
 from ...persistence import course_repo
 from ...persistence.question_repo import (
@@ -25,13 +25,27 @@ QUESTION_FIELDS = (
 )
 
 
-def _ensure_valid(question: Question) -> None:
+def ensure_valid_question(question: Question) -> None:
     try:
         validate_question(
             {field: getattr(question, field) for field in QUESTION_FIELDS}, label="Question",
         )
     except ContentValidationError as e:
         raise HTTPException(422, {"message": e.detail, "code": "question_invalid"}) from e
+
+
+def final_question_values(generated: GeneratedQuestion, change: FinalQuestion) -> dict:
+    """Inhalt des Entwurfs samt den Änderungen des Nutzers."""
+    values = {}
+    for field in QUESTION_FIELDS:
+        changed_value = getattr(change, field)
+        values[field] = changed_value if changed_value is not None else getattr(generated, field)
+
+    fact_check = getattr(generated, "fact_check", None)
+    if fact_check is not None:
+        content_changed = any(values[field] != getattr(generated, field) for field in FACT_CHECK_CONTENT_FIELDS)
+        fact_check = manual_edit_fact_check() if content_changed else copy.deepcopy(fact_check)
+    return {**values, "fact_check": fact_check}
 
 
 def persist_final_questions(
@@ -58,48 +72,12 @@ def persist_final_questions(
         if not gq:
             raise HTTPException(422, "A selected question does not belong to this request.")
 
-        new_stem = q.stem if q.stem is not None else gq.stem
-        new_choices = q.choices if q.choices is not None else gq.choices
-        new_correct_index = q.correct_index if q.correct_index is not None else gq.correct_index
-        new_correct_indices = q.correct_indices if q.correct_indices is not None else gq.correct_indices
-        new_answer = q.answer if q.answer is not None else gq.answer
-        new_rationale = q.rationale if q.rationale is not None else gq.rationale
-
-        existing_fact_check = getattr(gq, "fact_check", None)
-        if existing_fact_check is None:
-            final_fact_check = None
-        else:
-            content_changed = any(
-                new_val != getattr(gq, field)
-                for field, new_val in (
-                    ("stem", new_stem),
-                    ("choices", new_choices),
-                    ("correct_index", new_correct_index),
-                    ("correct_indices", new_correct_indices),
-                    ("answer", new_answer),
-                    ("rationale", new_rationale),
-                )
-            )
-            final_fact_check = (
-                manual_edit_fact_check()
-                if content_changed
-                else copy.deepcopy(existing_fact_check)
-            )
-
         question = Question(
             request_id=gq.request_id,
             prompt_id=gq.prompt_id,
-            type=q.type if q.type is not None else gq.type,
-            difficulty=q.difficulty if q.difficulty is not None else gq.difficulty,
-            stem=new_stem,
-            choices=new_choices,
-            correct_index=new_correct_index,
-            correct_indices=new_correct_indices,
-            answer=new_answer,
-            rationale=new_rationale,
-            fact_check=final_fact_check,
+            **final_question_values(gq, q),
         )
-        _ensure_valid(question)
+        ensure_valid_question(question)
         add_final_question(db, question)
         new_questions.append(question)
 

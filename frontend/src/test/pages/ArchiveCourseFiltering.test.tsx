@@ -406,7 +406,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
     await renderWithFilter(buttons, cards);
 
     fireEvent.click(topicCards()[0]);
-    fireEvent.click(await screen.findByRole('button', { name: /Bearbeiten/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
 
     expect(await screen.findByText(/erfolgreich aktualisiert/i)).toBeInTheDocument();
@@ -422,7 +422,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       target: { value: 'Rang' },
     });
     fireEvent.click(await screen.findByRole('button', { name: /Thema Lineare Algebra öffnen/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Bearbeiten/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
     expect(screen.queryByDisplayValue('Was ist ein Eigenwert?')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue('Was ist der Rang einer Matrix?'), {

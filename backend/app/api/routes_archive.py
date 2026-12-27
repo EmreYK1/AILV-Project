@@ -14,6 +14,8 @@ from ..models.archive_models import (
     ArchiveQuestionsResponse,
     UpdateArchiveQuestionsRequest,
     ArchiveDeleteResponse,
+    ArchiveQuestionSelection,
+    DeleteArchiveQuestionsResponse,
 )
 from ..models.course_models import (
     CollectionCoursesRequest,
@@ -22,7 +24,7 @@ from ..models.course_models import (
     QuestionCoursesAssignmentResponse,
 )
 from ..services import course_service
-from ..services.archive.archive_delete_service import delete_archive_entry
+from ..services.archive.archive_delete_service import delete_archive_entry, delete_archive_questions
 from ..services.archive.archive_read_service import (
     get_all_finalized_topics,
     get_questions_for_request,
@@ -143,6 +145,16 @@ def update_archive_questions_endpoint(
     except Exception:
         logger.exception("Updating archive questions of request %s failed", request_id)
         raise HTTPException(status_code=500, detail="Failed to update archive questions")
+
+@router.post("/archive/{request_id}/questions/delete", response_model=DeleteArchiveQuestionsResponse)
+def delete_archive_questions_endpoint(
+    request_id: UUID,
+    payload: ArchiveQuestionSelection,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DeleteArchiveQuestionsResponse:
+    return delete_archive_questions(db, request_id, current_user.id, payload.question_ids)
+
 
 @router.delete("/archive/{request_id}", response_model=ArchiveDeleteResponse)
 def delete_archive_entry_endpoint(

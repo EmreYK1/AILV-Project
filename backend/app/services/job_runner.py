@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from functools import partial
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -20,10 +21,13 @@ from ..persistence.job_lock import with_job_lock
 from ..persistence.job_repository import get_job, lock_collection_for_extension_job, update_job
 from ..persistence.question_repo import delete_generated_questions_by_request
 from ..persistence.slides_draft_repo import delete_generated_slides_by_request
+from ..models.archive_models import RegenerateQuestionsRequest
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
 from .archive.draft_service import fail_extension_job
-from .batch_runner import BatchFailedError, JobCancelledError, run_question_batches, run_slide_batches
+from .batch_runner import (
+    BatchFailedError, JobCancelledError, run_question_batches, run_question_revision, run_slide_batches,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +102,11 @@ async def run_questions_job(
             {"existing_request_id": existing_request_id, "before_write": ensure_job_can_write}
             if existing_request_id is not None else {}
         )
+        if "revision" in request_data:
+            question_batch_runner = partial(
+                run_question_revision,
+                revision=RegenerateQuestionsRequest.model_validate(request_data["revision"]),
+            )
         accumulated_questions, shared_request_id = await question_batch_runner(
             job_id=job_id,
             req=req,

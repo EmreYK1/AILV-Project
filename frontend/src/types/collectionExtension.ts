@@ -7,6 +7,7 @@ import type { GeneratedQuestion } from './generatedQuestion';
 
 export const EXTENSION_COUNT_MIN = 1;
 export const EXTENSION_COUNT_MAX = MAX_QUESTION_COUNT;
+export const INSTRUCTION_MAX_LENGTH = 2000;
 
 export interface CollectionExtensionParameters {
   request_id: string;
@@ -27,17 +28,26 @@ export interface DuplicateOf {
 
 export interface ArchiveDraft extends GeneratedQuestion {
   duplicate_of?: DuplicateOf | null;
+  target_question?: GeneratedQuestion | null; // gesetzt, wenn der Entwurf eine neue Fassung dieser Frage ist
+}
+
+export interface Alternative {
+  draft: ArchiveDraft;
+  question: GeneratedQuestion;
 }
 
 export interface ArchiveDraftsResponse {
   request_id: string;
   drafts: ArchiveDraft[];
-  target_question_id?: string | null;
+  unrevised_count?: number; // markierte Fragen ohne brauchbare neue Fassung
 }
 
-export interface AcceptArchiveDraftsRequest {
+export interface ReplaceArchiveQuestionsRequest {
   generated_question_ids: string[];
   changes?: FinalQuestion[];
+}
+
+export interface AcceptArchiveDraftsRequest extends ReplaceArchiveQuestionsRequest {
   course_ids?: string[];
 }
 
@@ -51,10 +61,7 @@ export interface DiscardArchiveDraftsResponse {
   discarded_count: number;
 }
 
-export interface ReplaceArchiveQuestionResponse {
+export interface ReplaceArchiveQuestionsResponse {
   request_id: string;
-  question_id: string;
-  question: GeneratedQuestion;
+  replaced_count: number;
 }
-
-

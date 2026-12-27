@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Sequence
+from typing import Mapping, Sequence
 from uuid import UUID
 import unicodedata
 
@@ -78,22 +78,22 @@ def annotate_drafts(
     drafts: Sequence[TextCandidate],
     *,
     existing: Sequence[TextCandidate] = (),
-    original_id: UUID | None = None,
+    original_ids: Mapping[UUID, UUID] | None = None,
 ) -> dict[UUID, DuplicateOf | None]:
     """Setzt duplicate_of je Entwurf; leere Texte bleiben unmarkiert."""
-    original = next((q for q in existing if q.id == original_id), None) if original_id else None
-    # Zielfrage nicht als existing werten, sobald sie als original gilt.
-    other_existing = [q for q in existing if original_id is None or q.id != original_id]
-
+    original_ids = original_ids or {}
+    existing_by_id = {question.id: question for question in existing}
     ordered = sorted(drafts, key=_sort_key)
     result: dict[UUID, DuplicateOf | None] = {draft.id: None for draft in ordered}
     seen: list[TextCandidate] = []
 
     for draft in ordered:
+        original_id = original_ids.get(draft.id)
         result[draft.id] = find_duplicate_of(
             draft,
-            original=original,
-            existing=other_existing,
+            original=existing_by_id.get(original_id),
+            # Zielfrage nicht als existing werten, sobald sie als original gilt.
+            existing=[question for question in existing if question.id != original_id],
             earlier_drafts=seen,
         )
         seen.append(draft)

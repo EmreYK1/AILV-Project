@@ -175,6 +175,7 @@ WHERE t.used = FALSE AND t.expires_at > NOW();
 | 008 | `008_shuffled_choices.up.sql` / `.down.sql` | Prompt-Vorlage `CONTENT` (de, en): Antworten nicht über ihre Position nennen, weil sie gemischt werden |
 | 009 | `009_deduplicate_template.up.sql` / `.down.sql` | Prompt-Vorlage `DEDUPLICATE` (de, en): doppelte Fragen am Ende ersetzen |
 | 010 | `010_replace_duplicates_template.up.sql` / `.down.sql` | Prompt-Vorlagen für große Aufträge (de, en): `REPLACE_DUPLICATES` neu, `DEDUPLICATE` sucht nur noch, `SKELETON` nennt die Anzahl je Schwierigkeit (setzt 009 voraus) |
+| 011 | `011_revise_template.up.sql` / `.down.sql` | Prompt-Vorlage `REVISE` (de, en): ausgewählte Archivfragen neu generieren |
 
 ### Ablauf (UP)
 

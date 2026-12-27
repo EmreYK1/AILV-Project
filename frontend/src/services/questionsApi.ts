@@ -11,6 +11,7 @@ import type {
   ArchiveTopicsResponse,
   ArchiveQuestionsResponse,
   ArchiveDeleteResponse,
+  DeleteArchiveQuestionsResponse,
 } from '../types/api';
 
 import type { JobCreateResponse } from '../types/jobs';
@@ -20,7 +21,8 @@ import type {
   ArchiveDraftsResponse,
   CollectionExtensionParameters,
   DiscardArchiveDraftsResponse,
-  ReplaceArchiveQuestionResponse,
+  ReplaceArchiveQuestionsRequest,
+  ReplaceArchiveQuestionsResponse,
 } from '../types/collectionExtension';
 
 import { toNumber } from '../utils/numberUtils';
@@ -143,27 +145,33 @@ export async function discardArchiveDrafts(
   );
 }
 
-// Startet die Neugenerierung einer einzelnen archivierten Frage (HTTP 202).
-export async function regenerateArchiveQuestion(
-  questionId: string,
+// Startet die Neugenerierung ausgewählter archivierter Fragen (HTTP 202).
+export async function regenerateArchiveQuestions(
+  requestId: string,
+  questionIds: string[],
+  instruction: string,
 ): Promise<JobCreateResponse> {
   return apiCall<JobCreateResponse>(
-    `${API_BASE_URL}/api/archive/questions/${encodeURIComponent(questionId)}/regenerate`,
-    { method: 'POST' },
-  );
-}
-
-// Ersetzt eine archivierte Frage durch den ausgewählten Entwurf.
-export async function replaceArchiveQuestion(
-  questionId: string,
-  generatedQuestionId: string,
-): Promise<ReplaceArchiveQuestionResponse> {
-  return apiCall<ReplaceArchiveQuestionResponse>(
-    `${API_BASE_URL}/api/archive/questions/${encodeURIComponent(questionId)}/replace`,
+    `${API_BASE_URL}/api/archive/${encodeURIComponent(requestId)}/questions/regenerate`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ generated_question_id: generatedQuestionId }),
+      body: JSON.stringify({ question_ids: questionIds, instruction }),
+    },
+  );
+}
+
+// Ersetzt archivierte Fragen durch ihre neuen Fassungen samt den Änderungen daran.
+export async function replaceArchiveQuestions(
+  requestId: string,
+  payload: ReplaceArchiveQuestionsRequest,
+): Promise<ReplaceArchiveQuestionsResponse> {
+  return apiCall<ReplaceArchiveQuestionsResponse>(
+    `${API_BASE_URL}/api/archive/${encodeURIComponent(requestId)}/drafts/replace`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     },
   );
 }
@@ -258,6 +266,21 @@ export async function updateArchiveQuestions(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
+    },
+  );
+}
+
+// Löscht einzelne Fragen; mit der letzten Frage verschwindet auch die Sammlung.
+export async function deleteArchiveQuestions(
+  requestId: string,
+  questionIds: string[],
+): Promise<DeleteArchiveQuestionsResponse> {
+  return apiCall<DeleteArchiveQuestionsResponse>(
+    `${API_BASE_URL}/api/archive/${encodeURIComponent(requestId)}/questions/delete`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question_ids: questionIds }),
     },
   );
 }

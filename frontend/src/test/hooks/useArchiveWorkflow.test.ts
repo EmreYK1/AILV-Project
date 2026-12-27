@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useArchiveWorkflow } from '../../hooks/questions/useArchiveWorkflow';
 import * as questionsApi from '../../services/questionsApi';
+import { NOTICE_DISPLAY_TIME } from '../../constants/appConstants';
 import { ApiError } from '../../error-handling/AppErrors';
 
 vi.mock('../../services/questionsApi', () => ({
@@ -154,6 +155,24 @@ describe('useArchiveWorkflow Hook', () => {
     expect(result.current.isEditMode).toBe(false);
     expect(result.current.saveSuccess).toBe(true);
     expect(result.current.archivedQuestions).toEqual([updatedQuestion]);
+  });
+
+  it('blendet die Erfolgsmeldung nach kurzer Zeit wieder aus', async () => {
+    const collection = { request_id: 'req-1', topic: 'Datenbanken', language: 'de', questions: [mockQuestion] };
+    vi.mocked(questionsApi.getArchiveQuestions).mockResolvedValue(collection);
+    vi.mocked(questionsApi.updateArchiveQuestions).mockResolvedValue(collection);
+    const { result } = renderHook(() => useArchiveWorkflow([], 'req-1'));
+    await waitFor(() => expect(result.current.archivedQuestions).toHaveLength(1));
+
+    vi.useFakeTimers();
+    try {
+      await act(() => result.current.handleSaveQuestion(mockQuestion));
+      expect(result.current.saveSuccess).toBe(true);
+      act(() => { vi.advanceTimersByTime(NOTICE_DISPLAY_TIME); });
+      expect(result.current.saveSuccess).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('setzt saveError bei Validierungsfehlern vom Backend', async () => {

@@ -148,7 +148,7 @@ describe('ArchivePage UI States', () => {
     workflowState.archivedQuestions = [mockQuestion];
     render(<ArchivePage />, { wrapper: DataRouter });
 
-    fireEvent.click(screen.getByRole('button', { name: /Bearbeiten/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
     expect(workflowState.handleStartEdit).toHaveBeenCalled();
   });
 

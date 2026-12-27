@@ -39,16 +39,10 @@ def build_collection_request(
     count: int,
     *,
     questions: Iterable[Question] = (),
-    fixed_type: str | None = None,
-    fixed_difficulty: str | None = None,
 ) -> GenerateRequest:
     """Baut einen validierten Request aus der Sammlung und ihren finalen Fragen."""
-    types = [fixed_type] if fixed_type is not None else collection.types
-    distribution = (
-        {fixed_difficulty: 100}
-        if fixed_difficulty is not None
-        else collection.difficulty_distribution
-    )
+    types = collection.types
+    distribution = collection.difficulty_distribution
 
     if not types or not distribution:
         derived_types: dict[str, None] = {}

@@ -166,6 +166,13 @@
   gap: 0.625rem;
 }
 
+/* Auch sichtbar, wenn weiter unten in der Liste gespeichert wird */
+.archive-notice {
+  position: sticky;
+  top: var(--spacing-sm);
+  z-index: 21;
+}
+
 /* Beim Bearbeiten bleibt Speichern auch in langen Sammlungen erreichbar */
 .archive-action-bar--edit {
   position: sticky;
@@ -333,6 +340,15 @@
   padding: 0.25rem 0.75rem;
 }
 
+.question-card-footer .secondary-button.archive-question-courses-edit {
+  border-color: transparent;
+  background: transparent;
+}
+
+.question-card-footer .secondary-button.archive-question-courses-edit:hover {
+  background: var(--color-bg-secondary);
+}
+
 .archive-question-courses-editor {
   display: flex;
   flex-direction: column;
@@ -453,6 +469,15 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.alternative-comparison-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
 .alternative-comparison {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -466,7 +491,9 @@
 }
 
 @media (max-width: 1023px) {
-  .archive-action-bar--edit {
+  .archive-notice,
+  .archive-action-bar--edit,
+  .page > .question-selection-bar--active {
     top: calc(var(--header-height) + var(--spacing-sm));
   }
 }

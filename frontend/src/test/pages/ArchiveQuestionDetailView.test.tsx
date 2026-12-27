@@ -72,6 +72,7 @@ const renderDetail = (
     courses={COURSES}
     onSaveQuestionCourses={onSaveQuestionCourses}
     onSaveCollectionCourses={vi.fn()}
+    onSaveQuestion={vi.fn()}
     saveSuccess={false}
     isEditMode={isEditMode}
     editableQuestions={isEditMode ? [question] : []}
@@ -82,6 +83,7 @@ const renderDetail = (
     onArchivedQuestionChange={vi.fn()}
     onCancelEdit={vi.fn()}
     onSaveArchivedQuestions={vi.fn()}
+    onDeleteQuestions={vi.fn()}
     onRequestDelete={vi.fn()}
   />
   </JobContextProvider>

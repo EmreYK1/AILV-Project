@@ -9,6 +9,7 @@ from sqlalchemy.orm import Query
 
 from app.api import routes_archive_extend as routes
 from app.db import get_db
+from app.models.archive_models import RegenerateQuestionsRequest
 from app.models.job_models import JOB_TYPE_EXTEND_QUESTIONS
 from app.models.sql_models import Job
 from app.persistence.job_repository import EXTENSION_JOB_TIMEOUT, find_active_extension_job
@@ -160,28 +161,27 @@ def test_overlapping_requests_get_separate_sessions():
         first.close()
 
 
-def test_regenerate_starts_single_question_job_with_fixed_type_difficulty_and_target(
-    start_dependencies, monkeypatch,
-):
+def test_regenerate_starts_revision_job_for_the_selected_questions(start_dependencies, monkeypatch):
     db, user, _, find_job, create_job = start_dependencies
-    collection_id, question_id = uuid4(), uuid4()
-    question = SimpleNamespace(
-        id=question_id, request_id=collection_id, type="MCQ", difficulty="hard",
+    collection_id = uuid4()
+    questions = [SimpleNamespace(id=uuid4()) for _ in range(3)]
+    monkeypatch.setattr(routes, "get_questions_by_request_id", Mock(return_value=questions))
+    payload = RegenerateQuestionsRequest(
+        question_ids=[questions[0].id, questions[2].id], instruction=" Zu leicht ",
     )
-    monkeypatch.setattr(routes, "get_question_by_id", Mock(return_value=question))
     tasks = BackgroundTasks()
 
-    result = routes.regenerate_question(question_id, tasks, db, user)
+    result = routes.regenerate_questions(collection_id, payload, tasks, db, user)
 
     find_job.assert_called_once_with(db, collection_id, user.id, include_expired=True)
     routes.delete_generated_questions_by_request.assert_called_once_with(db, collection_id)
     request_data = create_job.call_args.args[3]
     assert create_job.call_args.args[2] == JOB_TYPE_EXTEND_QUESTIONS
     assert request_data["existing_request_id"] == str(collection_id)
-    assert request_data["target_question_id"] == str(question_id)
-    assert request_data["generation_request"]["count"] == 1
-    assert request_data["generation_request"]["types"] == ["MCQ"]
-    assert request_data["generation_request"]["difficulty_distribution"] == {"hard": 100}
+    assert request_data["generation_request"]["count"] == 2
+    assert request_data["revision"] == {
+        "question_ids": [str(questions[0].id), str(questions[2].id)], "instruction": "Zu leicht",
+    }
     assert result.job_id == create_job.return_value.id
     assert tasks.tasks[0].func is routes.run_questions_job
     assert tasks.tasks[0].args == (result.job_id, request_data, user.id)
@@ -189,24 +189,21 @@ def test_regenerate_starts_single_question_job_with_fixed_type_difficulty_and_ta
 
 @pytest.mark.parametrize("scenario, expected_status", [
     ("missing_question", 404),
-    ("foreign_question", 403),
+    ("foreign_collection", 403),
 ])
-def test_regenerate_rejects_unknown_and_foreign_questions(
-    start_dependencies, monkeypatch, scenario, expected_status,
+def test_regenerate_rejects_unknown_questions_and_foreign_collections(
+    start_dependencies, scenario, expected_status,
 ):
-    db, user, locked_query, find_job, create_job = start_dependencies
-    if scenario == "missing_question":
-        monkeypatch.setattr(routes, "get_question_by_id", Mock(return_value=None))
-    else:
-        question = SimpleNamespace(
-            id=uuid4(), request_id=uuid4(), type="SCQ", difficulty="easy",
-        )
-        monkeypatch.setattr(routes, "get_question_by_id", Mock(return_value=question))
+    db, user, locked_query, _, create_job = start_dependencies
+    if scenario == "foreign_collection":
         locked_query.first.return_value.user_id = uuid4()
 
     with pytest.raises(HTTPException) as error:
-        routes.regenerate_question(uuid4(), BackgroundTasks(), db, user)
+        routes.regenerate_questions(
+            uuid4(), RegenerateQuestionsRequest(question_ids=[uuid4()]), BackgroundTasks(), db, user,
+        )
 
     assert error.value.status_code == expected_status
-    find_job.assert_not_called()
+    routes.delete_generated_questions_by_request.assert_not_called()
     create_job.assert_not_called()
+    db.rollback.assert_called_once()

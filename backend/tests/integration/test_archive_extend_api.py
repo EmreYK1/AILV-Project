@@ -82,6 +82,7 @@ def test_regenerate_blocks_fresh_jobs_but_ignores_stale_jobs(
     collection = finalized_archive_factory(test_user)
     request_id = collection["request_id"]
     question_id = collection["question_ids"][0]
+    path = f"/api/archive/{request_id}/questions/regenerate"
     headers = auth_headers(test_user)
     existing = Job(
         user_id=test_user.id, job_type=JOB_TYPE_EXTEND_QUESTIONS, status=status,
@@ -92,18 +93,18 @@ def test_regenerate_blocks_fresh_jobs_but_ignores_stale_jobs(
     existing_id = existing.id
     db_session.commit()
 
-    blocked = client.post(f"/api/archive/questions/{question_id}/regenerate", headers=headers)
+    blocked = client.post(path, headers=headers, json={"question_ids": [str(question_id)]})
     assert blocked.status_code == 409
     assert blocked.json()["detail"]["job_id"] == str(existing_id)
     runner.assert_not_awaited()
 
     existing.updated_at = datetime.now(timezone.utc) - timedelta(minutes=16)
     db_session.flush()
-    accepted = client.post(f"/api/archive/questions/{question_id}/regenerate", headers=headers)
+    accepted = client.post(path, headers=headers, json={"question_ids": [str(question_id)]})
     assert accepted.status_code == 202, accepted.text
     job = db_session.get(Job, UUID(accepted.json()["job_id"]))
     assert job.id != existing_id
-    assert job.request_data["target_question_id"] == str(question_id)
+    assert job.request_data["revision"]["question_ids"] == [str(question_id)]
     runner.assert_awaited_once()
 
 
@@ -143,12 +144,19 @@ def test_other_user_cannot_access_or_modify_collection_drafts_or_questions(
         json={"generated_question_ids": [str(draft_id)]},
     ).status_code == 403
     assert client.post(
-        f"/api/archive/questions/{question_id}/regenerate", headers=intruder_headers,
+        f"/api/archive/{request_id}/questions/regenerate",
+        headers=intruder_headers,
+        json={"question_ids": [str(question_id)]},
     ).status_code == 403
     assert client.post(
-        f"/api/archive/questions/{question_id}/replace",
+        f"/api/archive/{request_id}/drafts/replace",
         headers=intruder_headers,
-        json={"generated_question_id": str(draft_id)},
+        json={"generated_question_ids": [str(draft_id)]},
+    ).status_code == 403
+    assert client.post(
+        f"/api/archive/{request_id}/questions/delete",
+        headers=intruder_headers,
+        json={"question_ids": [str(question_id)]},
     ).status_code == 403
 
     runner.assert_not_awaited()
@@ -207,35 +215,40 @@ def test_replace_keeps_question_count_and_add_alternative_increases_by_one(
     collection = finalized_archive_factory(owner["user"], question_count=1)
     request_id = collection["request_id"]
     question_id = collection["question_ids"][0]
-
-    # 1. Ersetzen: Anzahl bleibt gleich (1), bestehende Frage wird aktualisiert.
     replace_draft = _add_draft(db_session, request_id, stem="Ersetzte Frage?")
+    extra_draft = _add_draft(db_session, request_id, stem="Zusätzliche Alternative?")
+    replace_id, extra_id = str(replace_draft.id), str(extra_draft.id)
+    db_session.add(Job(
+        user_id=owner["user"].id, job_type=JOB_TYPE_EXTEND_QUESTIONS, status="completed",
+        request_data={
+            "existing_request_id": str(request_id),
+            "revision": {"question_ids": [str(question_id)], "instruction": None},
+        },
+        result_data={"questions": [
+            {"id": draft_id, "target_question_id": str(question_id)} for draft_id in (replace_id, extra_id)
+        ]},
+    ))
     db_session.commit()
 
+    # 1. Ersetzen: Anzahl bleibt gleich (1), bestehende Frage wird aktualisiert.
     replace_resp = client.post(
-        f"/api/archive/questions/{question_id}/replace",
+        f"/api/archive/{request_id}/drafts/replace",
         headers=owner["headers"],
-        json={"generated_question_id": str(replace_draft.id)},
+        json={"generated_question_ids": [replace_id]},
     )
     assert replace_resp.status_code == 200, replace_resp.text
-    assert replace_resp.json()["question"]["question"] == "Ersetzte Frage?"
 
     db_session.expire_all()
     questions_after_replace = db_session.scalars(
         select(Question).where(Question.request_id == request_id)
     ).all()
-    assert len(questions_after_replace) == 1
-    assert questions_after_replace[0].id == question_id
-    assert questions_after_replace[0].stem == "Ersetzte Frage?"
+    assert [(q.id, q.stem) for q in questions_after_replace] == [(question_id, "Ersetzte Frage?")]
 
     # 2. Zusätzliches Übernehmen einer Alternative: Anzahl steigt um 1 (auf 2).
-    extra_draft = _add_draft(db_session, request_id, stem="Zusätzliche Alternative?")
-    db_session.commit()
-
     accept_resp = client.post(
         f"/api/archive/{request_id}/drafts/accept",
         headers=owner["headers"],
-        json={"generated_question_ids": [str(extra_draft.id)], "changes": [], "course_ids": []},
+        json={"generated_question_ids": [extra_id], "changes": [], "course_ids": []},
     )
     assert accept_resp.status_code == 200, accept_resp.text
     assert accept_resp.json()["accepted_count"] == 1
@@ -244,5 +257,4 @@ def test_replace_keeps_question_count_and_add_alternative_increases_by_one(
     questions_after_add = db_session.scalars(
         select(Question).where(Question.request_id == request_id)
     ).all()
-    assert len(questions_after_add) == 2
     assert sorted(q.stem for q in questions_after_add) == ["Ersetzte Frage?", "Zusätzliche Alternative?"]

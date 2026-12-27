@@ -240,3 +240,21 @@ def test_replacement_template_shows_questions_and_only_existing_materials(lang, 
     assert "- Ort" in prompt
     assert (heading in prompt) == any(materials.values())
     assert ("ATP speichert Energie." in prompt) == any(materials.values())
+
+
+@pytest.mark.parametrize(("lang", "note", "heading"), [
+    ("de", "=== ANMERKUNG DER LEHRPERSON (BEGINN) ===", "=== UNTERLAGEN (BEGINN) ==="),
+    ("en", "=== TEACHER'S NOTE (BEGIN) ===", "=== MATERIALS (BEGIN) ==="),
+])
+@pytest.mark.parametrize("instruction", [None, "Nutze {{ topic }} nicht"])
+@pytest.mark.parametrize("context_text", [None, "ATP speichert Energie."])
+def test_revision_template_shows_only_existing_note_and_materials(lang, note, heading, instruction, context_text):
+    questions = '{"number": 1, "stem": "Was ist ATP?"}'
+    prompt = render_template(_QUESTIONS_TEMPLATES[("REVISE", lang)], {
+        "topic": "Photosynthese", "language": lang, "questions_raw": questions, "other_questions": "- Was ist NADPH?",
+        "instruction": instruction, "context_text": context_text, "upload_context": None,
+    })
+    assert questions in prompt
+    assert "- Was ist NADPH?" in prompt
+    assert (note in prompt) == ("Nutze {{ topic }} nicht" in prompt) == (instruction is not None)
+    assert (heading in prompt) == (context_text is not None)

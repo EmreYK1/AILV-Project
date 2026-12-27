@@ -20,6 +20,7 @@ const QUESTION: GeneratedQuestion = {
 };
 const DRAFT: ArchiveDraft = {
   id: 'd1', question: 'Neue Fassung', type: 'SHORT_ANSWER', difficulty: 'easy', answer: 'B', duplicate_of: null,
+  target_question: QUESTION,
 };
 const COMPLETED_JOB: ActiveJob = {
   jobId: 'job-1', jobType: 'extend_questions', courseIds: [], status: 'completed', progress: 100,
@@ -52,7 +53,7 @@ describe('„Ergebnis ansehen“ im Fragen-Archiv', () => {
       request_id: 'req-1', topic: 'Datenbanken', language: 'de', questions: [QUESTION],
     });
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
-      request_id: 'req-1', drafts: [DRAFT], target_question_id: 'q1',
+      request_id: 'req-1', drafts: [DRAFT],
     });
   });
 
@@ -84,7 +85,7 @@ describe('„Ergebnis ansehen“ im Fragen-Archiv', () => {
 
   it('springt bei mehreren neuen Fragen zur Vorschau', async () => {
     vi.mocked(questionsApi.getArchiveDrafts).mockResolvedValue({
-      request_id: 'req-1', drafts: [DRAFT], target_question_id: null,
+      request_id: 'req-1', drafts: [{ ...DRAFT, target_question: null }],
     });
     renderArchive(COLLECTION_URL);
     await screen.findByDisplayValue('Neue Fassung');

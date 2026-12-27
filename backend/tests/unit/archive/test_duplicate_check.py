@@ -72,7 +72,7 @@ def test_match_with_original_question():
             TextCandidate(id=original_id, text="originalfrage"),
             TextCandidate(id=other_id, text="originalfrage"),
         ],
-        original_id=original_id,
+        original_ids={draft_id: original_id},
     )
 
     assert result[draft_id].kind == "original"
@@ -91,13 +91,25 @@ def test_original_has_priority_over_draft_and_existing():
             TextCandidate(id=draft_b, text="gleiche frage?", created_at=later),
         ],
         existing=[TextCandidate(id=original_id, text="gleiche frage!")],
-        original_id=original_id,
+        original_ids={draft_a: original_id, draft_b: original_id},
     )
 
     assert result[draft_a].kind == "original"
     assert result[draft_a].id == original_id
     assert result[draft_b].kind == "original"
     assert result[draft_b].id == original_id
+
+
+def test_original_of_another_draft_counts_as_existing():
+    draft_a, draft_b, original_a, original_b = uuid4(), uuid4(), uuid4(), uuid4()
+    result = annotate_drafts(
+        [TextCandidate(id=draft_a, text="Frage B?"), TextCandidate(id=draft_b, text="Neue Frage?")],
+        existing=[TextCandidate(id=original_a, text="Frage A?"), TextCandidate(id=original_b, text="Frage B?")],
+        original_ids={draft_a: original_a, draft_b: original_b},
+    )
+
+    assert (result[draft_a].kind, result[draft_a].id) == ("existing", original_b)
+    assert result[draft_b] is None
 
 
 def test_unrelated_draft_remains_unmarked():

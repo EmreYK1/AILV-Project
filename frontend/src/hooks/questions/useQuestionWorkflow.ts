@@ -76,6 +76,16 @@ export function useQuestionWorkflow() {
     );
   }, []);
 
+  // Gelöschte Fragen werden nicht mitgespeichert; ohne Fragen ist das Ergebnis verworfen.
+  const handleDeleteQuestions = (questionIds: string[]) => {
+    const remaining = questions.filter((question) => !questionIds.includes(question.id));
+    if (remaining.length > 0) {
+      setQuestions(remaining);
+    } else {
+      dismissResults();
+    }
+  };
+
   // Sendet nur Änderungen ans Backend und finalisiert Fragen
   const handleFinalizeQuestions = async () => {
     if (isFinalizingRef.current || successMessage) {
@@ -219,6 +229,7 @@ export function useQuestionWorkflow() {
     handleFormSubmit,
     dismissResults,
     handleQuestionChange,
+    handleDeleteQuestions,
     handleFinalizeQuestions,
     cancelGeneration,
   };

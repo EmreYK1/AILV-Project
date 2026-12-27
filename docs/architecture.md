@@ -92,6 +92,8 @@ Beide Generierungslinien – Fragen und Folien – folgen demselben Pipeline-Pri
 
 Ein Batch umfasst standardmäßig 30 Fragen (`QUESTION_BATCH_SIZE`). Größere Aufträge laufen in mehreren Batches. Danach sucht die Stage **DEDUPLICATE** in einem Aufruf unter allen Fragen nach inhaltlich doppelten. **REPLACE_DUPLICATES** schreibt den Ersatz in Paketen von der Größe eines Batches.
 
+Fragen im Archiv lassen sich neu generieren. Dafür läuft statt der drei Stages nur **REVISE**: Die KI bekommt die ausgewählten Fragen, die übrigen der Sammlung und auf Wunsch eine Anmerkung, was nicht gepasst hat. Die neuen Fassungen sind Entwürfe, bis sie eine Frage ersetzen oder zusätzlich übernommen werden.
+
 ### Folien: SLIDES_OUTLINE → SLIDES_CONTENT → SLIDES_IMPROVE
 
 1. **SLIDES_OUTLINE-Stage:** Erstellt die Gliederung der Präsentation – legt Folientitel, Position und Folientyp (`title`, `content`, `closing`) für jede Folie fest. Validiert wird, dass die gewünschte Folienanzahl eingehalten wird.

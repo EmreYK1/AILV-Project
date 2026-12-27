@@ -8,12 +8,16 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from .llm_selection import create_provider
 from ..persistence.job_repository import update_job
-from ..persistence.generated_questions_repo import update_generated_questions
+from ..persistence.archive_repo import get_questions_by_request_id
+from ..persistence.generated_questions_repo import store_generated_questions, update_generated_questions
 from ..persistence.generation_repo import create_generation_request_db
+from ..models.archive_models import RegenerateQuestionsRequest
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
 from .generation.duplicate_service import STAGE_LABEL as DUPLICATE_STAGE_LABEL, generate_duplicate_replacements
 from .generation.orchestrator import generate_questions
+from .generation.revision_service import REVISE_STAGE, STAGE_LABEL as REVISE_STAGE_LABEL, revise_questions
+from .finalization.finalize_service import QUESTION_FIELDS
 from .generation.slides_orchestrator import generate_slides, generate_slides_outline
 
 logger = logging.getLogger(__name__)
@@ -204,6 +208,57 @@ async def run_question_batches(
             )
 
     return accumulated_questions, shared_request_id
+
+
+async def run_question_revision(
+    job_id: UUID,
+    req: GenerateRequest,
+    user_id: UUID,
+    db: Session,
+    on_progress: Callable[[int, str], None],
+    existing_request_id: UUID,
+    *,
+    before_write: Callable[[], None],
+    revision: RegenerateQuestionsRequest,
+) -> tuple[list[dict], UUID]:
+    llm_provider = create_provider(req)
+    stored = get_questions_by_request_id(db, existing_request_id)
+    stems = {question.id: question.stem for question in stored}
+    originals = [
+        {"id": question.id, **{field: getattr(question, field) for field in QUESTION_FIELDS}}
+        for question in stored if question.id in set(revision.question_ids)
+    ]
+    size = settings.question_batch_size
+    packages = [originals[start:start + size] for start in range(0, len(originals), size)]
+    drafts = []
+
+    for i, package in enumerate(packages, start=1):
+        before_write()
+        update_job(
+            db, job_id, batch_current=i, batch_total=len(packages), progress=0, stage_label=REVISE_STAGE_LABEL,
+        )
+        package_ids = {question["id"] for question in package}
+        revisions, prompt_id = await revise_questions(
+            db, existing_request_id, req, package,
+            other_stems=[stem for question_id, stem in stems.items() if question_id not in package_ids],
+            instruction=revision.instruction,
+            llm_provider=llm_provider,
+        )
+        # Das nächste Paket soll die neuen Fassungen kennen, nicht die abgelösten.
+        stems.update({question_id: question["stem"] for question_id, question in revisions.items()})
+        before_write()
+        stored_drafts = store_generated_questions(
+            db, request_id=existing_request_id, prompt_id=prompt_id, stage=REVISE_STAGE,
+            questions=list(revisions.values()),
+        )
+        drafts += [
+            {"id": str(draft.id), "target_question_id": str(question_id)}
+            for question_id, draft in zip(revisions, stored_drafts)
+        ]
+        on_progress(100, REVISE_STAGE_LABEL)
+
+    return drafts, existing_request_id
+
 
 async def run_slide_batches(
     job_id: UUID,

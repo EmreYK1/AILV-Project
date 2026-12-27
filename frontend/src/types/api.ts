@@ -41,6 +41,12 @@ export interface FinalizeResponse {
   message: string;
 }
 
+export interface DeleteArchiveQuestionsResponse {
+  request_id: string;
+  deleted_count: number;
+  collection_deleted: boolean;
+}
+
 export interface UploadPdfResponse {
   filename: string;
   char_count: number;

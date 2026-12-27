@@ -52,9 +52,11 @@ export const ArchivePage: React.FC = () => {
     handleArchivedQuestionChange,
     handleCancelEdit,
     handleSaveArchivedQuestions,
+    handleSaveQuestion,
     handleSaveQuestionCourses,
     handleSaveCollectionCourses,
     handleReloadCollection,
+    handleDeleteQuestions,
     handleDeleteArchiveEntry,
   } = useArchiveWorkflow(initialCourseIds, initialRequestId);
   const hasUnsavedChanges = isEditMode && JSON.stringify(editableQuestions) !== JSON.stringify(archivedQuestions);
@@ -173,7 +175,9 @@ export const ArchivePage: React.FC = () => {
           onArchivedQuestionChange={handleArchivedQuestionChange}
           onCancelEdit={handleCancelEdit}
           onSaveArchivedQuestions={handleSaveArchivedQuestions}
+          onSaveQuestion={handleSaveQuestion}
           onReloadCollection={handleReloadCollection}
+          onDeleteQuestions={handleDeleteQuestions}
           onRequestDelete={openDeleteDialog}
           isResultOpen={isResultOpen}
           onResultOpenChange={setIsResultOpen}

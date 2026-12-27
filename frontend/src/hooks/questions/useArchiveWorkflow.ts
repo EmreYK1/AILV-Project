@@ -2,9 +2,11 @@
 // Verwaltet Workflow: Archiv-Themen laden, Fragen eines Themas anzeigen, Bearbeitungsmodus
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry } from '../../services/questionsApi';
+import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry, deleteArchiveQuestions } from '../../services/questionsApi';
 import { listCourses, setQuestionCourses, updateCollectionCourses } from '../../services/coursesApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { toExtensionErrorMessage } from './useCollectionExtension';
+import { useAutoDismiss } from '../shared/useAutoDismiss';
 import type { ArchiveTopic, ArchiveFilterOptions } from '../../types/api';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
@@ -57,6 +59,10 @@ export function useArchiveWorkflow(
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSuccess, setDeleteSuccess] = useState<boolean>(false);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
+
+  useAutoDismiss(saveSuccess, () => setSaveSuccess(false));
+  useAutoDismiss(deleteSuccess, () => setDeleteSuccess(false));
+  useAutoDismiss(assignmentNotice, () => setAssignmentNotice(null));
 
   const resetSelectedTopicState = useCallback(() => {
     setArchivedQuestions([]);
@@ -262,6 +268,17 @@ export function useArchiveWorkflow(
     }
   };
 
+  // Fehler zeigt der Dialog an, in dem die Frage bearbeitet wird.
+  const handleSaveQuestion = async (question: GeneratedQuestion) => {
+    if (!selectedRequestId) return;
+
+    setSaveSuccess(false);
+    const response = await updateArchiveQuestions(selectedRequestId, [question]);
+    const saved = response.questions.find((candidate) => candidate.id === question.id) ?? question;
+    setArchivedQuestions((previous) => previous.map((current) => (current.id === saved.id ? saved : current)));
+    setSaveSuccess(true);
+  };
+
   // Ändert ausschließlich die LV-Zuordnung einer bereits gespeicherten Frage.
   // Die Frageninhalte werden dabei nicht an den Backend-Endpunkt übertragen.
   const handleSaveQuestionCourses = async (questionId: string, courseIds: string[]) => {
@@ -318,6 +335,41 @@ export function useArchiveWorkflow(
     }
   };
 
+  const removeTopic = (requestId: string) => {
+    const withoutDeleted = (list: ArchiveTopic[]) => list.filter((t) => t.request_id !== requestId);
+    setTopics(withoutDeleted);
+    setGroupedTopics((prev) => Object.fromEntries(
+      Object.entries(prev).map(([courseId, list]) => [courseId, withoutDeleted(list)]),
+    ));
+    if (selectedRequestId === requestId) {
+      setSelectedRequestId(null);
+    }
+    setDeleteSuccess(true);
+  };
+
+  // Gibt true zurück, wenn die Fragen gelöscht wurden.
+  const handleDeleteQuestions = async (questionIds: string[]): Promise<boolean> => {
+    if (!selectedRequestId) return false;
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      const response = await deleteArchiveQuestions(selectedRequestId, questionIds);
+      if (response.collection_deleted) {
+        removeTopic(selectedRequestId);
+      } else {
+        await handleReloadCollection();
+      }
+      return true;
+    } catch (error) {
+      console.error('Fehler beim Löschen der Fragen:', error);
+      setDeleteError(toExtensionErrorMessage(error));
+      return false;
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleDeleteArchiveEntry = async (requestId: string) => {
     setIsDeleting(true);
     setDeleteError(null);
@@ -325,15 +377,7 @@ export function useArchiveWorkflow(
 
     try {
       await deleteArchiveEntry(requestId);
-      const withoutDeleted = (list: ArchiveTopic[]) => list.filter((t) => t.request_id !== requestId);
-      setTopics(withoutDeleted);
-      setGroupedTopics((prev) => Object.fromEntries(
-        Object.entries(prev).map(([courseId, list]) => [courseId, withoutDeleted(list)]),
-      ));
-      if (selectedRequestId === requestId) {
-        setSelectedRequestId(null);
-      }
-      setDeleteSuccess(true);
+      removeTopic(requestId);
     } catch (error) {
       console.error('Fehler beim Löschen des Archiv-Eintrags:', error);
       setDeleteError(getUserFriendlyMessage(error));
@@ -382,9 +426,11 @@ export function useArchiveWorkflow(
     handleArchivedQuestionChange,
     handleCancelEdit,
     handleSaveArchivedQuestions,
+    handleSaveQuestion,
     handleSaveQuestionCourses,
     handleSaveCollectionCourses,
     handleReloadCollection,
+    handleDeleteQuestions,
     handleDeleteArchiveEntry,
   };
 }

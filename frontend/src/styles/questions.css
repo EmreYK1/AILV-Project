@@ -18,6 +18,51 @@
   gap: 0.75rem;
 }
 
+/* Markieren: Zeile über der Liste, mit Auswahl beim Scrollen sichtbar */
+.question-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: calc(var(--control-height) + 1.25rem + 2px); /* mit Auswahl gleich hoch, damit die Liste nicht springt */
+  font-size: var(--font-size-sm);
+}
+
+.question-selection-bar--active {
+  position: sticky;
+  top: var(--spacing-sm);
+  z-index: 2;
+  padding: 0.625rem;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-popover);
+}
+
+/* Unter der festen Titelzeile des Dialogs */
+.questions-modal .question-selection-bar--active {
+  top: 4.25rem;
+}
+
+.question-selection-count {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+}
+
+.question-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.question-select input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-primary);
+}
+
 .questions-list {
   display: flex;
   flex-direction: column;
@@ -42,6 +87,24 @@
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
+}
+
+.question-card--selected {
+  border-color: var(--color-primary);
+}
+
+.questions-list--selecting .question-card,
+.questions-list--selecting textarea:read-only {
+  cursor: pointer;
+}
+
+.questions-list--selecting .question-card:hover {
+  border-color: var(--color-primary);
+}
+
+/* Ein gesperrtes Feld würde den Klick auf die Karte verschlucken */
+.questions-list--selecting select:disabled {
+  pointer-events: none;
 }
 
 .question-header {
@@ -69,10 +132,16 @@
   color: var(--color-text-secondary);
 }
 
-.question-regenerate-button {
+.question-header-actions {
+  display: flex;
   flex-shrink: 0;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.question-action-button {
+  width: 2.25rem;
+  height: 2.25rem;
 }
 
 .question-difficulty-select {

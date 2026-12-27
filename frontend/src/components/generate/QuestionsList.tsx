@@ -1,6 +1,6 @@
 // src/components/QuestionsList.tsx
 // Container, der alle generierten Fragen anzeigt und verwaltet.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { EditableQuestionCard } from './EditableQuestionCard';
@@ -10,19 +10,27 @@ interface QuestionsListProps<T extends GeneratedQuestion = GeneratedQuestion> {
   questions: T[]; // Array aller generierten Fragen
   onQuestionChange?: (updatedQuestion: T) => void; // Funktion bei Frageänderung (optional für read-only)
   readOnly?: boolean; // Wenn true, werden Fragen nicht editierbar angezeigt
+  onEditQuestion?: (questionId: string) => void;
   onRegenerateQuestion?: (questionId: string) => void; // optionaler "Neu generieren"-Trigger je Karte
   isRegenerateDisabled?: boolean;
+  onDeleteQuestion?: (questionId: string) => void;
+  selectedIds?: string[];
+  onToggleQuestion?: (questionId: string) => void; // blendet je Karte ein Kästchen zum Markieren ein
   description?: React.ReactNode; // Optionaler Beschreibungstext (null blendet Beschreibung aus)
   renderQuestionHeader?: (question: T, index: number) => React.ReactNode; // optionaler Zusatz im Kartenkopf
-  renderQuestionFooter?: (question: T) => React.ReactNode; // optionaler Zusatz unter jeder Frage
+  renderQuestionFooter?: (question: GeneratedQuestion) => React.ReactNode; // optionaler Zusatz unter jeder Frage
 }
 
 export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
   questions,
   onQuestionChange,
   readOnly = false,
+  onEditQuestion,
   onRegenerateQuestion,
   isRegenerateDisabled = false,
+  onDeleteQuestion,
+  selectedIds = [],
+  onToggleQuestion,
   description,
   renderQuestionHeader,
   renderQuestionFooter,
@@ -34,6 +42,14 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
     (updated: GeneratedQuestion) => onQuestionChange?.(updated as T),
     [onQuestionChange],
   );
+
+  // Sobald etwas markiert ist, genügt ein Klick auf die Karte. Als Ref, damit das erste Kästchen nicht alle Karten neu zeichnet.
+  const isSelecting = selectedIds.length > 0;
+  const isSelectingRef = useRef(isSelecting);
+  isSelectingRef.current = isSelecting;
+  const handleCardClick = useCallback((questionId: string) => {
+    if (isSelectingRef.current) onToggleQuestion?.(questionId);
+  }, [onToggleQuestion]);
 
   // Wenn keine Fragen vorhanden sind, nichts anzeigen
   if (questions.length === 0) {
@@ -80,7 +96,7 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
       )}
 
       {/* Für jede Frage wird eine bearbeitbare Karte gerendert */}
-      <div className="questions-list">
+      <div className={`questions-list${isSelecting ? ' questions-list--selecting' : ''}`}>
         {questions.map((q, index) => (
           <EditableQuestionCard
             key={q.id}
@@ -90,10 +106,15 @@ export function QuestionsList<T extends GeneratedQuestion = GeneratedQuestion>({
             onQuestionChange={onQuestionChange ? handleQuestionChange : undefined}
             showCorrectAnswer={showCorrectAnswer}
             readOnly={readOnly}
+            onEdit={onEditQuestion}
             onRegenerate={onRegenerateQuestion}
             isRegenerateDisabled={isRegenerateDisabled}
             headerExtra={renderQuestionHeader?.(q, index)}
-            footer={renderQuestionFooter?.(q)}
+            onDelete={onDeleteQuestion}
+            isSelected={selectedIds.includes(q.id)}
+            onToggleSelected={onToggleQuestion}
+            onCardClick={handleCardClick}
+            renderFooter={renderQuestionFooter}
           />
         ))}
       </div>

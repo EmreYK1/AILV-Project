@@ -2,24 +2,28 @@
 // Detail-Ansicht eines archivierten Themas: Liste der Fragen mit Edit-/Save-/Delete-Aktionen.
 
 import React from 'react';
-import { QuestionsList } from '../../components/generate';
-import { ErrorBanner, ExportDropdownButton } from '../../components/shared';
+import { QuestionSelectionBar, QuestionsList } from '../../components/generate';
+import { ConfirmDialog, ErrorBanner, ExportDropdownButton } from '../../components/shared';
 import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generatedQuestion';
 import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Alternative } from '../../types/collectionExtension';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
 import { ArrowLeft, Check, ClipboardList, GraduationCap, Pencil, Trash2, X } from 'lucide-react';
 import {
-  AlternativeComparisonDialog,
+  AlternativesPreview,
   CollectionCoursesDialog,
   DraftPreview,
+  EditQuestionDialog,
   ExtendCollectionDialog,
   QuestionFilterBar,
+  RegenerateQuestionsDialog,
   filterQuestionsByTypeAndDifficulty,
 } from '../../components/archive';
 import { useJobContext } from '../../context/JobContext';
 import { useCollectionExtension } from '../../hooks/questions/useCollectionExtension';
+import { useQuestionSelection } from '../../hooks/questions/useQuestionSelection';
 
 interface ArchiveQuestionDetailViewProps {
   selectedRequestId: string;
@@ -43,7 +47,9 @@ interface ArchiveQuestionDetailViewProps {
   onArchivedQuestionChange: (q: GeneratedQuestion) => void;
   onCancelEdit: () => void;
   onSaveArchivedQuestions: () => void | Promise<void>;
+  onSaveQuestion: (question: GeneratedQuestion) => Promise<void>;
   onReloadCollection?: () => void | Promise<void>;
+  onDeleteQuestions: (questionIds: string[]) => Promise<boolean>;
   // „Ergebnis ansehen“ öffnet den Vergleich oder springt zur Vorschau
   isResultOpen: boolean;
   onResultOpenChange: (isOpen: boolean) => void;
@@ -155,7 +161,9 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       onArchivedQuestionChange,
                                                                                       onCancelEdit,
                                                                                       onSaveArchivedQuestions,
+                                                                                      onSaveQuestion,
                                                                                       onReloadCollection,
+                                                                                      onDeleteQuestions,
                                                                                       onRequestDelete,
                                                                                       isResultOpen,
                                                                                       onResultOpenChange,
@@ -164,6 +172,10 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
   const { activeJob } = useJobContext();
   const [isExtendDialogOpen, setIsExtendDialogOpen] = useState(false);
   const [isCoursesDialogOpen, setIsCoursesDialogOpen] = useState(false);
+  const [questionIdToEdit, setQuestionIdToEdit] = useState<string | null>(null);
+  // Fragen, für die gerade der Dialog zum Neu-Generieren oder Löschen offen ist
+  const [idsToRegenerate, setIdsToRegenerate] = useState<string[]>([]);
+  const [idsToDelete, setIdsToDelete] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
   const [selectedDifficulties, setSelectedDifficulties] = useState<QuestionDifficulty[]>([]);
   const hasActiveJob = activeJob?.status === 'pending' || activeJob?.status === 'running';
@@ -172,7 +184,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     isStarting: isStartingExtension,
     error: extensionError,
     drafts,
-    targetQuestionId,
+    unrevisedCount,
     selectedDraftIds,
     selectedCourseIds: draftCourseIds,
     isLoadingDrafts,
@@ -184,36 +196,38 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     updateDraft,
     toggleCourseSelection: toggleDraftCourseSelection,
     acceptSelectedDrafts,
-    replaceTargetQuestion,
-    addAlternativeQuestion,
-    discardAllDrafts,
-    regenerateQuestion,
+    replaceQuestions,
+    addAlternative,
+    discardDrafts,
+    detachDrafts,
+    regenerateQuestions,
+    resetError: resetExtensionError,
   } = useCollectionExtension(selectedRequestId);
 
-  const targetQuestion = useMemo(
-    () =>
-      targetQuestionId
-        ? archivedQuestions.find((question) => question.id === targetQuestionId) ?? null
-        : null,
-    [targetQuestionId, archivedQuestions],
+  const alternatives = useMemo(
+    () => drafts.flatMap((draft): Alternative[] => {
+      const target = draft.target_question;
+      if (!target) return [];
+      // Seit dem Laden der Entwürfe kann die Frage bearbeitet worden sein.
+      return [{ draft, question: archivedQuestions.find((question) => question.id === target.id) ?? target }];
+    }),
+    [drafts, archivedQuestions],
   );
-
-  const alternative = targetQuestion ? drafts[0] : undefined;
-  const isLoadingPreview = isLoadingDrafts || (targetQuestionId !== null && isLoadingQuestions);
+  const hasAlternatives = alternatives.length > 0;
 
   const previewRef = useRef<HTMLElement>(null);
   useEffect(
     function jumpToPreview() {
-      if (!isResultOpen || isEditMode || isLoadingPreview || alternative || !previewRef.current) return;
+      if (!isResultOpen || isEditMode || isLoadingDrafts || hasAlternatives || !previewRef.current) return;
       previewRef.current.scrollIntoView();
       previewRef.current.focus({ preventScroll: true });
       onResultOpenChange(false);
     },
-    [isResultOpen, isEditMode, isLoadingPreview, alternative, drafts, onResultOpenChange]
+    [isResultOpen, isEditMode, isLoadingDrafts, hasAlternatives, drafts, onResultOpenChange]
   );
 
-  async function decideOnAlternative(decide: typeof replaceTargetQuestion): Promise<void> {
-    if (await decide(onReloadCollection)) onResultOpenChange(false);
+  async function decideOnAlternatives(count: number, decision: Promise<boolean>): Promise<void> {
+    if (await decision && count === alternatives.length) onResultOpenChange(false);
   }
 
   const archivedQuestionsRef = useRef(archivedQuestions);
@@ -237,6 +251,41 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     const visibleIds = new Set(filtered.map((question) => question.id));
     return editableQuestions.filter((question) => visibleIds.has(question.id));
   }, [isEditMode, archivedQuestions, editableQuestions, selectedTypes, selectedDifficulties]);
+  const { selectedIds, toggleQuestion, toggleAll, clearSelection } = useQuestionSelection(visibleQuestions);
+
+  const openRegenerateDialog = useCallback((questionIds: string[]) => {
+    resetExtensionError();
+    setIdsToRegenerate(questionIds);
+  }, [resetExtensionError]);
+  const regenerateSingle = useCallback((questionId: string) => openRegenerateDialog([questionId]), [openRegenerateDialog]);
+  const deleteSingle = useCallback((questionId: string) => setIdsToDelete([questionId]), []);
+  const renderCourseAssignment = useCallback(
+    (question: GeneratedQuestion) => (
+      <QuestionCourseAssignment question={question} courses={courses} onSave={onSaveQuestionCourses} />
+    ),
+    [courses, onSaveQuestionCourses],
+  );
+
+  async function submitRegeneration(instruction: string): Promise<void> {
+    if (!await regenerateQuestions(idsToRegenerate, instruction)) return;
+    setIdsToRegenerate([]);
+    clearSelection();
+  }
+
+  async function confirmDeleteQuestions(): Promise<void> {
+    if (await onDeleteQuestions(idsToDelete)) detachDrafts(idsToDelete);
+    setIdsToDelete([]);
+  }
+
+  const deleteDescription = [
+    idsToDelete.length === 1
+      ? 'Diese Frage wird unwiderruflich gelöscht.'
+      : `${idsToDelete.length} Fragen werden unwiderruflich gelöscht.`,
+    ...(idsToDelete.length === archivedQuestions.length
+      ? ['Enthält die Sammlung danach keine Fragen mehr, wird sie ebenfalls gelöscht.']
+      : []),
+  ].join(' ');
+  const questionToEdit = archivedQuestions.find((question) => question.id === questionIdToEdit);
   const hasTypeOrDifficultyFilter = selectedTypes.length > 0 || selectedDifficulties.length > 0;
 
   return (
@@ -251,6 +300,31 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
             requestId={selectedRequestId}
             onClose={() => setIsCoursesDialogOpen(false)}
             onSave={onSaveCollectionCourses}
+        />
+        {questionToEdit && (
+            <EditQuestionDialog
+                question={questionToEdit}
+                onSave={onSaveQuestion}
+                onClose={() => setQuestionIdToEdit(null)}
+            />
+        )}
+        <RegenerateQuestionsDialog
+            isOpen={idsToRegenerate.length > 0}
+            questionCount={idsToRegenerate.length}
+            hasOpenDrafts={drafts.length > 0}
+            isStarting={isStartingExtension}
+            error={extensionError}
+            onSubmit={submitRegeneration}
+            onClose={() => setIdsToRegenerate([])}
+        />
+        <ConfirmDialog
+            isOpen={idsToDelete.length > 0}
+            title={idsToDelete.length === 1 ? 'Frage löschen' : 'Fragen löschen'}
+            description={deleteDescription}
+            confirmLabel="Endgültig löschen"
+            isLoading={isDeleting}
+            onConfirm={confirmDeleteQuestions}
+            onCancel={() => setIdsToDelete([])}
         />
         <button
             type="button"
@@ -286,9 +360,9 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         <ErrorBanner message={deleteError} />
         <ErrorBanner message={extensionError} />
         <ErrorBanner message={extensionJobError} />
-        {assignmentNotice && <div className="success-banner" role="status">{assignmentNotice}</div>}
+        {assignmentNotice && <div className="success-banner archive-notice" role="status">{assignmentNotice}</div>}
         {saveSuccess && (
-            <div className="success-banner" role="status">
+            <div className="success-banner archive-notice" role="status">
               <div className="success-banner-content">
                 <strong>Gespeichert:</strong> Die Fragen wurden erfolgreich aktualisiert.
               </div>
@@ -296,46 +370,37 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         )}
 
         {/* Übernehmen lädt die Sammlung neu und würde laufende Änderungen verwerfen. */}
-        {!isEditMode && targetQuestion && alternative && (
-          <section className="draft-preview" aria-label="Neue Alternative">
-            <div className="draft-preview__header">
-              <div>
-                <h2 className="draft-preview__title">Neue Alternative zu einer Frage</h2>
-                <p className="draft-preview__subtitle">{targetQuestion.question}</p>
-              </div>
-              <button type="button" className="primary-button" onClick={() => onResultOpenChange(true)}>
-                Vergleichen
-              </button>
-            </div>
-            <AlternativeComparisonDialog
-              isOpen={isResultOpen}
-              question={targetQuestion}
-              alternative={alternative}
-              isSubmitting={isSubmittingDrafts}
-              error={draftsError}
-              onAlternativeChange={updateDraft}
-              onReplace={() => decideOnAlternative(replaceTargetQuestion)}
-              onAdd={() => decideOnAlternative(addAlternativeQuestion)}
-              onDiscard={() => decideOnAlternative(discardAllDrafts)}
-              onClose={() => onResultOpenChange(false)}
-            />
-          </section>
+        {!isEditMode && hasAlternatives && (
+          <AlternativesPreview
+            alternatives={alternatives}
+            unrevisedCount={unrevisedCount}
+            isComparisonOpen={isResultOpen}
+            isSubmitting={isSubmittingDrafts}
+            error={draftsError}
+            onComparisonOpenChange={onResultOpenChange}
+            onDraftChange={updateDraft}
+            onReplace={(chosen) => decideOnAlternatives(chosen.length, replaceQuestions(chosen, onReloadCollection))}
+            onAdd={(chosen) => decideOnAlternatives(1, addAlternative(chosen, onReloadCollection))}
+            onDiscard={(chosen) => decideOnAlternatives(
+              chosen.length, discardDrafts(chosen.map((alternative) => alternative.draft), onReloadCollection),
+            )}
+          />
         )}
-        {!isEditMode && !alternative && (
+        {!isEditMode && !hasAlternatives && (
           <DraftPreview
             sectionRef={previewRef}
             drafts={drafts}
             selectedDraftIds={selectedDraftIds}
             selectedCourseIds={draftCourseIds}
             courses={courses}
-            isLoading={isLoadingPreview}
+            isLoading={isLoadingDrafts}
             isSubmitting={isSubmittingDrafts}
             error={draftsError}
             onToggleDraft={toggleDraftSelection}
             onDraftChange={updateDraft}
             onToggleCourse={toggleDraftCourseSelection}
             onAccept={() => acceptSelectedDrafts(onReloadCollection)}
-            onDiscard={() => discardAllDrafts(onReloadCollection)}
+            onDiscard={() => discardDrafts(drafts, onReloadCollection)}
           />
         )}
 
@@ -447,6 +512,18 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   totalCount={archivedQuestions.length}
               />
 
+              {!isEditMode && visibleQuestions.length > 0 && (
+                  <QuestionSelectionBar
+                      selectedCount={selectedIds.length}
+                      totalCount={visibleQuestions.length}
+                      onToggleAll={toggleAll}
+                      onDelete={() => setIdsToDelete(selectedIds)}
+                      onRegenerate={() => openRegenerateDialog(selectedIds)}
+                      isDisabled={isLoadingQuestions || isSaving || isDeleting}
+                      isRegenerateDisabled={hasActiveJob}
+                  />
+              )}
+
               {visibleQuestions.length === 0 ? (
                   <div className="archive-empty-state" data-testid="question-filter-empty">
                     <div className="archive-empty-state-icon" aria-hidden="true">
@@ -464,11 +541,13 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                       questions={visibleQuestions}
                       onQuestionChange={isEditMode ? onArchivedQuestionChange : undefined}
                       readOnly={!isEditMode}
-                      onRegenerateQuestion={!isEditMode ? regenerateQuestion : undefined}
+                      onEditQuestion={!isEditMode ? setQuestionIdToEdit : undefined}
+                      onRegenerateQuestion={!isEditMode ? regenerateSingle : undefined}
                       isRegenerateDisabled={hasActiveJob || isStartingExtension || isLoadingQuestions || isSaving || isDeleting}
-                      renderQuestionFooter={isEditMode ? undefined : (question) => (
-                          <QuestionCourseAssignment question={question} courses={courses} onSave={onSaveQuestionCourses} />
-                      )}
+                      onDeleteQuestion={!isEditMode ? deleteSingle : undefined}
+                      selectedIds={selectedIds}
+                      onToggleQuestion={!isEditMode ? toggleQuestion : undefined}
+                      renderQuestionFooter={isEditMode ? undefined : renderCourseAssignment}
                   />
               )}
             </>
