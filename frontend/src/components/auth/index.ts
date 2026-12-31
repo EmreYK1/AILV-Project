@@ -1,3 +1,4 @@
 // Barrel Export: Auth-Komponenten
-export { PasswordStrengthMeter } from './PasswordStrengthMeter';
-export { PasswordVisibilityToggle } from './PasswordVisibilityToggle';
+export { AuthField } from './AuthField';
+export { AuthForm } from './AuthForm';
+export { EmailConfirmationBanner } from './EmailConfirmationBanner';

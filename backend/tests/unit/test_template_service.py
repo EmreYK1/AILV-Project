@@ -8,7 +8,7 @@ get_template_by_stage() ist absichtlich nicht Teil dieser Tests
 
 import pytest
 
-from app.services.templateService import render_template
+from app.services.templateService import fill_custom_prompt, render_template
 from app.core.exceptions import TemplateRenderError
 
 
@@ -104,18 +104,20 @@ class TestRenderTemplateSpecialContent:
 import re
 from pathlib import Path
 
-from app.models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
+from typing import get_args
 
-_SLIDES_SQL = Path(__file__).resolve().parents[3] / "db-init" / "03_slides_templates.sql"
+from app.models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS, SlideLayout
+
+_DB_INIT = Path(__file__).resolve().parents[3] / "db-init"
 
 
-def _load_slides_templates() -> dict:
-    sql = _SLIDES_SQL.read_text(encoding="utf-8")
+def _load_templates(filename: str) -> dict:
+    sql = (_DB_INIT / filename).read_text(encoding="utf-8")
     pattern = r"INSERT INTO prompt_templates \(stage, language, template\)\s*VALUES \(\s*'(\w+)',\s*'(\w+)',\s*\$\$(.*?)\$\$\s*\);"
     return {(stage, lang): tpl.lstrip("\r\n") for stage, lang, tpl in re.findall(pattern, sql, re.S)}
 
 
-_SLIDES_TEMPLATES = _load_slides_templates()
+_SLIDES_TEMPLATES = _load_templates("03_slides_templates.sql")
 
 _BASE = {
     "topic": "Photosynthese",
@@ -140,11 +142,9 @@ class TestSlidesTemplatesContentMode:
 
     def test_freetext_instructions_only_in_freetext_mode(self, stage, lang, mode):
         text = render_template(_SLIDES_TEMPLATES[(stage, lang)], {**_BASE, "language": lang, "content_mode": mode})
-        if mode == "freetext":
-            assert "body_text" in text
-            assert str(FREETEXT_MIN_WORDS) in text and str(FREETEXT_MAX_WORDS) in text
-        else:
-            assert "body_text" not in text
+        limits = rf"{FREETEXT_MIN_WORDS} (bis|to) {FREETEXT_MAX_WORDS}"
+        assert bool(re.search(limits, text)) == (mode == "freetext")
+        assert ("layout" in text) == (mode == "bullets")
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -154,13 +154,48 @@ def test_slides_content_freetext_requires_empty_bullets(lang):
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
-def test_slides_outline_has_no_content_mode(lang):
-    assert "content_mode" not in _SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)]
+@pytest.mark.parametrize("mode", ["bullets", "freetext"])
+def test_slides_outline_offers_layouts_only_in_bullet_mode(lang, mode):
+    context = {**_BASE, "language": lang, "content_mode": mode}
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)], context)
+    assert ("layout" in text) == (mode == "bullets")
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_bullet_mode_prompts_describe_every_layout(lang):
+    context = {**_BASE, "language": lang, "content_mode": "bullets"}
+    for stage in ("SLIDES_OUTLINE", "SLIDES_CONTENT"):
+        text = render_template(_SLIDES_TEMPLATES[(stage, lang)], context)
+        assert [layout for layout in get_args(SlideLayout) if f'- "{layout}":' not in text] == []
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_slides_outline_uses_notes_and_materials(lang):
+    context = {**_BASE, "language": lang, "content_mode": "bullets", "context_text": "Nur Grundlagen", "upload_context": "ATP speichert Energie."}
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_OUTLINE", lang)], context)
+    assert "Nur Grundlagen" in text
+    assert "ATP speichert Energie." in text
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize(("slide_type", "layout", "mode"), [
+    ("content", "process", "bullets"), ("content", None, "bullets"), ("content", None, "freetext"), ("title", None, "bullets"),
+])
+@pytest.mark.parametrize("instruction", [None, "Bitte kürzer"])
+def test_slides_revise_template_renders_note_slide_and_neighbours(lang, slide_type, layout, mode, instruction):
+    text = render_template(_SLIDES_TEMPLATES[("SLIDES_REVISE", lang)], {
+        **_BASE, "language": lang, "content_mode": mode, "slide_type": slide_type, "layout": layout,
+        "instruction": instruction, "slide_raw": '{"title": "Indizes"}', "other_slides": '{"title": "B-Bäume"}',
+    })
+    assert '{"title": "Indizes"}' in text
+    assert '{"title": "B-Bäume"}' in text
+    assert ("Bitte kürzer" in text) == (instruction is not None)
+    assert ('"process"' in text) == (mode == "bullets")
 
 
 def test_custom_prompt_without_content_mode_still_renders():
     ctx = {**_BASE, "content_mode": "bullets"}
-    assert render_template("Thema {{ topic }}: {{ outline_data }}", ctx) == "Thema Photosynthese: []"
+    assert fill_custom_prompt("Thema {{ topic }}: {{ outline_data }}", ctx) == "Thema Photosynthese: []"
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -180,4 +215,80 @@ def test_slides_content_template_distinguishes_full_outline_and_excerpt(lang, mo
     )
     assert text.index(context["full_outline_data"]) < text.index(context["outline_data"])
     assert instruction in text
-    assert ("body_text" in text) == (mode == "freetext")
+
+
+def test_custom_prompt_replaces_placeholders_with_and_without_spaces():
+    result = fill_custom_prompt("{{topic}} / {{ count }}", {"topic": "Netze", "count": 3})
+    assert result == "Netze / 3"
+
+
+def test_custom_prompt_replaces_missing_material_with_empty_text():
+    assert fill_custom_prompt("[{{ context_text }}]", {"context_text": None}) == "[]"
+
+
+@pytest.mark.parametrize("text", [
+    "{{ topic.upper() }}",
+    "{{ topic | upper }}",
+    "{% for i in range(3) %}x{% endfor %}",
+    "{# Kommentar #}",
+    r"\frac{{a}}{{b}} und {{unbekannt}}",
+    "{% if offen",
+])
+def test_custom_prompt_keeps_everything_else_as_text(text):
+    assert fill_custom_prompt(text, {"topic": "Netze"}) == text
+
+
+def test_custom_prompt_does_not_fill_placeholders_inside_values():
+    context = {"topic": "{{ language }}", "language": "de"}
+    assert fill_custom_prompt("{{ topic }}", context) == "{{ language }}"
+
+
+# --- Fragen-Templates aus db-init/02_questions_templates.sql ------------------------------
+
+_QUESTIONS_TEMPLATES = _load_templates("02_questions_templates.sql")
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_skeleton_template_names_the_exact_number_per_difficulty(lang):
+    prompt = render_template(_QUESTIONS_TEMPLATES[("SKELETON", lang)], {
+        "topic": "Photosynthese", "count": 30, "types": ["SCQ"], "language": lang,
+        "difficulty_distribution": {"easy": 40, "medium": 40, "hard": 20},
+        "difficulty_counts": "12 easy, 12 medium, 6 hard",
+    })
+    assert "12 easy, 12 medium, 6 hard" in prompt
+
+
+@pytest.mark.parametrize(("lang", "heading"), [("de", "=== UNTERLAGEN (BEGINN) ==="), ("en", "=== MATERIALS (BEGIN) ===")])
+@pytest.mark.parametrize("materials", [
+    {"context_text": None, "upload_context": None},
+    {"context_text": "ATP speichert Energie.", "upload_context": None},
+    {"context_text": None, "upload_context": "ATP speichert Energie."},
+])
+def test_replacement_template_shows_questions_and_only_existing_materials(lang, heading, materials):
+    questions = '[{"number": 1, "type": "{{ topic }}"}]'
+    prompt = render_template(
+        _QUESTIONS_TEMPLATES[("REPLACE_DUPLICATES", lang)],
+        {"topic": "Photosynthese", "language": lang, "questions_raw": questions, "covered_knowledge": "- Ort", **materials},
+    )
+    assert questions in prompt
+    assert "- Ort" in prompt
+    assert (heading in prompt) == any(materials.values())
+    assert ("ATP speichert Energie." in prompt) == any(materials.values())
+
+
+@pytest.mark.parametrize(("lang", "note", "heading"), [
+    ("de", "=== ANMERKUNG DER LEHRPERSON (BEGINN) ===", "=== UNTERLAGEN (BEGINN) ==="),
+    ("en", "=== TEACHER'S NOTE (BEGIN) ===", "=== MATERIALS (BEGIN) ==="),
+])
+@pytest.mark.parametrize("instruction", [None, "Nutze {{ topic }} nicht"])
+@pytest.mark.parametrize("context_text", [None, "ATP speichert Energie."])
+def test_revision_template_shows_only_existing_note_and_materials(lang, note, heading, instruction, context_text):
+    questions = '{"number": 1, "stem": "Was ist ATP?"}'
+    prompt = render_template(_QUESTIONS_TEMPLATES[("REVISE", lang)], {
+        "topic": "Photosynthese", "language": lang, "questions_raw": questions, "other_questions": "- Was ist NADPH?",
+        "instruction": instruction, "context_text": context_text, "upload_context": None,
+    })
+    assert questions in prompt
+    assert "- Was ist NADPH?" in prompt
+    assert (note in prompt) == ("Nutze {{ topic }} nicht" in prompt) == (instruction is not None)
+    assert (heading in prompt) == (context_text is not None)

@@ -1,7 +1,7 @@
 from ...core.exceptions import SkeletonValidationError
 
-ALLOWED_TYPES = {"SCQ", "MCQ", "SHORT_ANSWER", "TRUE_FALSE"}
-ALLOWED_DIFFICULTIES = {"easy", "medium", "hard"}
+ALLOWED_TYPES = ("SCQ", "MCQ", "SHORT_ANSWER", "TRUE_FALSE")
+ALLOWED_DIFFICULTIES = ("easy", "medium", "hard")
 
 def validate_skeleton(data, expected_count: int, difficulty_distribution: dict | None = None):
     if not isinstance(data, list):

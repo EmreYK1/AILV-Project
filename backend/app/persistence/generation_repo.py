@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from ..models.sql_models import GenerationRequest as ORMGenReq
 from ..models.generate_models import GenerateRequest
+from .document_repo import find_owned_document_id
 from uuid import UUID
 from typing import Optional
 
@@ -12,6 +13,8 @@ def create_generation_request_db(
     request_type: str = "questions",
     slide_count: Optional[int] = None,
 ) -> ORMGenReq:
+    # Fremde oder inzwischen gelöschte Unterlagen werden nicht verknüpft.
+    document_id = find_owned_document_id(db, req.upload_document_id, user_id) if req.upload_document_id else None
     db_req = ORMGenReq(
         user_id=user_id,
         request_type=request_type,
@@ -23,6 +26,7 @@ def create_generation_request_db(
         difficulty_distribution=req.difficulty_distribution,
         context_text=req.context_text,
         upload_context=req.upload_context,
+        upload_document_id=document_id,
     )
     db.add(db_req)
     db.commit()

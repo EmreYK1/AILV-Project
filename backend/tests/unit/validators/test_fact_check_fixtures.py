@@ -5,10 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services.context_upload.pdf_service import (
-    MAX_EXTRACTED_TEXT_LENGTH,
-    extract_text_from_pdf,
-)
+from app.models.generate_models import MAX_CONTEXT_TEXT_LENGTH
+from app.services.context_upload.pdf_service import extract_text_from_pdf
 from app.services.validators.fact_check_validator import validate_fact_check
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "fact_check"
@@ -25,15 +23,14 @@ def _load(name):
 @pytest.mark.parametrize("name", NAMES)
 def test_expected_results_are_valid_for_txt(name):
     doc, questions, expected = _load(name)
-    assert len(doc) < MAX_EXTRACTED_TEXT_LENGTH
+    assert len(doc) < MAX_CONTEXT_TEXT_LENGTH
     validate_fact_check(expected, questions, doc)
 
 
 @pytest.mark.parametrize("name", NAMES)
 def test_expected_results_are_valid_for_pdf_text(name):
     _, questions, expected = _load(name)
-    text, truncated = extract_text_from_pdf((FIXTURES / f"doc_{name}.pdf").read_bytes())
-    assert not truncated
+    text = extract_text_from_pdf((FIXTURES / f"doc_{name}.pdf").read_bytes())
     validate_fact_check(expected, questions, text)
 
 

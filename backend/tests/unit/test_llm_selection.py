@@ -90,7 +90,9 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
     async def test_batches_share_one_provider(self):
         selected = object()
         with patch.object(batch_runner, "create_provider", return_value=selected) as factory, \
+             patch.object(batch_runner.settings, "question_batch_size", 10), \
              patch.object(batch_runner, "update_job"), \
+             patch.object(batch_runner, "generate_duplicate_replacements", return_value={}) as deduplicate, \
              patch.object(batch_runner, "generate_questions", new_callable=AsyncMock) as generate:
             generate.return_value = SimpleNamespace(questions=[])
             await batch_runner.run_question_batches(
@@ -102,10 +104,12 @@ class TestSelection(unittest.IsolatedAsyncioTestCase):
         for call in generate.call_args_list:
             self.assertIs(call.kwargs["llm_provider"], selected)
             self.assertEqual(call.args[0].model, "qwen3:8b")
+        self.assertIs(deduplicate.call_args.kwargs["llm_provider"], selected)
 
     async def test_failure_reaches_job_status(self):
         failing_runner = AsyncMock(side_effect=LLMAPIError("Ollama ist nicht erreichbar."))
-        with patch.object(job_runner, "ensure_job_not_cancelled"),              patch.object(job_runner, "update_job") as update:
+        with patch.object(job_runner, "ensure_job_not_cancelled"), \
+             patch.object(job_runner, "discard_partial_results"),              patch.object(job_runner, "update_job") as update:
             await job_runner.run_questions_job(
                 uuid4(), {"topic": "Datenbanken", "provider": "ollama"}, uuid4(),
                 session_factory=Mock, question_batch_runner=failing_runner,

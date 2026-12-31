@@ -3,8 +3,8 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 
-def _read_batch_size(name: str, maximum: int) -> int:
-    value = os.getenv(name, "10")
+def _read_batch_size(name: str, default: int, maximum: int) -> int:
+    value = os.getenv(name, str(default))
     message = f"{name} must be an integer between 1 and {maximum}; got {value!r}."
     try:
         size = int(value)
@@ -13,6 +13,18 @@ def _read_batch_size(name: str, maximum: int) -> int:
     if not 1 <= size <= maximum:
         raise RuntimeError(message)
     return size
+
+
+def _read_limit(name: str, default: int) -> int:
+    value = os.getenv(name, str(default))
+    message = f"{name} must be an integer of at least 1; got {value!r}."
+    try:
+        limit = int(value)
+    except ValueError as exc:
+        raise RuntimeError(message) from exc
+    if limit < 1:
+        raise RuntimeError(message)
+    return limit
 
 
 def _threshold_from_env() -> float:
@@ -61,12 +73,15 @@ class Settings:
     rate_limit_window_seconds: int = 900
     login_rate_limit_per_user: int = 5
     login_rate_limit_per_ip: int = 50
+    register_rate_limit_per_ip: int = 20
+    change_password_rate_limit_per_user: int = 5
+    verification_email_rate_limit_per_user: int = 3
     forgot_password_rate_limit_per_email: int = 3
     forgot_password_rate_limit_per_ip: int = 10
     reset_password_rate_limit_per_ip: int = 10
     trust_proxy_headers: bool = False
-    question_batch_size: int = 10
-    slide_batch_size: int = 10
+    question_batch_size: int = 30
+    slide_batch_size: int = 15
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -125,19 +140,22 @@ class Settings:
             allowed_origins=allowed_origins,
             enable_docs=enable_docs,
             frontend_base_url=frontend_base_url,
-            rate_limit_window_seconds=int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "900")),
-            login_rate_limit_per_user=int(os.getenv("LOGIN_RATE_LIMIT_PER_USER", "5")),
-            login_rate_limit_per_ip=int(os.getenv("LOGIN_RATE_LIMIT_PER_IP", "50")),
-            forgot_password_rate_limit_per_email=int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL", "3")),
-            forgot_password_rate_limit_per_ip=int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_PER_IP", "10")),
-            reset_password_rate_limit_per_ip=int(os.getenv("RESET_PASSWORD_RATE_LIMIT_PER_IP", "10")),
+            rate_limit_window_seconds=_read_limit("RATE_LIMIT_WINDOW_SECONDS", 900),
+            login_rate_limit_per_user=_read_limit("LOGIN_RATE_LIMIT_PER_USER", 5),
+            login_rate_limit_per_ip=_read_limit("LOGIN_RATE_LIMIT_PER_IP", 50),
+            register_rate_limit_per_ip=_read_limit("REGISTER_RATE_LIMIT_PER_IP", 20),
+            change_password_rate_limit_per_user=_read_limit("CHANGE_PASSWORD_RATE_LIMIT_PER_USER", 5),
+            verification_email_rate_limit_per_user=_read_limit("VERIFICATION_EMAIL_RATE_LIMIT_PER_USER", 3),
+            forgot_password_rate_limit_per_email=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_EMAIL", 3),
+            forgot_password_rate_limit_per_ip=_read_limit("FORGOT_PASSWORD_RATE_LIMIT_PER_IP", 10),
+            reset_password_rate_limit_per_ip=_read_limit("RESET_PASSWORD_RATE_LIMIT_PER_IP", 10),
             trust_proxy_headers=os.getenv("TRUST_PROXY_HEADERS", "false").strip().lower() == "true",
             ollama_enabled=os.getenv("OLLAMA_ENABLED", "false").lower() == "true",
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434").rstrip("/"),
             ollama_models=tuple(m.strip() for m in os.getenv("OLLAMA_MODELS", "qwen3:8b").split(",") if m.strip()),
             ollama_timeout_seconds=float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")),
-            question_batch_size=_read_batch_size("QUESTION_BATCH_SIZE", 50),
-            slide_batch_size=_read_batch_size("SLIDE_BATCH_SIZE", 30),
+            question_batch_size=_read_batch_size("QUESTION_BATCH_SIZE", 30, 50),
+            slide_batch_size=_read_batch_size("SLIDE_BATCH_SIZE", 15, 30),
             evaluation_embedding_model=(
                 os.getenv("EVALUATION_EMBEDDING_MODEL", "").strip() or "nomic-embed-text"
             ),

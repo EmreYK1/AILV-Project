@@ -53,4 +53,20 @@ describe('GuestRoute', () => {
 
     expect(screen.getByText('Login Seite')).toBeInTheDocument();
   });
+
+  it('leitet nach dem Login auf die ursprünglich angeforderte Seite', () => {
+    mockUseAuth.mockReturnValue({ isAuthenticated: true });
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/generate', search: '?topic=SQL' } } }]}
+      >
+        <Routes>
+          <Route path="/login" element={<GuestRoute><div>Login-Seite</div></GuestRoute>} />
+          <Route path="/generate" element={<div>Formular</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Formular')).toBeInTheDocument();
+  });
 });

@@ -41,11 +41,18 @@ from app.services.archive.slides_archive_service import (
 
 import datetime as _dt
 
+
+@pytest.fixture(autouse=True)
+def no_uploaded_document(monkeypatch):
+    for service in ("archive_read_service", "slides_archive_service"):
+        monkeypatch.setattr(f"app.services.archive.{service}.get_document_name", lambda db, request_id: None)
+
+
 def _make_request(user_id=None):
     r = SimpleNamespace()
     r.id = uuid4()
     r.user_id = user_id or uuid4()
-    r.topic = "Datenbanken"
+    r.display_title = "Datenbanken"
     r.language = "de"
     r.types = ["SCQ"]
     r.created_at = _dt.datetime(2024, 1, 1, tzinfo=_dt.timezone.utc)
@@ -96,6 +103,9 @@ def _make_slide(position=1):
     s.title = f"Folie {position}"
     s.bullets = ["Punkt 1"]
     s.examples = []
+    s.layout = None
+    s.columns = []
+    s.notes = None
     s.created_at = None
     return s
 

@@ -41,11 +41,17 @@ export interface FinalizeResponse {
   message: string;
 }
 
+export interface DeleteArchiveQuestionsResponse {
+  request_id: string;
+  deleted_count: number;
+  collection_deleted: boolean;
+}
+
 export interface UploadPdfResponse {
   filename: string;
   char_count: number;
   extracted_text: string;
-  was_truncated: boolean;
+  document_id?: string | null;
 }
 
 // Archive Types
@@ -72,6 +78,7 @@ export interface ArchiveQuestionsResponse {
   request_id: string;  // UUID
   topic: string;
   language: string;
+  document_name?: string | null;
   questions: GeneratedQuestion[];
 }
 

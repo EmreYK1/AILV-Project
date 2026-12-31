@@ -1,133 +1,161 @@
-/* Button-System
-   Varianten: .primary-button (Haupt-Aktion), .secondary-button (Neben-Aktion),
-              .danger-button (zusammen mit .primary-button: zerstörende Aktion)
-   Größen:    Standard 44px Höhe; .form-submit-button = volle Breite */
+/* Varianten: .primary-button (Haupt-Aktion) und .secondary-button (Neben-Aktion) */
 .primary-button,
-.secondary-button {
+.secondary-button,
+.course-button,
+.confirm-dialog-cancel,
+.confirm-dialog-confirm {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--spacing-sm);
-  min-height: 2.75rem;
-  padding: 0.625rem 1.25rem;
+  min-height: var(--control-height);
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-card);
+  color: var(--color-text-primary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: 1.25;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: background-color var(--transition-fast), border-color var(--transition-fast),
-    color var(--transition-fast), box-shadow var(--transition-fast);
+    color var(--transition-fast);
 }
 
-.primary-button {
-  background: var(--color-primary);
+.secondary-button:hover,
+.course-button:hover,
+.confirm-dialog-cancel:hover {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border-input);
+  color: var(--color-text-primary);
+}
+
+.primary-button,
+.course-button--primary {
+  background: var(--color-primary-fill);
+  border-color: transparent;
   color: #ffffff;
-  border: 1px solid var(--color-primary);
-  box-shadow: var(--shadow-sm);
 }
 
-.primary-button:hover {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-  box-shadow: var(--shadow-primary);
+.primary-button:hover,
+.course-button--primary:hover {
+  background: var(--color-primary-fill-hover);
+  border-color: transparent;
+  color: #ffffff;
 }
 
-.primary-button:active {
-  background: var(--color-primary-active);
-  border-color: var(--color-primary-active);
-  box-shadow: none;
+.primary-button:active,
+.course-button--primary:active {
+  background: var(--color-primary-fill-active);
+}
+
+.confirm-dialog-confirm {
+  background: var(--color-error-fill);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.confirm-dialog-confirm:hover {
+  background: var(--color-error-fill-hover);
 }
 
 .primary-button:disabled,
-.primary-button:disabled:hover,
 .secondary-button:disabled,
-.secondary-button:disabled:hover {
+.course-button:disabled,
+.confirm-dialog-cancel:disabled,
+.confirm-dialog-confirm:disabled {
   background: var(--color-disabled-bg);
-  border-color: var(--color-disabled-bg);
+  border-color: transparent;
   color: var(--color-disabled-text);
-  box-shadow: none;
   cursor: not-allowed;
 }
 
-.secondary-button {
-  background: var(--color-bg-card);
-  color: var(--color-primary);
-  border: 1px solid var(--color-primary-border);
+:is(.primary-button, .secondary-button, .course-button) > svg {
+  flex-shrink: 0;
+  width: 1.0625rem;
+  height: 1.0625rem;
 }
 
-.secondary-button:hover {
-  background: var(--color-primary-light);
-  border-color: var(--color-primary);
-}
-
-.secondary-button:active {
-  background: var(--color-primary-border);
-}
-
-/* Zerstörende Aktion (Löschen, Entfernen) */
-.primary-button.danger-button {
-  background: var(--color-error);
+/* Löschen neben anderen Aktionen: erst beim Zeigen rot */
+.danger-text-button:hover:not(:disabled) {
   border-color: var(--color-error);
+  color: var(--color-error-text);
 }
 
-.primary-button.danger-button:hover {
-  background: var(--color-error-hover);
-  border-color: var(--color-error-hover);
-  box-shadow: none;
+/* Knopf nur mit Symbol, z. B. Löschen in einer Listenzeile */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.icon-button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.icon-button:hover {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.icon-button--danger:hover {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .form-submit-button {
-  margin-top: var(--spacing-md);
-  align-self: stretch;
-  width: 100%;
-  min-height: 3rem;
-  font-size: var(--font-size-base);
+  min-height: 2.75rem;
+  padding-inline: 1.5rem;
 }
 
-/* Ladezustand im Submit-Button: zentrierter Spinner + Text, blockiert Klicks via `disabled`. */
+.page--auth .form-submit-button {
+  width: 100%;
+}
+
 .form-submit-button__loading {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--spacing-sm);
 }
 
-/* Wiederverwendbarer, formularspezifischer Spinner. Nutzt das globale `@keyframes spin` (archive.css). */
-.form-button-spinner {
-  display: inline-block;
+.form-button-spinner,
+.archive-btn-spinner,
+.export-dropdown__spinner {
+  flex-shrink: 0;
   width: 1rem;
   height: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #ffffff;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
-  flex-shrink: 0;
 }
 
-/* Responsive Button Styles */
-@media (max-width: 768px) {
-  .primary-button {
-    width: 100%;
-  }
-}
-
-/* Export Dropdown */
+/* Export-Menü */
 .export-dropdown {
   position: relative;
   display: inline-flex;
 }
 
-.export-dropdown__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
 .export-dropdown__chevron {
-  transition: transform 0.2s ease-out;
   flex-shrink: 0;
+  transition: transform var(--transition-base);
 }
 
 .export-dropdown__chevron--open {
@@ -136,54 +164,44 @@
 
 .export-dropdown__menu {
   position: absolute;
-  top: calc(100% + var(--spacing-sm));
+  top: calc(100% + var(--spacing-xs));
   right: 0;
-  min-width: 220px;
-  background: #ffffff;
+  z-index: 200;
+  min-width: 15rem;
+  padding: var(--spacing-xs);
+  background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: var(--spacing-xs) 0;
-  z-index: 200;
-  animation: dropdownIn 0.18s ease-out;
+  box-shadow: var(--shadow-popover);
+}
+
+/* Am unteren Dialogrand nach oben öffnen, sonst schneidet der Dialog das Menü ab */
+.questions-modal .export-dropdown__menu {
+  top: auto;
+  bottom: calc(100% + var(--spacing-xs));
 }
 
 .export-dropdown__item {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: 0.625rem;
   width: 100%;
-  text-align: left;
-  padding: var(--spacing-sm) var(--spacing-md);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-primary);
-  background: transparent;
+  min-height: var(--control-height);
+  padding: var(--spacing-sm) 0.625rem;
   border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
   cursor: pointer;
-  transition: background-color var(--transition-base), color var(--transition-base);
-  font-family: inherit;
 }
 
-.export-dropdown__item:hover:not(:disabled),
-.export-dropdown__item:focus-visible:not(:disabled) {
-  background-color: var(--color-bg-secondary);
-  color: var(--color-primary);
-  outline: none;
+.export-dropdown__item:hover:not(:disabled) {
+  background: var(--color-bg-secondary);
 }
 
 .export-dropdown__item:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.export-dropdown__spinner {
-  display: inline-block;
-  width: 0.9rem;
-  height: 0.9rem;
-  border: 2px solid rgba(79, 70, 229, 0.25);
-  border-top-color: var(--color-primary);
-  border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-  flex-shrink: 0;
 }

@@ -1,5 +1,11 @@
 import type { GenerateRequestFormValues, QuestionType } from '../types/generate';
 
+// Dieselben Grenzen wie im Backend (generate_models.py, slides_models.py, routes_upload.py).
+export const MAX_QUESTION_COUNT = 300;
+export const MIN_SLIDE_COUNT = 5;
+export const MAX_SLIDE_COUNT = 50;
+export const MAX_CONTEXT_TEXT_LENGTH = 50_000;
+export const MAX_PDF_SIZE_MB = 20;
 
 // Verfügbare Fragetypen für das Formular
 export const QUESTION_TYPE_OPTIONS: QuestionType[] = [
@@ -13,11 +19,11 @@ export const QUESTION_TYPE_OPTIONS: QuestionType[] = [
 export const getQuestionTypeLabel = (type: QuestionType | string): string => {
   switch (type) {
     case 'SCQ':
-      return 'SCQ (Single Choice)';
+      return 'Single Choice';
     case 'MCQ':
-      return 'MCQ (Multiple Response)';
+      return 'Multiple Response';
     case 'SHORT_ANSWER':
-      return 'Kurzantwort (Freitext)';
+      return 'Kurzantwort';
     case 'TRUE_FALSE':
       return 'Wahr/Falsch';
     default:

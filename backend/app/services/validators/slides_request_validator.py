@@ -1,14 +1,12 @@
 from fastapi import HTTPException, status
 from ...core.exceptions import ContextTextTooLongError
-from ...models.slides_models import SlidesGenerateRequest
+from ...models.generate_models import MAX_CONTEXT_TEXT_LENGTH
+from ...models.slides_models import MAX_SLIDE_COUNT, MIN_SLIDE_COUNT, SlidesGenerateRequest
 from .custom_prompt_validator import validate_custom_prompts_dict
 
 ALLOWED_LANGUAGES = {"de", "en"}
 MIN_TOPIC_LENGTH = 3
 MAX_TOPIC_LENGTH = 200
-MIN_SLIDE_COUNT = 5
-MAX_SLIDE_COUNT = 30
-MAX_CONTEXT_TEXT_LENGTH = 5000
 
 
 class SlidesGenerateRequestValidator:

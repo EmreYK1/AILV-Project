@@ -51,3 +51,14 @@ def store_generated_questions(
         db.refresh(obj)
 
     return objs
+
+
+# Ohne Commit, damit Entwürfe und Job-Ergebnis in einer Transaktion geändert werden.
+def update_generated_questions(db: Session, request_id: UUID, changes: dict[str, dict]) -> None:
+    drafts = db.query(ORMGeneratedQuestion).filter(
+        ORMGeneratedQuestion.request_id == request_id,
+        ORMGeneratedQuestion.id.in_([UUID(question_id) for question_id in changes]),
+    )
+    for draft in drafts:
+        for field, value in changes[str(draft.id)].items():
+            setattr(draft, field, value)

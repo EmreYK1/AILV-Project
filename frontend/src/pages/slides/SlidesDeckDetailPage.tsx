@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import type { DeckSlideItem, SlideDraft } from '../../types/slides';
 import type { Course } from '../../types/courses';
+import { CoursePicker } from '../../components/courses';
+import { RegenerateSlideDialog } from '../../components/slides/RegenerateSlideDialog';
 import { SlidesPreview } from '../../components/slides/SlidesPreview';
-import { ErrorBanner, ConfirmDialog, Modal, SlidesExportDropdownButton } from '../../components/shared';
+import { ErrorBanner, ConfirmDialog, Modal, RenameDialog, SlidesExportDropdownButton, SourceDocumentButton } from '../../components/shared';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import { useDeckDetail } from '../../hooks/slides/useDeckDetail';
+import { useUnsavedChanges } from '../../hooks/shared/useUnsavedChanges';
 import { listCourses } from '../../services/coursesApi';
-import { ApiError } from '../../error-handling/AppErrors';
+import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 
 const toDrafts = (slides: DeckSlideItem[]): SlideDraft[] =>
   slides.map((slide) => ({
@@ -17,6 +21,9 @@ const toDrafts = (slides: DeckSlideItem[]): SlideDraft[] =>
     bullets: slide.bullets || [],
     body_text: slide.body_text ?? null,
     examples: slide.examples || [],
+    layout: slide.layout ?? null,
+    columns: slide.columns ?? [],
+    notes: slide.notes ?? null,
   }));
 
 export const SlidesDeckDetailPage: React.FC = () => {
@@ -28,10 +35,12 @@ export const SlidesDeckDetailPage: React.FC = () => {
   const [courseDraft, setCourseDraft] = useState<string[]>([]);
   const [isEditingCourses, setIsEditingCourses] = useState(false);
   const [isSavingCourses, setIsSavingCourses] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [regenerateIndex, setRegenerateIndex] = useState<number | null>(null);
   const [courseError, setCourseError] = useState<string | null>(null);
 
   useEffect(() => {
-    listCourses().then(setCourses).catch((loadError) => setCourseError(loadError instanceof Error ? loadError.message : 'Lehrveranstaltungen konnten nicht geladen werden.'));
+    listCourses().then(setCourses).catch((loadError) => setCourseError(getUserFriendlyMessage(loadError)));
   }, []);
 
   const {
@@ -46,6 +55,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
     handleDeleteConfirm,
     handleUpdateDeck,
     handleUpdateCourses,
+    handleRename,
     handleBack,
   } = useDeckDetail(deckId);
 
@@ -54,14 +64,19 @@ export const SlidesDeckDetailPage: React.FC = () => {
     if (deck && deck.slides) {
       setEditedSlides(toDrafts(deck.slides));
     }
-  }, [deck]);
+  }, [deck?.slides]);
+
+  const hasUnsavedChanges =
+    isEditing && !isDeleting && deck !== null &&
+    JSON.stringify(editedSlides) !== JSON.stringify(toDrafts(deck.slides));
+  const { dialogProps: unsavedChangesDialog } = useUnsavedChanges(hasUnsavedChanges);
 
   if (isLoading) {
     return (
       <div className="page">
         <div className="archive-loading-state">
           <div className="archive-loading-spinner" aria-hidden="true"></div>
-          <p>Foliendeck wird geladen...</p>
+          <p>Foliendeck wird geladen …</p>
         </div>
       </div>
     );
@@ -70,22 +85,10 @@ export const SlidesDeckDetailPage: React.FC = () => {
   if (error && !deck) {
     return (
       <div className="page">
-        <div className="archive-back-button">
-          <button type="button" className="secondary-button" onClick={handleBack}>
-            <svg
-              className="archive-back-icon"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Zurück zum Archiv
-          </button>
-        </div>
+        <button type="button" className="back-link" onClick={handleBack}>
+          <ArrowLeft aria-hidden="true" />
+          Zurück zum Archiv
+        </button>
         <ErrorBanner message={error} />
       </div>
     );
@@ -102,8 +105,15 @@ export const SlidesDeckDetailPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    await handleUpdateDeck(editedSlides);
-    setIsEditing(false);
+    if (await handleUpdateDeck(editedSlides)) {
+      setIsEditing(false);
+    }
+  };
+
+  const toggleCourse = (courseId: string) => {
+    setCourseDraft((current) => current.includes(courseId)
+      ? current.filter((id) => id !== courseId)
+      : [...current, courseId]);
   };
 
   const saveCourseAssignment = async () => {
@@ -114,46 +124,42 @@ export const SlidesDeckDetailPage: React.FC = () => {
       await handleUpdateCourses(courseDraft);
       setIsEditingCourses(false);
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : 'Die LV-Zuordnung konnte nicht gespeichert werden.';
-      setCourseError(saveError instanceof ApiError && saveError.statusCode === 404
-        ? 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Die bisherige Zuordnung bleibt erhalten.'
-        : `Die LV-Zuordnung konnte nicht gespeichert werden: ${message}`);
+      setCourseError(getCourseAssignmentErrorMessage(saveError));
     }
     setIsSavingCourses(false);
   };
 
   return (
     <div className="page">
-      <div className="archive-back-button">
-        <button type="button" className="secondary-button" onClick={handleBack} disabled={isDeleting}>
-          <svg
-            className="archive-back-icon"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Zurück zum Archiv
-        </button>
-      </div>
+      <button type="button" className="back-link" onClick={handleBack} disabled={isDeleting}>
+        <ArrowLeft aria-hidden="true" />
+        Zurück zum Archiv
+      </button>
 
       <h1 className="page-title">{deck.name}</h1>
       <p className="page-description">
-        Erstellt am {deck.created_at ? formatDateToGerman(deck.created_at) : 'Unbekannt'} • {deck.slides.length} Folien
+        {deck.slides.length} {deck.slides.length === 1 ? 'Folie' : 'Folien'}
+        {deck.created_at && `, erstellt am ${formatDateToGerman(deck.created_at)}`}
       </p>
-
-      {error && <ErrorBanner message={error} />}
 
       {/* Folien-Vorschau im Modal */}
       <Modal
         isOpen={isPreviewOpen}
         title={deck.name}
+        titleAction={(
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Titel ändern"
+            title="Titel ändern"
+            onClick={() => setIsRenaming(true)}
+          >
+            <Pencil aria-hidden="true" />
+          </button>
+        )}
         onClose={handleBack}
         size="large"
+        variant="result"
         labelledById="deck-preview-title"
       >
         <section className={`archive-question-courses${isEditingCourses ? ' archive-question-courses--editing' : ''}`} aria-label="LV-Zuordnung des Foliendecks">
@@ -161,10 +167,15 @@ export const SlidesDeckDetailPage: React.FC = () => {
             <strong>Lehrveranstaltungen:</strong>{' '}
             {(deck.course_ids ?? []).length ? (deck.course_ids ?? []).map((id) => <span key={id} className="archive-course-chip">{courses.find((course) => course.id === id)?.name ?? 'Unbekannte LV'}</span>) : <span className="archive-course-chip archive-course-chip--general">Allgemein</span>}
           </div>
+          {deck.request_id && deck.document_name && (
+            <SourceDocumentButton requestId={deck.request_id} name={deck.document_name} />
+          )}
           {!isEditingCourses ? <button type="button" className="secondary-button archive-question-courses-edit" onClick={() => { setCourseDraft(deck.course_ids ?? []); setCourseError(null); setIsEditingCourses(true); }}>LV-Zuordnung ändern</button> : <div className="archive-question-courses-editor">
             <fieldset disabled={isSavingCourses}>
               <legend>Lehrveranstaltungen auswählen</legend>
-              {courses.length === 0 ? <p>Keine eigenen LVs verfügbar.</p> : courses.map((course) => <label key={course.id} className="archive-course-option"><input type="checkbox" checked={courseDraft.includes(course.id)} onChange={() => setCourseDraft((current) => current.includes(course.id) ? current.filter((id) => id !== course.id) : [...current, course.id])} />{course.name}</label>)}
+              {courses.length === 0
+                ? <p>Keine eigenen LVs verfügbar.</p>
+                : <CoursePicker courses={courses} selectedIds={courseDraft} onToggle={toggleCourse} disabled={isSavingCourses} />}
             </fieldset>
             <p className="archive-question-courses-hint">Keine Auswahl = Allgemein (alle Zuordnungen entfernen).</p>
             {courseError && <ErrorBanner message={courseError} />}
@@ -181,36 +192,41 @@ export const SlidesDeckDetailPage: React.FC = () => {
           slides={editedSlides}
           isEditing={isEditing}
           onSlideChange={handleSlideChange}
+          onRegenerate={isEditing ? setRegenerateIndex : undefined}
         />
 
+        <ErrorBanner message={error} />
+
         {updateSuccess && (
-          <div className="success-banner success-banner--modal" style={{ marginBottom: '1rem' }}>
-            Änderungen erfolgreich gespeichert!
+          <div className="success-banner success-banner--modal" role="status">
+            <strong>Gespeichert:</strong> Die Folien wurden aktualisiert.
           </div>
         )}
 
         <div className="questions-modal-actions">
           <button
             type="button"
-            className="secondary-button archive-button-with-icon"
+            className="secondary-button danger-text-button questions-modal-actions-start"
             onClick={() => setIsDeleteDialogOpen(true)}
             disabled={isDeleting || isUpdating}
-            style={{ marginRight: 'auto' }}
           >
-            <svg
-              className="archive-btn-icon"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
+            <Trash2 aria-hidden="true" />
             Löschen
           </button>
 
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handleBack}
+            disabled={isUpdating}
+          >
+            Schließen
+          </button>
+          <SlidesExportDropdownButton
+            jobId={deckId ?? ''}
+            mode="archive"
+            disabled={isDeleting || isUpdating}
+          />
           {isEditing ? (
             <>
               <button
@@ -232,7 +248,7 @@ export const SlidesDeckDetailPage: React.FC = () => {
                 onClick={handleSave}
                 disabled={isUpdating}
               >
-                {isUpdating ? 'Wird gespeichert...' : 'Änderungen speichern'}
+                {isUpdating ? 'Wird gespeichert …' : 'Änderungen speichern'}
               </button>
             </>
           ) : (
@@ -245,34 +261,34 @@ export const SlidesDeckDetailPage: React.FC = () => {
               Folien bearbeiten
             </button>
           )}
-
-          <SlidesExportDropdownButton
-            jobId={deckId ?? ''}
-            mode="archive"
-            disabled={isDeleting || isUpdating}
-          />
-
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={handleBack}
-            disabled={isUpdating}
-          >
-            Schließen
-          </button>
         </div>
       </Modal>
 
+      {deckId && regenerateIndex !== null && (
+        <RegenerateSlideDialog
+          deckId={deckId}
+          slide={editedSlides[regenerateIndex]}
+          onAccept={(slide) => {
+            handleSlideChange(regenerateIndex, slide);
+            setRegenerateIndex(null);
+          }}
+          onClose={() => setRegenerateIndex(null)}
+        />
+      )}
+      {isRenaming && (
+        <RenameDialog currentTitle={deck.name} onSave={handleRename} onClose={() => setIsRenaming(false)} />
+      )}
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
         title="Foliendeck löschen"
-        description={`Möchten Sie das Foliendeck "${deck.name}" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`}
-        confirmLabel={isDeleting ? 'Wird gelöscht...' : 'Endgültig löschen'}
+        description={`Möchten Sie das Foliendeck „${deck.name}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`}
+        confirmLabel={isDeleting ? 'Wird gelöscht …' : 'Endgültig löschen'}
         cancelLabel="Abbrechen"
         onConfirm={handleDeleteConfirm}
         onCancel={() => !isDeleting && setIsDeleteDialogOpen(false)}
         isLoading={isDeleting}
       />
+      <ConfirmDialog {...unsavedChangesDialog} />
     </div>
   );
 };

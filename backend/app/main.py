@@ -1,10 +1,13 @@
 import logging
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from .config import settings
 from .core.exceptions import (AppError)
+from .core.input_checks import reject_nul_characters
 from .api.routes_generate import router as generate_router
 from .api.routes_archive import router as archive_router
 from .api.routes_archive_extend import router as archive_extend_router
@@ -19,6 +22,7 @@ from .api.routes_export import router as export_router
 from .api.routes_archive_export import router as archive_export_router
 from .api.routes_courses import router as courses_router
 from .api.routes_evaluation import router as evaluation_router
+from .services.job_recovery import fail_interrupted_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +33,7 @@ app = FastAPI(
     description="Backend-Service für die AI-LV Projektarchitektur",
     docs_url="/docs" if settings.enable_docs else None,
     redoc_url="/redoc" if settings.enable_docs else None,
+    dependencies=[Depends(reject_nul_characters)],
 )
 
 # CORS-Konfiguration: erlaubt Aufrufe vom Vite-Frontend auf Port 3000/5173
@@ -42,9 +47,13 @@ app.add_middleware(
 )
 
 @app.on_event("startup")
-async def startup_check():
+def startup_check():
     if not settings.openai_api_key:
         logger.warning("OPENAI_API_KEY missing; OpenAI generation unavailable.")
+    try:
+        fail_interrupted_jobs()
+    except SQLAlchemyError:
+        logger.exception("Interrupted jobs could not be checked")
 
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError):
@@ -55,6 +64,12 @@ async def handle_app_error(request: Request, exc: AppError):
             "detail": exc.detail,
         },
     )
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, exc: RequestValidationError):
+    # Ohne die Eingabe selbst: Sie kann ein Passwort oder nicht darstellbare Zeichen enthalten.
+    errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 @app.get("/health")
 def health():

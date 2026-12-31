@@ -329,7 +329,7 @@ async def test_error_on_one_question_is_stored_and_run_continues(
     body = _start(client, owner["headers"], test_set["id"]).json()
     llm = FakeLLMProvider([
         "Antwort eins.",
-        LLMAPIError("Ollama hat nicht innerhalb von 120 Sekunden geantwortet."),
+        LLMAPIError("Ollama hat nicht innerhalb von 120 Sekunden geantwortet.", detail="ReadTimeout"),
         "   ",  # leere Antwort
     ])
 

@@ -1,7 +1,9 @@
+from uuid import UUID
+
 from pydantic import BaseModel
 
 class PDFUploadResponse(BaseModel):
     filename: str
     char_count: int
     extracted_text: str
-    was_truncated: bool
+    document_id: UUID | None = None

@@ -16,15 +16,9 @@ export interface GenerationSelection {
   model: string;
 }
 
-// 'load': Auswahl nach dem Laden angepasst. 'user': Nutzer hat gewählt.
-export type SelectionChangeSource = 'load' | 'user';
-
 interface UseGenerationModelsProps {
   selection: GenerationSelection;
-  onSelectionChange: (
-    next: GenerationSelection,
-    source: SelectionChangeSource,
-  ) => void;
+  onSelectionChange: (next: GenerationSelection) => void;
   // Während eine Generierung läuft, darf die Auswahl nicht geändert werden.
   isLocked?: boolean;
 }
@@ -115,7 +109,7 @@ export function useGenerationModels({
         }
 
         if (previous.provider !== provider || previous.model !== model) {
-          onChangeRef.current({ provider, model }, 'load');
+          onChangeRef.current({ provider, model });
         }
       } catch {
         if (cancelled) return;
@@ -192,16 +186,13 @@ export function useGenerationModels({
         entry.available,
     );
 
-    onSelectionChange(
-      {
-        provider,
-        model:
-          previous.provider === provider && currentModel
-            ? currentModel.model
-            : firstAvailable?.model ?? '',
-      },
-      'user',
-    );
+    onSelectionChange({
+      provider,
+      model:
+        previous.provider === provider && currentModel
+          ? currentModel.model
+          : firstAvailable?.model ?? '',
+    });
   };
 
   const setModel = (model: string): void => {
@@ -216,15 +207,12 @@ export function useGenerationModels({
         selectedModel?.reason ??
           'Dieses Modell ist nicht verfügbar oder nicht freigegeben.',
       );
-      onSelectionChange({ provider: selection.provider, model: '' }, 'user');
+      onSelectionChange({ provider: selection.provider, model: '' });
       return;
     }
 
     setSelectionError(null);
-    onSelectionChange(
-      { provider: selection.provider, model: selectedModel.model },
-      'user',
-    );
+    onSelectionChange({ provider: selection.provider, model: selectedModel.model });
   };
 
   const checkSelectionBeforeSubmit = (): boolean => {

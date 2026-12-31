@@ -230,6 +230,7 @@ async def test_all_batches_share_one_provider(monkeypatch):
     selected = object()
     factory = Mock(return_value=selected)
     generate = AsyncMock(return_value=SimpleNamespace(slides=[]))
+    monkeypatch.setattr(batch_runner.settings, "slide_batch_size", 10)
     monkeypatch.setattr(batch_runner, "create_provider", factory)
     outline = AsyncMock(return_value=[{}] * 12)
     monkeypatch.setattr(batch_runner, "generate_slides_outline", outline)

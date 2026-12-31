@@ -15,10 +15,7 @@ import {
 import { useFormWithTouchedValidation } from '../shared/useFormWithTouchedValidation';
 import { generateSlides, finalizeSlides } from '../../services/slidesApi';
 import { cancelJob } from '../../services/jobsApi';
-import {
-  getGenerationErrorMessage,
-  getUserFriendlyMessage,
-} from '../../error-handling/errorMappers';
+import { getGenerationErrorMessage } from '../../error-handling/errorMappers';
 import type { GenerationProvider } from '../../services/generationModelsApi';
 import {
   useGenerationModels,
@@ -27,6 +24,7 @@ import {
 } from '../shared/useGenerationModels';
 import { sanitizeToDigitsOnly } from '../../utils/inputSanitizer';
 import { useJobContext } from '../../context/JobContext';
+import { getJobProgress } from '../../utils/jobProgress';
 
 export interface SlidesFormValues {
   topic: string;
@@ -35,6 +33,8 @@ export interface SlidesFormValues {
   contentMode: ContentMode;
   contextText: string;
   uploadContext: string;
+  uploadDocumentId?: string;
+  courseIds: string[];
   // KI-Auswahl (SCRUM-71), gleiche Regeln wie im Fragenformular.
   provider: GenerationProvider;
   model: string;
@@ -47,6 +47,7 @@ const INITIAL_VALUES: SlidesFormValues = {
   contentMode: 'bullets',
   contextText: '',
   uploadContext: '',
+  courseIds: [],
   provider: 'openai',
   model: '',
 };
@@ -64,6 +65,7 @@ const toApiRequest = (
     contentMode: values.contentMode,
     ...(trimmedContext ? { contextText: trimmedContext } : {}),
     ...(values.uploadContext ? { uploadContext: values.uploadContext } : {}),
+    ...(values.uploadDocumentId ? { uploadDocumentId: values.uploadDocumentId } : {}),
     ...(customPrompts ? { customPrompts } : {}),
     provider: values.provider,
     ...(values.model ? { model: values.model } : {}),
@@ -100,12 +102,14 @@ export interface UseSlidesGenerateFormReturn {
     event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => void;
   handleSubmit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
-  setUploadContext: (value: string | undefined) => void;
+  setUploadContext: (value: string | undefined, documentId?: string) => void;
+  courseIds: string[]; // Auswahl für das Speichern; kommt aus dem Job und übersteht damit das Neuladen
+  setCourseIds: (courseIds: string[]) => void;
   regenerate: () => Promise<void>;
-  saveSlides: (name: string, courseIds?: string[]) => Promise<void>;
+  saveSlides: (draft: SlidesGenerateResponse, name: string, courseIds: string[]) => Promise<void>;
   cancelGeneration: () => Promise<void>;
   isSaving: boolean;
-  isSaved: boolean;
+  savedDeckId: string | null;
 }
 
 export function useSlidesGenerateForm(
@@ -113,9 +117,8 @@ export function useSlidesGenerateForm(
 ): UseSlidesGenerateFormReturn {
   const { customPrompts } = props;
   const { activeJob, addJob, dismissJob } = useJobContext();
-  const [isSaved, setIsSaved] = useState(false);
+  const [savedDeckId, setSavedDeckId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [requestId, setRequestId] = useState<string | null>(null);
   const [persistentJobId, setPersistentJobId] = useState<string | null>(null);
   const slidesJob = activeJob?.jobType === 'generate_slides' ? activeJob : null;
 
@@ -127,13 +130,12 @@ export function useSlidesGenerateForm(
   ): Promise<void> => {
     setIsLoading(true);
     dismissJob();
-    setRequestId(null);
     props.onGenerateStart?.();
     try {
       const result = await generateSlides(toApiRequest(values, customPrompts));
-      addJob(result.job_id, 'generate_slides'); // Job im Context registrieren → Polling startet
+      addJob(result.job_id, 'generate_slides', values.courseIds); // Job im Context registrieren → Polling startet
       setPersistentJobId(result.job_id);
-      setIsSaved(false);
+      setSavedDeckId(null);
     } catch (error) {
       // z. B. HTTP 422 „Dieses Modell ist auf diesem Server nicht freigegeben.“
       setSubmitError(getGenerationErrorMessage(error));
@@ -182,8 +184,9 @@ export function useSlidesGenerateForm(
   };
 
   // Wird von der PdfUpload-Komponente aufgerufen, sobald der Text extrahiert ist.
-  const setUploadContext = (value: string | undefined) => {
+  const setUploadContext = (value: string | undefined, documentId?: string) => {
     base.setFieldValue('uploadContext', value ?? '');
+    base.setFieldValue('uploadDocumentId', documentId);
   };
 
   // Nutzt dieselben Formularwerte wie der letzte Submit, ohne das Formular zu leeren.
@@ -192,20 +195,22 @@ export function useSlidesGenerateForm(
     await submitValues(base.formValues, base.setSubmitError, base.setIsLoading);
   };
 
-  const saveSlides = async (name: string, courseIds: string[] = []): Promise<void> => {
-    if (!requestId) return;
+  // Fehler gehen an den Speichern-Dialog, der sie anzeigt und offen bleibt.
+  const saveSlides = async (
+    draft: SlidesGenerateResponse,
+    name: string,
+    courseIds: string[],
+  ): Promise<void> => {
     setIsSaving(true);
     try {
-      await finalizeSlides({ request_id: requestId, name, course_ids: courseIds });
-      setIsSaved(true);
-    } catch (error) {
-      const isMissingCourse = typeof error === 'object'
-        && error !== null
-        && 'statusCode' in error
-        && error.statusCode === 404;
-      base.setSubmitError(isMissingCourse && courseIds.length > 0
-        ? 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Das Foliendeck wurde nicht gespeichert.'
-        : getUserFriendlyMessage(error));
+      const result = await finalizeSlides({
+        request_id: draft.request_id,
+        name,
+        course_ids: courseIds,
+        slides: draft.slides,
+      });
+      setSavedDeckId(result.deck_id);
+      dismissJob();
     } finally {
       setIsSaving(false);
     }
@@ -223,14 +228,13 @@ export function useSlidesGenerateForm(
     } finally {
       dismissJob();
       setPersistentJobId(null);
-      setRequestId(null);
     }
   };
 
   const clearJobId = (): void => {
     dismissJob();
     setPersistentJobId(null);
-    setRequestId(null);
+    base.setSubmitError(null);
   };
 
   useEffect(
@@ -252,7 +256,6 @@ export function useSlidesGenerateForm(
 
       const result = slidesJob.resultData as SlidesGenerateResponse;
       if (Array.isArray(result.slides) && typeof result.request_id === 'string') {
-        setRequestId(result.request_id);
         props.onSuccess?.(result);
       } else {
         base.setSubmitError('Ungültiges Ergebnisformat vom Job-Status.');
@@ -269,7 +272,7 @@ export function useSlidesGenerateForm(
     isSubmitting: base.isLoading,
     jobId: persistentJobId ?? slidesJob?.jobId ?? null,
     jobStatus: slidesJob?.status ?? null,
-    jobProgress: slidesJob?.progress ?? null,
+    jobProgress: slidesJob ? getJobProgress(slidesJob) : null,
     jobStageLabel: slidesJob?.stageLabel ?? null,
     clearJobId,
     hasValidationErrors: Object.keys(base.errors).length > 0,
@@ -277,11 +280,13 @@ export function useSlidesGenerateForm(
     handleBlur: base.handleBlur,
     handleSubmit,
     setUploadContext,
+    courseIds: slidesJob?.courseIds ?? base.formValues.courseIds,
+    setCourseIds: (courseIds) => base.setFieldValue('courseIds', courseIds),
     regenerate,
     saveSlides,
     cancelGeneration,
     isSaving,
-    isSaved,
+    savedDeckId,
   };
 }
 

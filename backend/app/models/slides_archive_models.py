@@ -1,7 +1,10 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from .archive_models import Instruction
+from .slides_models import SlideColumn, SlideDraft, SlideLayout
 
 
 class DeckSlideItem(BaseModel):
@@ -12,6 +15,9 @@ class DeckSlideItem(BaseModel):
     bullets: list[str] = Field(default_factory=list)
     body_text: str | None = None
     examples: list[str] = Field(default_factory=list)
+    layout: SlideLayout | None = None
+    columns: list[SlideColumn] = Field(default_factory=list)
+    notes: str | None = None
     created_at: datetime | None = None
 
 
@@ -35,6 +41,7 @@ class DeckDetailResponse(BaseModel):
     name: str
     created_at: datetime | None = None
     course_ids: list[UUID] = Field(default_factory=list)
+    document_name: str | None = None  # hochgeladenes PDF, falls gespeichert
     slides: list[DeckSlideItem] = Field(default_factory=list)
 
 
@@ -50,9 +57,25 @@ class SlideUpdateItem(BaseModel):
     bullets: list[str] = Field(default_factory=list)
     body_text: str | None = None
     examples: list[str] = Field(default_factory=list)
+    layout: SlideLayout | None = None
+    columns: list[SlideColumn] = Field(default_factory=list)
+    notes: str | None = None
 
 class DeckUpdateRequest(BaseModel):
-    slides: list[SlideUpdateItem] = Field(default_factory=list)
+    slides: list[SlideUpdateItem] = Field(min_length=1)
+
+    @field_validator("slides")
+    @classmethod
+    def _positions_are_unique(cls, slides: list[SlideUpdateItem]) -> list[SlideUpdateItem]:
+        if len({slide.position for slide in slides}) != len(slides):
+            raise ValueError("Slide positions must be unique.")
+        return slides
+
+
+class RegenerateSlideRequest(BaseModel):
+    # Die Folie kommt vom Browser, weil sie noch nicht gespeicherte Änderungen enthalten kann.
+    slide: SlideDraft
+    instruction: Instruction = None
 
 
 class DeckCoursesAssignmentRequest(BaseModel):

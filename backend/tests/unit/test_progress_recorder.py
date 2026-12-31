@@ -12,6 +12,7 @@ Netzwerk noch produktive Dateipfade benötigt.
 import importlib
 import inspect
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pymupdf
@@ -303,7 +304,9 @@ async def test_progress_callback_receives_batch_progress_in_order(
             "Response", (), {"questions": [_StubResponse({"stem": f"q{i}"}) for i in range(req.count)]}
         )()
 
+    monkeypatch.setattr(batch_runner.settings, "question_batch_size", 10)
     monkeypatch.setattr(batch_runner, "generate_questions", fake_generate_questions)
+    monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", AsyncMock(return_value={}))
     recorder = ProgressRecorder()
 
     questions, _ = await batch_runner.run_question_batches(
@@ -440,10 +443,9 @@ def test_pdf_is_processed_from_relative_tmp_path_only(tmp_path, tmp_path_factory
     pdf_path.parent.mkdir()
     _write_pdf(pdf_path, "Relationale Datenbanken")
 
-    text, was_truncated = extract_text_from_pdf(pdf_path.read_bytes(), filename=pdf_path.name)
+    text = extract_text_from_pdf(pdf_path.read_bytes(), filename=pdf_path.name)
 
     assert "Relationale Datenbanken" in text
-    assert was_truncated is False
     # Dateien liegen im von Pytest verwalteten Basisverzeichnis, nicht im Projekt.
     assert tmp_path_factory.getbasetemp() in pdf_path.parents
     assert Path.cwd() not in pdf_path.parents
@@ -459,7 +461,7 @@ def test_progress_is_recorded_while_processing_files(tmp_path):
         files.append(path)
 
     for done, path in enumerate(files, start=1):
-        text, _ = extract_text_from_pdf(path.read_bytes(), filename=path.name)
+        text = extract_text_from_pdf(path.read_bytes(), filename=path.name)
         assert f"Inhalt {done - 1}" in text
         recorder(done * 100 // len(files), f"{path.name} verarbeitet")
 

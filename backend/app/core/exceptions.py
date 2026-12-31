@@ -154,6 +154,15 @@ class UploadFileTooLargeError(AppError):
         super().__init__(f"The uploaded file exceeds the maximum size of {max_mb} MB.")
         self.max_mb = max_mb
 
+class UploadTextTooLongError(AppError):
+    status_code = 422
+    error_code = "upload_text_too_long"
+
+    def __init__(self, max_length: int, actual_length: int):
+        super().__init__(
+            f"The PDF text exceeds the maximum length of {max_length} characters (got {actual_length})."
+        )
+
 class SlideOutlineValidationError(AppError):
     status_code = 422
     error_code = "invalid_slide_outline"

@@ -3,12 +3,41 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
-from ..json_utils import safe_parse_json
+from ..json_utils import parse_json_with_formulas
 from ...core.exceptions import LLMJSONError, SlidesContentValidationError
-from ..validators.slides_content_validator import validate_slides_content
+from ..validators.slides_content_validator import LAYOUT_RULES, validate_slides_content
 from .stage_runner import StageRunner, run_stage
 from ..llm_provider import LLMProvider
 from ...models.slides_models import DEFAULT_CONTENT_MODE
+
+
+def apply_layouts(slides: list[dict], source: list[dict]) -> None:
+    """Das Layout steht seit der Gliederung fest; Felder, die es nicht anzeigt, fallen weg."""
+    for slide, source_slide in zip(slides, source):
+        slide.setdefault("bullets", [])
+        slide.pop("layout", None)
+        layout = source_slide.get("layout")
+        if layout is not None:
+            slide["layout"] = layout
+        if layout != "comparison":
+            slide.pop("columns", None)
+        if layout == "code":
+            slide["examples"] = []
+        shows_text = layout is None or LAYOUT_RULES[layout].has_text
+        if not shows_text or not slide.get("body_text"):
+            slide.pop("body_text", None)
+
+
+def _align_with_outline(content: object, outline: list[dict]) -> object:
+    """Modelle liefern manchmal auch Folien anderer Batches oder formulieren Titel um. Die Gliederung gilt."""
+    if not isinstance(content, list) or not all(isinstance(slide, dict) for slide in content):
+        return content
+    titles = [(item["position"], item["title"]) for item in outline]
+    return [
+        {**slide, "title": title}
+        for slide in content for position, title in titles
+        if slide.get("position") == position
+    ]
 
 
 async def generate_valid_slides_content(
@@ -48,8 +77,9 @@ async def generate_valid_slides_content(
         )
 
         try:
-            content = safe_parse_json(llm_response)
+            content = _align_with_outline(parse_json_with_formulas(llm_response), outline)
             validate_slides_content(content, outline, content_mode)
+            apply_layouts(content, outline)
             return content
 
         except (LLMJSONError, SlidesContentValidationError) as e:

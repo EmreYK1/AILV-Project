@@ -1,6 +1,7 @@
 # backend\app\api\routes_archive.py
 # API-Endpunkte für das Archiv finalisierter Fragen
 
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -13,20 +14,27 @@ from ..models.archive_models import (
     ArchiveQuestionsResponse,
     UpdateArchiveQuestionsRequest,
     ArchiveDeleteResponse,
+    ArchiveQuestionSelection,
+    DeleteArchiveQuestionsResponse,
 )
 from ..models.course_models import (
+    CollectionCoursesRequest,
+    CollectionCoursesResponse,
     QuestionCoursesAssignmentRequest,
     QuestionCoursesAssignmentResponse,
 )
+from ..models.rename_models import RenameRequest, RenameResponse
 from ..services import course_service
-from ..services.archive.archive_delete_service import delete_archive_entry
+from ..services.archive.archive_delete_service import delete_archive_entry, delete_archive_questions
 from ..services.archive.archive_read_service import (
     get_all_finalized_topics,
     get_questions_for_request,
 )
-from ..services.archive.archive_update_service import update_questions_for_request
+from ..services.archive.archive_update_service import rename_collection, update_questions_for_request
 from ..core.auth_utils import get_current_user
 from ..db import get_db
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -97,6 +105,26 @@ def assign_question_courses_endpoint(
     )
 
 
+@router.put("/archive/{request_id}/courses", response_model=CollectionCoursesResponse)
+def assign_collection_courses_endpoint(
+    request_id: UUID,
+    payload: CollectionCoursesRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CollectionCoursesResponse:
+    return course_service.assign_courses_to_collection(db, current_user.id, request_id, payload)
+
+
+@router.put("/archive/{request_id}/title", response_model=RenameResponse)
+def rename_collection_endpoint(
+    request_id: UUID,
+    payload: RenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> RenameResponse:
+    return rename_collection(db, request_id, current_user.id, payload.title)
+
+
 @router.put("/archive/{request_id}/questions", response_model=ArchiveQuestionsResponse)
 def update_archive_questions_endpoint(
     request_id: UUID,
@@ -125,8 +153,19 @@ def update_archive_questions_endpoint(
         return update_questions_for_request(db, generation_request, payload.questions)
     except HTTPException:
         raise
-    except Exception as exc:
+    except Exception:
+        logger.exception("Updating archive questions of request %s failed", request_id)
         raise HTTPException(status_code=500, detail="Failed to update archive questions")
+
+@router.post("/archive/{request_id}/questions/delete", response_model=DeleteArchiveQuestionsResponse)
+def delete_archive_questions_endpoint(
+    request_id: UUID,
+    payload: ArchiveQuestionSelection,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DeleteArchiveQuestionsResponse:
+    return delete_archive_questions(db, request_id, current_user.id, payload.question_ids)
+
 
 @router.delete("/archive/{request_id}", response_model=ArchiveDeleteResponse)
 def delete_archive_entry_endpoint(

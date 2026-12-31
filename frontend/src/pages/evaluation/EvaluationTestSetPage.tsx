@@ -363,7 +363,7 @@ export const EvaluationTestSetPage: React.FC = () => {
 
   // --- Anzeige -------------------------------------------------------------
   const backLink = (
-    <Link to="/evaluation" className="evaluation-back-link">
+    <Link to="/evaluation" className="back-link">
       <ArrowLeft size={16} aria-hidden="true" />
       Alle Test-Sets
     </Link>
@@ -448,12 +448,8 @@ export const EvaluationTestSetPage: React.FC = () => {
         <div className="evaluation-header-main">
           <h1 className="page-title evaluation-title">{testSet.name}</h1>
           <div className="course-item-meta">
-            <span className="archive-topic-meta-badge archive-topic-meta-badge--language">
-              {LANGUAGE_LABELS[testSet.language] ?? testSet.language}
-            </span>
-            <span className="archive-topic-meta-badge archive-topic-meta-badge--count">
-              {formatCount(itemCount, 'Frage', 'Fragen')}
-            </span>
+            <span>{LANGUAGE_LABELS[testSet.language] ?? testSet.language}</span>
+            <span>{formatCount(itemCount, 'Frage', 'Fragen')}</span>
           </div>
           {testSet.description && (
             <p className="evaluation-description evaluation-description--full">

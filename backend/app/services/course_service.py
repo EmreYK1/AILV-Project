@@ -2,9 +2,12 @@
 from typing import List
 from uuid import UUID
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.course_models import (
+    CollectionCoursesRequest,
+    CollectionCoursesResponse,
     CourseCreate,
     CourseDeleteResponse,
     CourseResponse,
@@ -13,6 +16,14 @@ from ..models.course_models import (
     QuestionCoursesAssignmentResponse,
 )
 from ..persistence import course_repo
+from ..persistence.archive_repo import get_generation_request_by_id, get_questions_by_request_id
+
+
+def _name_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A course with this name already exists",
+    )
 
 
 def list_courses(db: Session, user_id: UUID) -> List[CourseResponse]:
@@ -35,12 +46,14 @@ def create_course(
 ) -> CourseResponse:
     existing = course_repo.get_course_by_name_and_user(db, payload.name, user_id)
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A course with this name already exists",
-        )
+        raise _name_conflict()
 
-    course = course_repo.create_course(db, user_id, payload.name)
+    try:
+        course = course_repo.create_course(db, user_id, payload.name)
+    except IntegrityError:
+        # Eine gleichzeitige Anfrage hat denselben Namen zuerst gespeichert.
+        db.rollback()
+        raise _name_conflict()
     return CourseResponse(
         id=course.id,
         name=course.name,
@@ -80,12 +93,14 @@ def update_course(
         db, payload.name, user_id, exclude_id=course_id
     )
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A course with this name already exists",
-        )
+        raise _name_conflict()
 
-    course = course_repo.update_course(db, course, payload.name)
+    try:
+        course = course_repo.update_course(db, course, payload.name)
+    except IntegrityError:
+        # Eine gleichzeitige Anfrage hat denselben Namen zuerst gespeichert.
+        db.rollback()
+        raise _name_conflict()
     question_count = course_repo.get_course_question_count(db, course.id)
     return CourseResponse(
         id=course.id,
@@ -158,3 +173,16 @@ def assign_courses_to_question(
         question_id=question_id,
         course_ids=updated_ids,
     )
+
+
+def assign_courses_to_collection(
+    db: Session, user_id: UUID, request_id: UUID, payload: CollectionCoursesRequest,
+) -> CollectionCoursesResponse:
+    collection = get_generation_request_by_id(db, request_id)
+    if not collection or collection.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+
+    add_course_ids = ensure_courses_belong_to_user(db, user_id, payload.add_course_ids)
+    question_ids = [question.id for question in get_questions_by_request_id(db, request_id)]
+    course_repo.update_courses_of_questions(db, question_ids, add_course_ids, payload.remove_course_ids)
+    return CollectionCoursesResponse(request_id=request_id, question_count=len(question_ids))

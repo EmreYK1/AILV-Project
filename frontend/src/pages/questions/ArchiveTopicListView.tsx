@@ -1,13 +1,16 @@
 // src/pages/archive/ArchiveTopicListView.tsx
 // Hauptansicht des Archivs: Suchfeld, Loading-/Empty-/Error-States und Liste der archivierten Themen.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ArchiveTopicCard } from '../../components/archive';
-import { ErrorBanner } from '../../components/shared';
+import { CourseFilterBar } from '../../components/courses';
+import { CourseDot, ErrorBanner } from '../../components/shared';
+import { getCourseColors } from '../../utils/courseColor';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import type { ArchiveTopic } from '../../types/api';
 import type { Course } from '../../types/courses';
-import { Library, SearchX } from 'lucide-react';
+import { Library, Search, SearchX } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface ArchiveTopicListViewProps {
   topics: ArchiveTopic[];
@@ -28,6 +31,10 @@ interface ArchiveTopicListViewProps {
   onSelectAll?: () => void;
   onSelectUnassigned?: () => void;
   onToggleCourse?: (courseId: string) => void;
+  assignmentNotice?: string | null;
+  assignmentError?: string | null;
+  onAssignTopic?: (requestId: string, courseId: string) => Promise<void>;
+  onRequestRename?: (requestId: string, title: string) => void;
 }
 
 export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
@@ -49,30 +56,39 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
   onSelectAll,
   onSelectUnassigned,
   onToggleCourse,
+  assignmentNotice = null,
+  assignmentError = null,
+  onAssignTopic,
+  onRequestRename,
 }) => {
+  const [draggedRequestId, setDraggedRequestId] = useState<string | null>(null);
   const isAllSelected = selectedCourseIds.length === 0 && !filterUnassigned;
+  const courseColors = getCourseColors(courses);
+
+  const renderCard = (topic: ArchiveTopic) => (
+    <ArchiveTopicCard
+      key={topic.request_id}
+      topic={topic}
+      onSelect={onTopicSelect}
+      formatDate={formatDateToGerman}
+      onDeleteClick={onRequestDelete}
+      deleteDisabled={isDeleting}
+      onRenameClick={onRequestRename}
+      onDragStart={courses.length > 0 ? setDraggedRequestId : undefined}
+      onDragEnd={() => setDraggedRequestId(null)}
+    />
+  );
+
   return (
     <div className="page">
-      <h1 className="page-title">Ihre Fragensammlung</h1>
+      <h1 className="page-title">Fragen-Archiv</h1>
       <p className="page-description">
-        Hier finden Sie alle Fragenpakete, die Sie bereits gespeichert haben.
+        Ihre gespeicherten Fragen, neueste zuerst.
       </p>
 
       {/* Suchfeld – filtert Themen nach Titel und Frageinhalt */}
       <div className="archive-search-wrapper">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="archive-search-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+        <Search className="archive-search-icon" aria-hidden="true" />
         <input
           type="search"
           className="archive-search-input"
@@ -84,39 +100,19 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
       </div>
 
       {/* Filter-Auswahl: Alle, Ohne LV / Allgemein, eigene Lehrveranstaltungen */}
-      <div className="archive-filter-bar" role="toolbar" aria-label="Archiv nach Lehrveranstaltungen filtern">
-        <span className="archive-filter-label">Filter:</span>
-        <button
-          type="button"
-          className={`archive-filter-btn ${isAllSelected ? 'archive-filter-btn--active' : ''}`}
-          onClick={onSelectAll}
-          aria-pressed={isAllSelected}
-        >
-          Alle
-        </button>
-        <button
-          type="button"
-          className={`archive-filter-btn ${filterUnassigned ? 'archive-filter-btn--active' : ''}`}
-          onClick={onSelectUnassigned}
-          aria-pressed={filterUnassigned}
-        >
-          Ohne LV / Allgemein
-        </button>
-        {courses.map((course) => {
-          const isSelected = selectedCourseIds.includes(course.id);
-          return (
-            <button
-              key={course.id}
-              type="button"
-              className={`archive-filter-btn ${isSelected ? 'archive-filter-btn--active' : ''}`}
-              onClick={() => onToggleCourse?.(course.id)}
-              aria-pressed={isSelected}
-            >
-              {course.name}
-            </button>
-          );
-        })}
-      </div>
+      <CourseFilterBar
+        label="Archiv nach Lehrveranstaltungen filtern"
+        courses={courses}
+        selectedCourseIds={selectedCourseIds}
+        filterUnassigned={filterUnassigned}
+        isDropTarget={draggedRequestId !== null}
+        onSelectAll={onSelectAll}
+        onSelectUnassigned={onSelectUnassigned}
+        onToggleCourse={onToggleCourse}
+        onDropOnCourse={(courseId) => {
+          if (draggedRequestId) void onAssignTopic?.(draggedRequestId, courseId);
+        }}
+      />
 
       {/* Loading-State während Themen geladen werden */}
       {isLoadingTopics && (
@@ -129,6 +125,13 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
       <ErrorBanner message={topicsError} />
       <ErrorBanner message={coursesError} />
       <ErrorBanner message={deleteError} />
+
+      {(assignmentError || assignmentNotice) && (
+        <div className="archive-notice">
+          <ErrorBanner message={assignmentError} />
+          {assignmentNotice && <div className="success-banner" role="status">{assignmentNotice}</div>}
+        </div>
+      )}
 
       {deleteSuccess && (
         <div className="success-banner" role="status">
@@ -148,31 +151,23 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
                   <div className="archive-empty-state-icon" aria-hidden="true"><SearchX /></div>
                   <p className="archive-empty-state-title">Keine Treffer gefunden</p>
                   <p className="archive-empty-state-description">
-                    Zu „{searchTerm.trim()}" wurden keine Themen oder Fragen gefunden.
+                    Zu „{searchTerm.trim()}“ wurden keine Themen oder Fragen gefunden.
                   </p>
                 </>
               ) : (
                 <>
                   <div className="archive-empty-state-icon" aria-hidden="true"><Library /></div>
-                  <p className="archive-empty-state-title">Noch keine archivierten Themen vorhanden</p>
+                  <p className="archive-empty-state-title">Noch keine Fragen gespeichert</p>
                   <p className="archive-empty-state-description">
-                    Generieren und finalisieren Sie Fragen, um sie im Archiv zu sehen.
+                    Erstellen Sie Ihre ersten Fragen und speichern Sie sie, dann erscheinen sie hier.
                   </p>
+                  <Link to="/generate" className="primary-button">Fragen generieren</Link>
                 </>
               )}
             </div>
           ) : (
             <div className="archive-topics-list">
-              {topics.map((topic) => (
-                <ArchiveTopicCard
-                  key={topic.request_id}
-                  topic={topic}
-                  onSelect={onTopicSelect}
-                  formatDate={formatDateToGerman}
-                  onDeleteClick={onRequestDelete}
-                  deleteDisabled={isDeleting}
-                />
-              ))}
+              {topics.map(renderCard)}
             </div>
           )}
         </>
@@ -181,21 +176,10 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
       {/* Ansicht für 'Ohne LV / Allgemein' */}
       {filterUnassigned && !isLoadingTopics && !topicsError && (
         <div className="archive-group-section">
-          <div className="archive-group-header">
-            <h2 className="archive-group-title">Allgemein</h2>
-          </div>
+          <h2 className="archive-group-title">Allgemein</h2>
           {topics.length > 0 ? (
             <div className="archive-topics-list">
-              {topics.map((topic) => (
-                <ArchiveTopicCard
-                  key={topic.request_id}
-                  topic={topic}
-                  onSelect={onTopicSelect}
-                  formatDate={formatDateToGerman}
-                  onDeleteClick={onRequestDelete}
-                  deleteDisabled={isDeleting}
-                />
-              ))}
+              {topics.map(renderCard)}
             </div>
           ) : (
             <div className="archive-group-empty">
@@ -214,21 +198,13 @@ export const ArchiveTopicListView: React.FC<ArchiveTopicListViewProps> = ({
             const courseName = course ? course.name : 'Lehrveranstaltung';
             return (
               <div key={cid} className="archive-group-section">
-                <div className="archive-group-header">
-                  <h2 className="archive-group-title">{courseName}</h2>
-                </div>
+                <h2 className="archive-group-title">
+                  <CourseDot color={courseColors.get(cid)} />
+                  {courseName}
+                </h2>
                 {courseTopics.length > 0 ? (
                   <div className="archive-topics-list">
-                    {courseTopics.map((topic) => (
-                      <ArchiveTopicCard
-                        key={`${cid}-${topic.request_id}`}
-                        topic={topic}
-                        onSelect={onTopicSelect}
-                        formatDate={formatDateToGerman}
-                        onDeleteClick={onRequestDelete}
-                        deleteDisabled={isDeleting}
-                      />
-                    ))}
+                    {courseTopics.map(renderCard)}
                   </div>
                 ) : (
                   <div className="archive-group-empty">

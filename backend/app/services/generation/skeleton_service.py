@@ -36,11 +36,11 @@ async def generate_valid_skeleton(
 
         try:
             skeleton = safe_parse_json(llm_response)
+            validate_skeleton(skeleton, expected_count, difficulty_distribution)
             # Füge jedem Skeleton-Item eine UUID hinzu (Template generiert kein id)
             for item in skeleton:
                 if "id" not in item:
                     item["id"] = str(uuid4())
-            validate_skeleton(skeleton, expected_count, difficulty_distribution)
             return skeleton  # Erfolg
 
         except (LLMJSONError, SkeletonValidationError) as e:

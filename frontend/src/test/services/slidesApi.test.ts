@@ -47,6 +47,18 @@ describe('slidesApi', () => {
     );
   });
 
+  it('generateSlides verknüpft das hochgeladene PDF mit dem Auftrag', async () => {
+    mockJsonResponse({ job_id: 'slides-job-3', status: 'pending' });
+
+    await generateSlides({
+      topic: 'Neuronale Netze', slideCount: 5, language: 'de', contentMode: 'bullets',
+      uploadContext: 'Text', uploadDocumentId: 'doc-1',
+    });
+
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string);
+    expect(body).toMatchObject({ upload_context: 'Text', upload_document_id: 'doc-1' });
+  });
+
   it('generateSlides sendet gewählten Anbieter und Modell mit (SCRUM-71)', async () => {
     mockJsonResponse({ job_id: 'slides-job-2', status: 'pending' });
 
@@ -109,6 +121,13 @@ describe('slidesApi', () => {
       method: 'POST',
       body: JSON.stringify({ request_id: 'req-1', name: 'Deck', course_ids: ['course-a'] }),
     }));
+  });
+
+  it('finalizeSlides sendet bearbeitete Folien mit', async () => {
+    mockJsonResponse({ deck_id: 'deck-1', saved_slides_count: 1 });
+    const slides = [{ position: 1, slide_type: 'content', title: 'Neu', bullets: ['a'], examples: [] }];
+    await finalizeSlides({ request_id: 'req-1', name: 'Deck', slides });
+    expect(JSON.parse((fetch as any).mock.calls[0][1].body).slides).toEqual(slides);
   });
 
   it('setDeckCourses ersetzt die Deck-Zuordnung per PUT', async () => {

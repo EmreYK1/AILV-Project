@@ -8,19 +8,19 @@ from ..core.auth_utils import get_current_user
 from ..db import get_db
 from ..models.archive_models import (
     AcceptArchiveDraftsRequest, AcceptArchiveDraftsResponse, ArchiveDraftSelection,
-    ArchiveDraftsResponse, DiscardArchiveDraftsResponse,
-    ReplaceArchiveQuestionRequest, ReplaceArchiveQuestionResponse,
+    ArchiveDraftsResponse, DiscardArchiveDraftsResponse, EditedArchiveDraftSelection,
+    RegenerateQuestionsRequest, ReplaceArchiveQuestionsResponse,
 )
-from ..models.generate_models import GenerateRequest, Language
+from ..models.generate_models import MAX_QUESTION_COUNT, GenerateRequest, Language
 from ..models.job_models import JOB_TYPE_EXTEND_QUESTIONS, JobCreateResponse
 from ..models.sql_models import GenerationRequest, Question, User
-from ..persistence.archive_repo import get_question_by_id, get_questions_by_request_id
+from ..persistence.archive_repo import get_questions_by_request_id
 from ..persistence.course_repo import get_course_ids_for_questions
 from ..persistence.job_repository import create_job, expire_extension_jobs, find_active_extension_job
 from ..persistence.question_repo import delete_generated_questions_by_request
 from ..services.archive.draft_service import (
-    accept_archive_drafts, discard_archive_drafts, list_archive_drafts_with_target,
-    load_question_collection as _load_collection, replace_archive_question,
+    accept_archive_drafts, discard_archive_drafts, list_archive_drafts,
+    load_question_collection as _load_collection, replace_archive_questions,
 )
 from ..services.archive.collection_request_builder import build_collection_request
 from ..services.job_runner import run_questions_job
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/archive")
 
 class GenerateMoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    count: int = Field(ge=1, le=50, strict=True)
+    count: int = Field(ge=1, le=MAX_QUESTION_COUNT, strict=True)
 
 
 class GenerateMoreParameters(BaseModel):
@@ -50,15 +50,9 @@ def _build_request(
     collection: GenerationRequest,
     count: int,
     questions: list[Question],
-    *,
-    fixed_type: str | None = None,
-    fixed_difficulty: str | None = None,
 ) -> GenerateRequest:
     try:
-        return build_collection_request(
-            collection, count, questions=questions,
-            fixed_type=fixed_type, fixed_difficulty=fixed_difficulty,
-        )
+        return build_collection_request(collection, count, questions=questions)
     except ValidationError as exc:
         raise HTTPException(422, "Invalid stored collection parameters.") from exc
 
@@ -107,26 +101,18 @@ def generate_more(
     return response
 
 
-@router.post("/questions/{question_id}/regenerate", response_model=JobCreateResponse, status_code=202)
-def regenerate_question(
-    question_id: UUID,
+@router.post("/{request_id}/questions/regenerate", response_model=JobCreateResponse, status_code=202)
+def regenerate_questions(
+    request_id: UUID,
+    payload: RegenerateQuestionsRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> JobCreateResponse:
     user_id = current_user.id
     try:
-        question = get_question_by_id(db, question_id)
-        if question is None:
-            raise HTTPException(404, "Question not found.")
         response, request_data = _create_extension_job(
-            db,
-            question.request_id,
-            user_id,
-            1,
-            fixed_type=question.type,
-            fixed_difficulty=question.difficulty,
-            target_question_id=question.id,
+            db, request_id, user_id, len(payload.question_ids), revision=payload,
         )
     except Exception:
         db.rollback()
@@ -141,9 +127,7 @@ def _create_extension_job(
     user_id: UUID,
     count: int,
     *,
-    fixed_type: str | None = None,
-    fixed_difficulty: str | None = None,
-    target_question_id: UUID | None = None,
+    revision: RegenerateQuestionsRequest | None = None,
 ) -> tuple[JobCreateResponse, dict]:
     collection = _load_collection(db, request_id, user_id, lock=True)
     expire_extension_jobs(db, request_id, user_id)
@@ -156,21 +140,15 @@ def _create_extension_job(
         })
 
     questions = get_questions_by_request_id(db, request_id)
-    req = resolve_selection(
-        _build_request(
-            collection,
-            count,
-            questions,
-            fixed_type=fixed_type,
-            fixed_difficulty=fixed_difficulty,
-        )
-    )
+    if revision is not None and not set(revision.question_ids) <= {question.id for question in questions}:
+        raise HTTPException(404, "Question not found.")
+    req = resolve_selection(_build_request(collection, count, questions))
     request_data: dict = {
         "existing_request_id": str(request_id),
         "generation_request": req.model_dump(mode="json"),
     }
-    if target_question_id is not None:
-        request_data["target_question_id"] = str(target_question_id)
+    if revision is not None:
+        request_data["revision"] = revision.model_dump(mode="json")
     delete_generated_questions_by_request(db, request_id)
     # create_job commits while the collection row is still locked.
     job = create_job(db, user_id, JOB_TYPE_EXTEND_QUESTIONS, request_data)
@@ -182,10 +160,7 @@ def get_drafts(
     request_id: UUID, db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ArchiveDraftsResponse:
-    drafts, target_question_id = list_archive_drafts_with_target(db, request_id, current_user.id)
-    return ArchiveDraftsResponse(
-        request_id=request_id, drafts=drafts, target_question_id=target_question_id,
-    )
+    return list_archive_drafts(db, request_id, current_user.id)
 
 
 @router.post("/{request_id}/drafts/accept", response_model=AcceptArchiveDraftsResponse)
@@ -206,16 +181,10 @@ def discard_drafts(
     return DiscardArchiveDraftsResponse(request_id=request_id, discarded_count=count)
 
 
-@router.post("/questions/{question_id}/replace", response_model=ReplaceArchiveQuestionResponse)
-def replace_question(
-    question_id: UUID,
-    payload: ReplaceArchiveQuestionRequest,
-    db: Session = Depends(get_db),
+@router.post("/{request_id}/drafts/replace", response_model=ReplaceArchiveQuestionsResponse)
+def replace_questions(
+    request_id: UUID, payload: EditedArchiveDraftSelection, db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> ReplaceArchiveQuestionResponse:
-    request_id, updated = replace_archive_question(
-        db, question_id, current_user.id, payload.generated_question_id,
-    )
-    return ReplaceArchiveQuestionResponse(
-        request_id=request_id, question_id=question_id, question=updated,
-    )
+) -> ReplaceArchiveQuestionsResponse:
+    count = replace_archive_questions(db, request_id, current_user.id, payload)
+    return ReplaceArchiveQuestionsResponse(request_id=request_id, replaced_count=count)

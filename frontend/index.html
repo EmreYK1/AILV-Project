@@ -4,8 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#4f46e5" />
-    <title>AILV Project - Prüfungsfragen Generator</title>
+    <meta name="theme-color" content="#1b2558" />
+    <meta name="description" content="Prüfungsfragen und Folien aus eigenen Unterlagen erstellen, prüfen und exportieren." />
+    <script>
+      // Vor dem ersten Zeichnen, sonst blitzt die Seite hell auf. Ohne Auswahl gilt das System.
+      document.documentElement.dataset.theme =
+        localStorage.getItem('theme') ||
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+    <title>AI-LV Assistant</title>
   </head>
   <body>
     <div id="root"></div>

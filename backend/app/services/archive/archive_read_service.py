@@ -17,6 +17,7 @@ from ...persistence.course_repo import (
     get_course_ids_for_questions,
     get_courses_by_ids_and_user,
 )
+from ...persistence.document_repo import get_document_name
 
 
 # Liefert alle finalisierten Themen mit Anzahl Fragen und Zeitstempeln.
@@ -62,13 +63,13 @@ def get_all_finalized_topics(
             )
 
         if q and q.strip():
-            term = f"%{q.strip()}%"
+            term = q.strip()
             query = query.filter(
                 or_(
-                    GenerationRequest.topic.ilike(term),
-                    Question.stem.ilike(term),
-                    Question.answer.ilike(term),
-                    Question.rationale.ilike(term),
+                    func.coalesce(GenerationRequest.title, GenerationRequest.topic).icontains(term, autoescape=True),
+                    Question.stem.icontains(term, autoescape=True),
+                    Question.answer.icontains(term, autoescape=True),
+                    Question.rationale.icontains(term, autoescape=True),
                 )
             )
 
@@ -92,7 +93,7 @@ def get_all_finalized_topics(
             topics.append(
                 ArchiveTopicResponse(
                     request_id=req.id,
-                    topic=req.topic,
+                    topic=req.display_title,
                     language=req.language,
                     question_count=question_count,
                     types=resolved_types,
@@ -133,14 +134,16 @@ def get_questions_for_request(
                 detail="Generation request not found"
             )
 
+        document_name = get_document_name(db, request_id)
         is_filtered = bool(course_ids) or unassigned
         
         if not questions:
             if is_filtered:
                 return ArchiveQuestionsResponse(
                     request_id=generation_request.id,
-                    topic=generation_request.topic,
+                    topic=generation_request.display_title,
                     language=generation_request.language,
+                    document_name=document_name,
                     questions=[],
                 )
             raise ArchiveNotFoundError(
@@ -170,8 +173,9 @@ def get_questions_for_request(
         
         return ArchiveQuestionsResponse(
             request_id=generation_request.id,
-            topic=generation_request.topic,
+            topic=generation_request.display_title,
             language=generation_request.language,
+            document_name=document_name,
             questions=mapped_questions,
         )
     except (ArchiveNotFoundError, HTTPException):

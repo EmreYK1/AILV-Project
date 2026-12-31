@@ -2,12 +2,30 @@
 # Pydantic-Modelle für das Archiv finalisierter Fragen
 
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from typing import List, Literal, Optional
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, List, Literal, Optional
 from datetime import datetime
 
 from .finalization_models import FinalQuestion
-from .generate_models import FactCheckResult, GeneratedQuestion
+from .generate_models import MAX_QUESTION_COUNT, GeneratedQuestion
+
+MAX_INSTRUCTION_LENGTH = 2_000
+
+
+def _blank_to_none(text: str | None) -> str | None:
+    return (text or "").strip() or None
+
+
+Instruction = Annotated[str | None, Field(max_length=MAX_INSTRUCTION_LENGTH), AfterValidator(_blank_to_none)]
+
+
+def _ensure_unique(ids: list[UUID]) -> list[UUID]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("IDs must be unique.")
+    return ids
+
+
+IdSelection = Annotated[list[UUID], Field(min_length=1), AfterValidator(_ensure_unique)]
 
 
 class DuplicateOf(BaseModel):
@@ -37,6 +55,7 @@ class ArchiveQuestionsResponse(BaseModel):
     request_id: UUID
     topic: str
     language: str
+    document_name: str | None = None  # hochgeladenes PDF, falls gespeichert
     questions: List[GeneratedQuestion] = Field(default_factory=list)
 
 
@@ -63,40 +82,40 @@ class ArchiveDeleteResponse(BaseModel):
 class ArchiveDraft(GeneratedQuestion):
     """Entwurf inkl. optionaler Duplikatsmarkierung."""
     duplicate_of: Optional[DuplicateOf] = None
+    # Gesetzt, wenn der Entwurf eine neue Fassung dieser Frage ist.
+    target_question: Optional[GeneratedQuestion] = None
 
 
 class ArchiveDraftsResponse(BaseModel):
     request_id: UUID
     drafts: list[ArchiveDraft]
-    target_question_id: Optional[UUID] = None
+    # Markierte Fragen, zu denen die KI keine brauchbare neue Fassung geliefert hat.
+    unrevised_count: int = 0
 
 
-class ReplaceArchiveQuestionRequest(BaseModel):
+class ArchiveQuestionSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    generated_question_id: UUID
+    question_ids: IdSelection
 
 
-class ReplaceArchiveQuestionResponse(BaseModel):
+class RegenerateQuestionsRequest(ArchiveQuestionSelection):
+    question_ids: IdSelection = Field(max_length=MAX_QUESTION_COUNT)
+    instruction: Instruction = None
+
+
+class DeleteArchiveQuestionsResponse(BaseModel):
     request_id: UUID
-    question_id: UUID
-    question: GeneratedQuestion
+    deleted_count: int
+    collection_deleted: bool
 
 
 class ArchiveDraftSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    generated_question_ids: list[UUID] = Field(min_length=1)
-
-    @field_validator("generated_question_ids")
-    @classmethod
-    def unique_ids(cls, ids: list[UUID]) -> list[UUID]:
-        if len(set(ids)) != len(ids):
-            raise ValueError("Draft IDs must be unique.")
-        return ids
+    generated_question_ids: IdSelection
 
 
-class AcceptArchiveDraftsRequest(ArchiveDraftSelection):
+class EditedArchiveDraftSelection(ArchiveDraftSelection):
     changes: list[FinalQuestion] = Field(default_factory=list)
-    course_ids: list[UUID] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_changes(self):
@@ -106,9 +125,18 @@ class AcceptArchiveDraftsRequest(ArchiveDraftSelection):
         return self
 
 
+class AcceptArchiveDraftsRequest(EditedArchiveDraftSelection):
+    course_ids: list[UUID] = Field(default_factory=list)
+
+
 class AcceptArchiveDraftsResponse(BaseModel):
     request_id: UUID
     accepted_count: int
+
+
+class ReplaceArchiveQuestionsResponse(BaseModel):
+    request_id: UUID
+    replaced_count: int
 
 
 class DiscardArchiveDraftsResponse(BaseModel):

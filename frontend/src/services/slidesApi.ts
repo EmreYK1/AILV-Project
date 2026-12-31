@@ -26,6 +26,7 @@ export async function generateSlides(
     content_mode: request.contentMode,
     ...(request.contextText && { context_text: request.contextText }),
     ...(request.uploadContext && { upload_context: request.uploadContext }),
+    ...(request.uploadDocumentId && { upload_document_id: request.uploadDocumentId }),
     ...(request.customPrompts && { custom_prompts: request.customPrompts }),
     // Ohne explizite Auswahl bleibt OpenAI der Standard (wie beim Fragenformular).
     provider: request.provider ?? 'openai',
@@ -61,6 +62,7 @@ export async function finalizeSlides(
         request_id: request.request_id,
         name: request.name,
         course_ids: request.course_ids ?? [],
+        ...(request.slides && { slides: request.slides }),
       }),
     }
   );
@@ -110,6 +112,23 @@ export async function updateDeck(deckId: string, slides: SlideDraft[]): Promise<
       body: JSON.stringify({ slides }),
     }
   );
+}
+
+// Liefert einen Vorschlag; gespeichert wird er erst mit updateDeck.
+export async function regenerateSlide(deckId: string, slide: SlideDraft, instruction: string): Promise<SlideDraft> {
+  return await apiCall<SlideDraft>(`${API_BASE_URL}/api/slides/archive/${deckId}/slides/regenerate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slide, instruction }),
+  });
+}
+
+export async function renameDeck(deckId: string, title: string): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/slides/archive/${deckId}/title`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
 }
 
 // Löscht ein komplettes Folien-Deck aus dem Archiv.

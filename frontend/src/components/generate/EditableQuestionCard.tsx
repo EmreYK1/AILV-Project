@@ -1,10 +1,14 @@
 // src/components/EditableQuestionCard.tsx
 // Einzelne Frage-Karte, die bearbeitet werden kann
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import { getQuestionTypeLabel } from '../../constants/formConstants';
-import { Check, Square, SquareCheck } from 'lucide-react';
+import { Check, Circle, CircleDot, GripVertical, Pencil, RefreshCw, Square, SquareCheck, Trash2 } from 'lucide-react';
+import { useChoiceDrag } from '../../hooks/questions/useChoiceDrag';
+import { moveChoice } from '../../utils/questionUtils';
+import { hasFormula } from '../../utils/formulaText';
+import { FormattedText } from '../shared/FormattedText';
 import { FactCheckBadge } from './FactCheckBadge';
 
 // Interface für die Props dieser Komponente
@@ -15,24 +19,81 @@ interface EditableQuestionCardProps {
   onQuestionChange?: (updatedQuestion: GeneratedQuestion) => void;
   showCorrectAnswer?: boolean;
   readOnly?: boolean;
+  onEdit?: (questionId: string) => void;
   onRegenerate?: (questionId: string) => void;
   isRegenerateDisabled?: boolean;
+  onDelete?: (questionId: string) => void;
+  isSelected?: boolean;
+  onToggleSelected?: (questionId: string) => void;
+  onCardClick?: (questionId: string) => void; // Klick auf die Karte, aber nicht auf ihre Knöpfe und Felder
   headerExtra?: React.ReactNode; // optionaler Zusatz im Kartenkopf (z. B. Auswahl/Duplikat-Badge bei Entwürfen)
-  footer?: React.ReactNode; // optionaler Bereich am Kartenende (z. B. LV-Zuordnung im Archiv)
+  // Als Funktion statt fertiger Inhalt, damit unveränderte Karten nicht neu gezeichnet werden.
+  renderFooter?: (question: GeneratedQuestion) => React.ReactNode;
 }
 
-export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
+function ChoiceIcon({ isMultiple, isSelected }: { isMultiple: boolean; isSelected: boolean }) {
+  if (isMultiple) return isSelected ? <SquareCheck aria-hidden="true" /> : <Square aria-hidden="true" />;
+  return isSelected ? <CircleDot aria-hidden="true" /> : <Circle aria-hidden="true" />;
+}
+
+// Ein Textfeld kann keine Formeln setzen.
+function QuestionField(props: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  if (props.readOnly && hasFormula(props.value)) {
+    return <div className={`${props.className} question-formula-text`}><FormattedText text={props.value} /></div>;
+  }
+  return <textarea rows={1} {...props} />;
+}
+
+function FormulaPreview({ text, isEditing }: { text: string; isEditing: boolean }) {
+  if (!isEditing || !hasFormula(text)) return null;
+  return <p className="question-formula-preview"><FormattedText text={text} /></p>;
+}
+
+// Ein Klick auf eine Beschriftung löst einen zweiten auf ihrem Feld aus, deshalb zählt nur dieser.
+const OWN_CLICK_SELECTOR = 'a, button, input, select, label, summary, textarea:not([readonly])';
+
+function hasMarkedText(target: Element): boolean {
+  if (target instanceof HTMLTextAreaElement) return target.selectionStart !== target.selectionEnd;
+  return Boolean(window.getSelection()?.toString());
+}
+
+const cardsToFit = new Set<HTMLElement>();
+
+function requestTextareaFit(card: HTMLElement): void {
+  if (cardsToFit.size === 0) queueMicrotask(fitTextareasToContent);
+  cardsToFit.add(card);
+}
+
+// Alle Karten gemeinsam und Lesen vom Schreiben getrennt: Sonst berechnet der Browser
+// die ganze Seite für jedes Textfeld neu, bei vielen Fragen hunderte Male pro Klick.
+function fitTextareasToContent(): void {
+  const textareas = [...cardsToFit].flatMap((card) => [...card.querySelectorAll('textarea')]);
+  cardsToFit.clear();
+  textareas.forEach((textarea) => { textarea.style.height = 'auto'; });
+  const heights = textareas.map((textarea) => textarea.scrollHeight);
+  textareas.forEach((textarea, index) => { textarea.style.height = `${heights[index]}px`; });
+}
+
+// Bei bis zu 300 Karten soll ein Tastendruck oder ein Häkchen nur die betroffene Karte neu zeichnen.
+export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = memo(function EditableQuestionCard({
   question,
   questionNumber,
   totalQuestions,
   onQuestionChange,
   showCorrectAnswer = false,
   readOnly = false,
+  onEdit,
   onRegenerate,
   isRegenerateDisabled = false,
+  onDelete,
+  isSelected = false,
+  onToggleSelected,
+  onCardClick,
   headerExtra,
-  footer,
-}) => {
+  renderFooter,
+}) {
+  // Im Dialog steht dieselbe Frage noch einmal, ihre ID allein wäre nicht eindeutig.
+  const fieldId = useId();
   const [localQuestion, setLocalQuestion] = useState<GeneratedQuestion>(question);
 
   // Lokalen State aktualisieren, wenn sich die Frage von außen ändert
@@ -105,6 +166,10 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
     reportQuestionChange(updated);
   };
 
+  const { draggedIndex, getGripProps, getDragStyle } = useChoiceDrag(
+    (from, to) => reportQuestionChange(moveChoice(localQuestion, from, to)),
+  );
+
   // Erwartete Antwort für Kurzantwort-Fragen bearbeiten
   const handleAnswerChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (readOnly || !onQuestionChange) return;
@@ -112,37 +177,71 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
     reportQuestionChange(updated);
   };
 
-  // Automatische Höhenanpassung für Textareas
-  const textareaRefs = useRef<{ [key: string]: HTMLTextAreaElement | null }>({});
-
-  const adjustTextareaHeight = (element: HTMLTextAreaElement) => {
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
+  const handleRationaleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (readOnly || !onQuestionChange) return;
+    reportQuestionChange({ ...localQuestion, rationale: e.target.value });
   };
 
-  useEffect(() => {
-    // Höhe aller Textareas anpassen, wenn sich die Choices ändern
-    Object.values(textareaRefs.current).forEach((textarea) => {
-      if (textarea) {
-        adjustTextareaHeight(textarea);
-      }
-    });
-  }, [localQuestion.choices, localQuestion.answer]);
+  const handleCardClick = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    if (target.closest(OWN_CLICK_SELECTOR) || hasMarkedText(target)) return;
+    onCardClick?.(localQuestion.id);
+  };
+
+  const cardRef = useRef<HTMLElement>(null);
+
+  // Nur bei Änderungen an dieser Karte messen: Bei vielen Fragen ruckelt sonst jeder Tastendruck.
+  useLayoutEffect(() => {
+    const fitCard = () => {
+      if (cardRef.current) requestTextareaFit(cardRef.current);
+    };
+    fitCard();
+
+    // Zeichen wie ¹⁴ laden einen weiteren Teil der Schrift nach, danach kann der Text anders umbrechen.
+    document.fonts?.addEventListener('loadingdone', fitCard);
+    return () => document.fonts?.removeEventListener('loadingdone', fitCard);
+  }, [localQuestion, showCorrectAnswer, readOnly]);
 
   // Hilfsfunktionen zur Typbestimmung
   const isSCQ = localQuestion.type === 'SCQ' || localQuestion.type === 'TRUE_FALSE';
   const isMCQ = localQuestion.type === 'MCQ';
+  // Wahr/Falsch behält seine feste Reihenfolge.
+  const canReorder = !readOnly && Boolean(onQuestionChange) && localQuestion.type !== 'TRUE_FALSE';
   const hasChoices = (isSCQ || isMCQ) && localQuestion.choices && localQuestion.choices.length > 0;
 
+  // Beim Bearbeiten bleibt auch ein geleertes Feld stehen.
+  const hasRationale = readOnly ? Boolean(localQuestion.rationale) : localQuestion.rationale != null;
+  // Kurzantworten zeigen ihre Lösung immer, deshalb auch die Begründung.
+  const showRationale = hasRationale && (showCorrectAnswer || !readOnly || localQuestion.type === 'SHORT_ANSWER');
+
   return (
-    <article className="question-card">
-      {/* Header zeigt Fragetyp, Schwierigkeitsgrad und Fragenzähler */}
+    <article
+      ref={cardRef}
+      className={`question-card${readOnly ? ' question-card--readonly' : ''}${isSelected ? ' question-card--selected' : ''}`}
+      onClick={handleCardClick}
+    >
       <header className="question-header">
         <div className="question-header-left">
+          {onToggleSelected && (
+            <label className="question-select">
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelected(localQuestion.id)}
+                aria-label={`Frage ${questionNumber ?? ''} markieren`}
+              />
+            </label>
+          )}
+          {questionNumber && totalQuestions && (
+            <span className="question-number">
+              Frage {questionNumber} von {totalQuestions}
+            </span>
+          )}
           <span className="question-type-badge">{getQuestionTypeLabel(localQuestion.type)}</span>
           <select
             value={localQuestion.difficulty}
             onChange={handleDifficultyChange}
+            aria-label="Schwierigkeit"
             disabled={readOnly}
             className={`question-difficulty-select question-difficulty-${localQuestion.difficulty}`}
           >
@@ -152,167 +251,125 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
           </select>
           {headerExtra}
         </div>
-        <div className="question-header-right">
-          {onRegenerate && (
-            <button
-              type="button"
-              className="secondary-button question-regenerate-button"
-              onClick={() => onRegenerate(localQuestion.id)}
-              disabled={isRegenerateDisabled}
-            >
-              Neu generieren
-            </button>
-          )}
-          {questionNumber && totalQuestions && (
-            <span className="question-number">
-              Frage {questionNumber} von {totalQuestions}
-            </span>
-          )}
-        </div>
+        {(onEdit || onRegenerate || onDelete) && (
+          <div className="question-header-actions">
+            {onEdit && (
+              <button
+                type="button"
+                className="icon-button question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} bearbeiten`}
+                title="Frage bearbeiten"
+                onClick={() => onEdit(localQuestion.id)}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
+            )}
+            {onRegenerate && (
+              <button
+                type="button"
+                className="icon-button question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} neu generieren`}
+                title="Frage neu generieren"
+                onClick={() => onRegenerate(localQuestion.id)}
+                disabled={isRegenerateDisabled}
+              >
+                <RefreshCw aria-hidden="true" />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="icon-button icon-button--danger question-action-button"
+                aria-label={`Frage ${questionNumber ?? ''} löschen`}
+                title="Frage löschen"
+                onClick={() => onDelete(localQuestion.id)}
+              >
+                <Trash2 aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
-      <FactCheckBadge factCheck={localQuestion.fact_check} questionId={localQuestion.id} />
-
       <div className="question-text-container">
-        <label htmlFor={`question-text-${localQuestion.id}`} className="sr-only">
+        <label htmlFor={`${fieldId}-text`} className="sr-only">
           Fragetext
         </label>
-        <textarea
-          id={`question-text-${localQuestion.id}`}
+        <QuestionField
+          id={`${fieldId}-text`}
           value={localQuestion.question}
           onChange={handleQuestionTextChange}
           readOnly={readOnly}
           className="question-text-input"
-          rows={3}
-          placeholder="Frage eingeben..."
+          placeholder="Frage eingeben …"
         />
+        <FormulaPreview text={localQuestion.question} isEditing={!readOnly} />
       </div>
 
-      {/* Antwortmöglichkeiten für SCQ, MCQ und TRUE_FALSE */}
       {hasChoices && (
-        <div className="question-choices-container">
-          {isMCQ ? (
-            /* MCQ: Mehrere Antworten können als korrekt markiert werden (Checkboxen) */
-            <>
-              <label className="question-choices-label">
-                Antwortmöglichkeiten:
-                {showCorrectAnswer && (
-                  <span className="question-choices-hint"> (Mehrere Antworten können korrekt sein)</span>
-                )}
-              </label>
-              {localQuestion.choices!.map((choice, index) => {
-                const isCorrect =
-                  showCorrectAnswer &&
-                  (localQuestion.correct_indices ?? []).includes(index);
-                return (
-                  <div key={`${localQuestion.id}-choice-${index}`} className="question-choice-item">
-                    <div className="question-choice-selector">
-                      {/* Checkbox-Indikator für korrekte Antwort */}
-                      {showCorrectAnswer && (
-                        <button
-                          type="button"
-                          aria-label={isCorrect ? 'Als korrekt markiert' : 'Als korrekt markieren'}
-                          title={isCorrect ? 'Korrekte Antwort – klicken zum Entfernen' : 'Als korrekte Antwort markieren'}
-                          className={`question-correct-toggle question-correct-toggle--checkbox ${isCorrect ? 'question-correct-toggle--active' : ''}`}
-                          onClick={() => !readOnly && handleCorrectIndicesToggle(index)}
-                          disabled={readOnly}
-                        >
-                          {isCorrect ? <SquareCheck aria-hidden="true" /> : <Square aria-hidden="true" />}
-                        </button>
-                      )}
-                      <label
-                        htmlFor={`choice-${localQuestion.id}-${index}`}
-                        className="question-choice-label"
-                      >
-                        {String.fromCharCode(65 + index)})
-                      </label>
-                    </div>
-                    <div className="question-choice-content">
-                      <textarea
-                        ref={(el) => {
-                          const key = `choice-${localQuestion.id}-${index}`;
-                          textareaRefs.current[key] = el;
-                          if (el) adjustTextareaHeight(el);
-                        }}
-                        id={`choice-${localQuestion.id}-${index}`}
-                        value={choice}
-                        onChange={(e) => {
-                          if (!readOnly) {
-                            adjustTextareaHeight(e.target);
-                            handleChoiceChange(index, e.target.value);
-                          }
-                        }}
-                        readOnly={readOnly}
-                        className={`question-choice-input ${isCorrect ? 'question-choice-input--correct' : ''}`}
-                        placeholder={`Antwortmöglichkeit ${index + 1}`}
-                        rows={1}
-                      />
-                      {isCorrect && (
-                        <span className="question-correct-badge"><Check aria-hidden="true" />Korrekt</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </>
-          ) : (
-            /* SCQ / TRUE_FALSE: Genau 1 Antwort ist korrekt (Radio-ähnliche Auswahl) */
-            <>
-              <label className="question-choices-label">Antwortmöglichkeiten:</label>
-              {localQuestion.choices!.map((choice, index) => {
-                const isCorrect = showCorrectAnswer && localQuestion.correct_index === index;
-                return (
-                  <div key={`${localQuestion.id}-choice-${index}`} className="question-choice-item">
-                    <div className="question-choice-selector">
-                      {/* Radio-Indikator für die einzig korrekte Antwort */}
-                      {showCorrectAnswer && (
-                        <button
-                          type="button"
-                          aria-label={isCorrect ? 'Korrekte Antwort' : 'Als korrekte Antwort setzen'}
-                          title={isCorrect ? 'Korrekte Antwort' : 'Als einzig korrekte Antwort setzen'}
-                          className={`question-correct-toggle question-correct-toggle--radio ${isCorrect ? 'question-correct-toggle--active' : ''}`}
-                          onClick={() => !readOnly && handleCorrectIndexChange(index)}
-                          disabled={readOnly}
-                        >
-                          {isCorrect ? '◉' : '○'}
-                        </button>
-                      )}
-                      <label
-                        htmlFor={`choice-${localQuestion.id}-${index}`}
-                        className="question-choice-label"
-                      >
-                        {String.fromCharCode(65 + index)})
-                      </label>
-                    </div>
-                    <div className="question-choice-content">
-                      <textarea
-                        ref={(el) => {
-                          const key = `choice-${localQuestion.id}-${index}`;
-                          textareaRefs.current[key] = el;
-                          if (el) adjustTextareaHeight(el);
-                        }}
-                        id={`choice-${localQuestion.id}-${index}`}
-                        value={choice}
-                        onChange={(e) => {
-                          if (!readOnly) {
-                            adjustTextareaHeight(e.target);
-                            handleChoiceChange(index, e.target.value);
-                          }
-                        }}
-                        readOnly={readOnly}
-                        className={`question-choice-input ${isCorrect ? 'question-choice-input--correct' : ''}`}
-                        placeholder={`Antwortmöglichkeit ${index + 1}`}
-                        rows={1}
-                      />
-                      {isCorrect && (
-                        <span className="question-correct-badge"><Check aria-hidden="true" />Korrekt</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </>
+        <div className="question-choices-container" role="group" aria-label="Antwortmöglichkeiten">
+          {isMCQ && showCorrectAnswer && !readOnly && (
+            <p className="question-choices-hint">Mehrere Antworten können korrekt sein.</p>
           )}
+          {localQuestion.choices!.map((choice, index) => {
+            const isCorrect = showCorrectAnswer && (
+              isMCQ
+                ? (localQuestion.correct_indices ?? []).includes(index)
+                : localQuestion.correct_index === index
+            );
+            const choiceId = `${fieldId}-choice-${index}`;
+            return (
+              <div
+                key={choiceId}
+                className={`question-choice-item${isCorrect ? ' question-choice-item--correct' : ''}${draggedIndex === index ? ' question-choice-item--dragged' : ''}`}
+              >
+                <div className="question-choice-selector">
+                  {showCorrectAnswer && !readOnly && (
+                    <button
+                      type="button"
+                      aria-label={isCorrect ? 'Korrekte Antwort' : 'Als korrekt markieren'}
+                      aria-pressed={isCorrect}
+                      className={`question-correct-toggle${isCorrect ? ' question-correct-toggle--active' : ''}`}
+                      onClick={() => (isMCQ ? handleCorrectIndicesToggle(index) : handleCorrectIndexChange(index))}
+                    >
+                      <ChoiceIcon isMultiple={isMCQ} isSelected={isCorrect} />
+                    </button>
+                  )}
+                  <label htmlFor={choiceId} className="question-choice-label">
+                    {String.fromCharCode(65 + index)})
+                  </label>
+                </div>
+                <div
+                  className={`question-choice-content${canReorder ? ' question-choice-content--movable' : ''}`}
+                  style={getDragStyle(index)}
+                >
+                  {canReorder && (
+                    <button
+                      type="button"
+                      className="question-choice-grip"
+                      aria-label={`Antwort ${String.fromCharCode(65 + index)} verschieben`}
+                      title="Ziehen, um die Reihenfolge zu ändern"
+                      {...getGripProps(index)}
+                    >
+                      <GripVertical aria-hidden="true" />
+                    </button>
+                  )}
+                  <QuestionField
+                    id={choiceId}
+                    value={choice}
+                    onChange={(e) => handleChoiceChange(index, e.target.value)}
+                    readOnly={readOnly}
+                    className="question-choice-input"
+                    placeholder={`Antwortmöglichkeit ${index + 1}`}
+                  />
+                  {isCorrect && (
+                    <span className="question-correct-badge"><Check aria-hidden="true" />Korrekt</span>
+                  )}
+                </div>
+                <FormulaPreview text={choice} isEditing={!readOnly} />
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -320,33 +377,40 @@ export const EditableQuestionCard: React.FC<EditableQuestionCardProps> = ({
       {localQuestion.type === 'SHORT_ANSWER' && (
         <div className="question-answer-container">
           <label
-            htmlFor={`answer-${localQuestion.id}`}
+            htmlFor={`${fieldId}-answer`}
             className="question-answer-label"
           >
             Erwartete Antwort:
           </label>
-          <textarea
-            ref={(el) => {
-              const key = `answer-${localQuestion.id}`;
-              textareaRefs.current[key] = el;
-              if (el) adjustTextareaHeight(el);
-            }}
-            id={`answer-${localQuestion.id}`}
+          <QuestionField
+            id={`${fieldId}-answer`}
             value={localQuestion.answer || ''}
-            onChange={(e) => {
-              if (!readOnly) {
-                adjustTextareaHeight(e.target);
-                handleAnswerChange(e);
-              }
-            }}
+            onChange={handleAnswerChange}
             readOnly={readOnly}
             className="question-answer-input"
-            placeholder="Erwartete Antwort eingeben..."
-            rows={2}
+            placeholder="Erwartete Antwort eingeben …"
           />
+          <FormulaPreview text={localQuestion.answer || ''} isEditing={!readOnly} />
         </div>
       )}
-      {footer && <div className="question-card-footer">{footer}</div>}
+      {showRationale && (
+        <div className="question-answer-container">
+          <label htmlFor={`${fieldId}-rationale`} className="question-answer-label">
+            Begründung:
+          </label>
+          <QuestionField
+            id={`${fieldId}-rationale`}
+            value={localQuestion.rationale ?? ''}
+            onChange={handleRationaleChange}
+            readOnly={readOnly}
+            className="question-answer-input"
+            placeholder="Begründung eingeben …"
+          />
+          <FormulaPreview text={localQuestion.rationale ?? ''} isEditing={!readOnly} />
+        </div>
+      )}
+      <FactCheckBadge factCheck={localQuestion.fact_check} questionId={localQuestion.id} />
+      {renderFooter && <div className="question-card-footer">{renderFooter(question)}</div>}
     </article>
   );
-};
+});

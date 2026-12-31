@@ -373,7 +373,11 @@ async def test_with_context_runs_fact_check_after_improve_and_stores_result():
     assert stored.questions[0]["fact_check"] == {
         "status": "supported", "evidence": [QUOTE_PK], "note": "Steht in den Unterlagen.",
     }
-    assert {k: v for k, v in stored.questions[0].items() if k != "fact_check"} == IMPROVED[0]
+    question = stored.questions[0]
+    assert question["stem"] == IMPROVED[0]["stem"]
+    assert question["choices"][question["correct_index"]] == "Er identifiziert jede Zeile eindeutig"
+    # Geprüft und gespeichert wird dieselbe Reihenfolge der Antworten.
+    assert sent[0]["choices"] == question["choices"]
 
     fc = response.questions[0].fact_check
     assert fc.status == "supported"

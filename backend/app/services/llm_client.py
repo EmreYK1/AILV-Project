@@ -1,15 +1,31 @@
 # app/services/llm_client.py
 
 import logging
+import math
+import re
 
 from openai import AsyncOpenAI, APIError
-from openai import APITimeoutError, RateLimitError, BadRequestError
+from openai import APITimeoutError, AuthenticationError, BadRequestError, InternalServerError, RateLimitError
 from ..core.exceptions import LLMAPIError
 from ..config import settings
 from .llm_provider import LLMProvider
 
 
 logger = logging.getLogger(__name__)
+
+# Große Batches und die Suche nach doppelten Fragen brauchen für eine Antwort bis zu einer Minute und mehr.
+REQUEST_TIMEOUT_SECONDS = 180.0
+
+
+def _retry_hint(error: RateLimitError) -> str:
+    # Gemini nennt die Wartezeit im Fehlerkörper, zum Beispiel 'retryDelay': '25872s'.
+    delay = re.search(r"'retryDelay': '(\d+(?:\.\d+)?)s'", str(error))
+    if not delay:
+        return "später"
+
+    hours, minutes = divmod(math.ceil(float(delay[1]) / 60), 60)
+    return f"in {hours} Std. {minutes} Min." if hours else f"in {minutes} Min."
+
 
 class OpenAILLMProvider:
     def __init__(self, model: str | None = None) -> None:
@@ -19,11 +35,14 @@ class OpenAILLMProvider:
     def _get_client(self) -> AsyncOpenAI:
         if self._client is None:
             if not settings.openai_api_key:
-                raise LLMAPIError("OPENAI_API_KEY missing")
+                raise LLMAPIError(
+                    "Für das KI-Modell ist auf diesem Server kein API-Key hinterlegt.",
+                    detail="OPENAI_API_KEY missing",
+                )
 
             self._client = AsyncOpenAI(
                 api_key=settings.openai_api_key,
-                timeout=60.0,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
 
         return self._client
@@ -34,6 +53,8 @@ class OpenAILLMProvider:
             raise ValueError("prompt must not be empty")
 
         client = self._get_client()
+        # Neuere Modelle erlauben temperature nur ohne Reasoning, ältere kennen den Parameter nicht.
+        extra_body = {"reasoning_effort": "none"} if self.model.startswith(("gpt-5", "gpt-6")) else None
 
         try:
             resp = await client.chat.completions.create(
@@ -46,14 +67,15 @@ class OpenAILLMProvider:
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.7,
+                extra_body=extra_body,
             )
 
             if not resp.choices:
-                raise LLMAPIError("LLM returned no choices")
+                raise LLMAPIError("Das KI-Modell hat keine Antwort geliefert.")
 
             content = resp.choices[0].message.content
             if not content:
-                raise LLMAPIError("LLM returned empty content")
+                raise LLMAPIError("Das KI-Modell hat eine leere Antwort geliefert.")
 
             return content.strip()
 
@@ -63,27 +85,38 @@ class OpenAILLMProvider:
         # Granulare Exception-Handler geben dem Nutzer/Logging spezifische, lesbare Fehlermeldungen.
         except APITimeoutError as e:
             raise LLMAPIError(
-                "LLM request timed out (60 s). Please try again.",
+                "Das KI-Modell hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut.",
                 detail=str(e),
             )
         except RateLimitError as e:
             raise LLMAPIError(
-                "LLM rate limit reached. Please wait a moment and try again.",
+                f"Das Anfragelimit des KI-Anbieters ist erreicht. Bitte versuchen Sie es {_retry_hint(e)} erneut.",
                 detail=str(e),
             )
         except BadRequestError as e:
             raise LLMAPIError(
-                f"LLM rejected the request: {e.message}",
+                "Der KI-Anbieter hat die Anfrage abgelehnt.",
+                detail=str(e),
+            )
+        except AuthenticationError as e:
+            raise LLMAPIError(
+                "Der API-Key für das KI-Modell ist ungültig.",
+                detail=str(e),
+            )
+        except InternalServerError as e:
+            raise LLMAPIError(
+                "Das KI-Modell ist gerade überlastet oder nicht erreichbar. "
+                "Bitte versuchen Sie es in einigen Minuten erneut.",
                 detail=str(e),
             )
         except APIError as e:
             raise LLMAPIError(
-                f"LLM API error: {str(e)}",
+                "Der KI-Anbieter meldet einen Fehler. Bitte versuchen Sie es später erneut.",
                 detail=str(e),
             )
         except Exception as e:
             raise LLMAPIError(
-                "Unexpected LLM error.",
+                "Bei der Anfrage an das KI-Modell ist ein unerwarteter Fehler aufgetreten.",
                 detail=str(e),
             )
 

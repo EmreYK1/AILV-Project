@@ -25,6 +25,9 @@ def store_generated_slides(
             bullets=s.get("bullets"),
             body_text=s.get("body_text"),
             examples=s.get("examples", []),
+            layout=s.get("layout"),
+            columns=s.get("columns", []),
+            notes=s.get("notes"),
         )
         objs.append(obj)
 
@@ -53,10 +56,8 @@ def delete_generated_slides_by_request(
     db: Session,
     request_id: UUID,
 ) -> int:
-    deleted = (
+    return (
         db.query(ORMGeneratedSlide)
         .filter(ORMGeneratedSlide.request_id == request_id)
         .delete(synchronize_session=False)
     )
-    db.commit()
-    return deleted

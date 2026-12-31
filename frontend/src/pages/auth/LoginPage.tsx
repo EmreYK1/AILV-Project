@@ -1,118 +1,77 @@
 // src/pages/LoginPage.tsx
-// Login-Seite. Nach erfolgreichem Login: navigate. Optional: Ziel aus location.state.from.
+// Anmeldeseite. Führt danach zur ursprünglich gewünschten Seite, sonst zur Startseite.
 
 import { Link, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { AuthField, AuthForm } from '../../components/auth';
 import { useLoginForm } from '../../hooks/auth/useLoginForm';
 import { useLoginRedirect } from '../../hooks/auth/useLoginRedirect';
-import { ErrorBanner } from '../../components/shared';
-import { PasswordVisibilityToggle } from '../../components/auth';
 
 export function LoginPage() {
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const navigate = useNavigate();
-  const { redirectPath, redirectLabel } = useLoginRedirect();
+  const { redirectPath, redirectLabel, notice, username } = useLoginRedirect();
 
-  const {
-    formValues,
-    errors,
-    submitError,
-    isLoading,
-    handleInputChange,
-    handleBlur,
-    handleSubmit,
-  } = useLoginForm({
-    onSuccess: function () {
-      navigate(redirectPath ?? '/');
-    },
+  const { formValues, errors, submitError, isLoading, handleInputChange, handleBlur, handleSubmit } = useLoginForm({
+    initialUsername: username,
+    onSuccess: () => navigate(redirectPath ?? '/'),
   });
 
   return (
-    <div className="page">
-      <h1 className="page-title">Login</h1>
+    <div className="page page--auth">
+      <h1 className="page-title">Anmelden</h1>
       <p className="page-description">
-        Melden Sie sich an, um auf Funktionen wie Generierung und Archiv zuzugreifen.
+        Melden Sie sich an, um Fragen und Folien zu erstellen.
       </p>
+
+      {notice && (
+        <div className="success-banner" role="status">
+          {notice}
+        </div>
+      )}
 
       {redirectLabel && (
         <div className="info-banner" role="status">
           <div className="info-banner-content">
-            Bitte melden Sie sich erneut an, um <strong>{redirectLabel}</strong> zu öffnen.
+            Bitte melden Sie sich an, um <strong>{redirectLabel}</strong> zu öffnen.
           </div>
         </div>
       )}
 
-      <div className="page-form page-form--narrow">
-        <div className="card">
-          <form className="form" onSubmit={handleSubmit} noValidate autoComplete="on">
-            <div className="form-row">
-              <label className="form-label" htmlFor="username">
-                Benutzername *
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                className={`form-input${errors.username ? ' form-input--error' : ''}`}
-                value={formValues.username}
-                onChange={handleInputChange}
-                onBlur={handleBlur}
-                autoComplete="username"
-                required
-              />
-              {errors.username && (
-                <p className="form-error-message">{errors.username}</p>
-              )}
-            </div>
-
-            <div className="form-row">
-              <label className="form-label" htmlFor="password">
-                Passwort *
-              </label>
-              <div className="form-input-wrapper form-input-wrapper--password">
-                <input
-                  id="password"
-                  name="password"
-                  type={isPasswordVisible ? 'text' : 'password'}
-                  className={`form-input${errors.password ? ' form-input--error' : ''}`}
-                  value={formValues.password}
-                  onChange={handleInputChange}
-                  onBlur={handleBlur}
-                  autoComplete="current-password"
-                  required
-                />
-                <PasswordVisibilityToggle
-                  isVisible={isPasswordVisible}
-                  onToggle={() => setIsPasswordVisible((prev) => !prev)}
-                />
-              </div>
-              {errors.password && (
-                <p className="form-error-message">{errors.password}</p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="primary-button form-submit-button"
-              disabled={isLoading}
-            >
-              {isLoading ? 'Login läuft...' : 'Einloggen'}
-            </button>
-
-            <ErrorBanner message={submitError} />
-
-            <p className="form-helper form-helper--flush">
-              <Link to="/forgot-password">Passwort vergessen?</Link>
-            </p>
-            <p className="form-helper form-helper--flush">
-              Noch kein Konto?{' '}
-              <Link to="/register">
-                Zur Registrierung
-              </Link>
-            </p>
-          </form>
-        </div>
-      </div>
+      <AuthForm
+        onSubmit={handleSubmit}
+        submitLabel="Anmelden"
+        loadingLabel="Anmeldung läuft…"
+        isLoading={isLoading}
+        submitError={submitError}
+        links={
+          <>
+            <Link to="/forgot-password">Passwort vergessen?</Link>
+            <span>Noch kein Konto? <Link to="/register">Zur Registrierung</Link></span>
+          </>
+        }
+      >
+        <AuthField
+          name="username"
+          label="Benutzername"
+          type="text"
+          value={formValues.username}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="username"
+          error={errors.username}
+          autoFocus={!username}
+        />
+        <AuthField
+          name="password"
+          label="Passwort"
+          type="password"
+          value={formValues.password}
+          onChange={handleInputChange}
+          onBlur={handleBlur}
+          autoComplete="current-password"
+          error={errors.password}
+          autoFocus={Boolean(username)}
+        />
+      </AuthForm>
     </div>
   );
 }

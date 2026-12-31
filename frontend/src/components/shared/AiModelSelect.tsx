@@ -1,20 +1,20 @@
 // src/components/shared/AiModelSelect.tsx
 // KI-Auswahl (Anbieter + Modell) für Fragen- und Folienformular (SCRUM-71).
-// Logik: useGenerationModels. Dezentes Menü, das die aktuelle Wahl zeigt und sich bei Problemen von selbst öffnet.
+// Logik: useGenerationModels. Zeigt zugeklappt die aktuelle Wahl und öffnet sich bei Problemen von selbst.
 
 import React from 'react';
-import { Sparkles } from 'lucide-react';
 
 import type {
   GenerationModel,
   GenerationProvider,
 } from '../../services/generationModelsApi';
+import { getApiProviderName } from '../../utils/evaluationFormat';
 import { ErrorBanner } from './ErrorBanner';
 
-export const PROVIDER_LABELS: Record<GenerationProvider, string> = {
-  openai: 'OpenAI',
-  ollama: 'Ollama (lokal)',
-};
+function getProviderLabel(provider: string, models: GenerationModel[]): string {
+  if (provider === 'ollama') return 'Ollama (lokal)';
+  return getApiProviderName(models.find((entry) => entry.provider === provider)?.model ?? '');
+}
 
 interface AiModelSelectProps {
   models: GenerationModel[];
@@ -80,7 +80,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
   // Aktuelle Wahl für die Kopfzeile, damit man sie auch zugeklappt sieht.
   const summary = [
-    hasSelectedProvider ? PROVIDER_LABELS[provider as GenerationProvider] : '',
+    hasSelectedProvider ? getProviderLabel(provider, models) : '',
     hasSelectedModel ? model : '',
   ].filter(Boolean).join(' · ');
 
@@ -93,24 +93,17 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
   return (
     <details
-      className="form-advanced form-advanced--ai"
+      className="form-advanced"
       open={isOpen}
       onToggle={(event) => setIsOpen(event.currentTarget.open)}
     >
       <summary className="form-advanced-summary">
-        <Sparkles className="form-advanced-icon" aria-hidden="true" />
-        KI-Auswahl
+        Modell wählen
         {summary && <span className="form-advanced-hint">{summary}</span>}
         {needsAttention && <span className="form-advanced-warning">Bitte prüfen</span>}
       </summary>
       <div className="form-advanced-body">
         <div className="form-row">
-          <p className="form-section-title">KI-Auswahl</p>
-
-          <p className="form-helper">
-            Wählen Sie den KI-Anbieter und ein vom Server freigegebenes Modell aus.
-          </p>
-
           {modelsLoading && (
             <p className="form-helper" role="status">
               KI-Anbieter und Modelle werden geladen …
@@ -140,7 +133,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
                 {providers.map((entry) => (
                   <option key={entry} value={entry}>
-                    {PROVIDER_LABELS[entry]}
+                    {getProviderLabel(entry, models)}
                   </option>
                 ))}
               </select>
@@ -218,7 +211,7 @@ export const AiModelSelect: React.FC<AiModelSelectProps> = ({
 
           <button
             type="button"
-            className="secondary-button form-inline-action"
+            className="secondary-button"
             onClick={reloadModels}
             disabled={disabled || modelsLoading}
           >

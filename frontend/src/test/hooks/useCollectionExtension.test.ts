@@ -21,10 +21,10 @@ vi.mock('../../services/questionsApi', () => ({
 }));
 
 describe('validateExtensionCount', () => {
-  it.each([0, 51, 1.5, NaN, ''])('lehnt %s ab', (value) => {
+  it.each([0, 301, 1.5, NaN, ''])('lehnt %s ab', (value) => {
     expect(validateExtensionCount(value)).not.toBeNull();
   });
-  it.each([1, 10, 50, '25'])('akzeptiert %s', (value) => {
+  it.each([1, 10, 300, '25'])('akzeptiert %s', (value) => {
     expect(validateExtensionCount(value)).toBeNull();
   });
 });
@@ -55,7 +55,7 @@ describe('useCollectionExtension', () => {
       await result.current.start(0);
     });
     expect(startMock).not.toHaveBeenCalled();
-    expect(result.current.error).toMatch(/zwischen 1 und 50/);
+    expect(result.current.error).toMatch(/zwischen 1 und 300/);
   });
 
   it('startet bei Doppelklick genau einen Job', async () => {

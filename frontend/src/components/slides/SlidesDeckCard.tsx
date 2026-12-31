@@ -1,16 +1,23 @@
 // src/components/slides/SlidesDeckCard.tsx
-// Kachel für ein gespeichertes Foliendeck im Folien-Archiv.
+// Zeile eines gespeicherten Foliendecks im Folien-Archiv.
 
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { Pencil, Trash2 } from 'lucide-react';
 import type { DeckListItem } from '../../types/slides';
+import { DraggableRow } from '../archive/DraggableRow';
+import { DocumentThumb } from '../shared';
 
 interface SlidesDeckCardProps {
   deck: DeckListItem;
   formatDate: (dateString: string) => string;
   onDeleteClick?: (deckId: string) => void;
   deleteDisabled?: boolean;
+  onRenameClick?: (deckId: string, title: string) => void;
+  onDragStart?: (deckId: string) => void;
+  onDragEnd?: () => void;
   courseNames?: string[];
+  courseColor?: number;
 }
 
 export const SlidesDeckCard: React.FC<SlidesDeckCardProps> = ({
@@ -18,74 +25,53 @@ export const SlidesDeckCard: React.FC<SlidesDeckCardProps> = ({
   formatDate,
   onDeleteClick,
   deleteDisabled = false,
+  onRenameClick,
+  onDragStart,
+  onDragEnd,
   courseNames = [],
-}) => {
-  const navigate = useNavigate();
-
-  const handleNavigate = () => navigate(`/slides/archive/${deck.id}`);
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleNavigate();
-    }
-  };
-
-  return (
-    <div 
-      className="archive-topic-card" 
-      onClick={handleNavigate}
-      role="button"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
+  courseColor,
+}) => (
+  <DraggableRow
+    name={deck.name}
+    onDragStart={onDragStart && (() => onDragStart(deck.id))}
+    onDragEnd={onDragEnd}
+  >
+    <Link
+      to={`/slides/archive/${deck.id}`}
+      className="archive-topic-open"
       aria-label={`Foliendeck ${deck.name} ansehen`}
-    >
-      <div className="archive-topic-header">
-        <div className="archive-topic-content">
-          <div className="archive-topic-header-row">
-            <div className="archive-topic-title-wrapper">
-              <h2 className="archive-topic-title">{deck.name}</h2>
-
-              <div className="archive-topic-badges">
-                <span className="archive-topic-meta-badge archive-topic-meta-badge--count">
-                  {deck.slide_count} {deck.slide_count === 1 ? 'Folie' : 'Folien'}
-                </span>
-                {courseNames.length > 0 ? courseNames.map((name) => (
-                  <span key={name} className="archive-topic-meta-badge">{name}</span>
-                )) : <span className="archive-topic-meta-badge">{(deck.course_ids ?? []).length > 0 ? 'Unbekannte LV' : 'Allgemein'}</span>}
-              </div>
-              {onDeleteClick && (
-                <button
-                  type="button"
-                  className="archive-topic-delete-button"
-                  aria-label={`Deck ${deck.name} löschen`}
-                  disabled={deleteDisabled}
-                  onClick={function (e) {
-                    e.stopPropagation();
-                    onDeleteClick(deck.id);
-                  }}
-                >
-                  Löschen
-                </button>
-              )}
-            </div>
-
-            </div>
-
-          <div className="archive-topic-meta">
-            <div className="archive-topic-timestamp">
-              <div className="archive-topic-timestamp-item">
-                <span>
-                  <span className="archive-topic-meta-label">Erstellt:</span>{' '}
-                  <span className="archive-topic-meta-value">
-                    {deck.created_at ? formatDate(deck.created_at) : 'Kein Datum verfügbar'}
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+    />
+    <DocumentThumb kind="slides" courseColor={courseColor} />
+    <div className="archive-topic-content">
+      <h2 className="archive-topic-title">{deck.name}</h2>
+      <div className="archive-topic-meta">
+        <span>{deck.slide_count} {deck.slide_count === 1 ? 'Folie' : 'Folien'}</span>
+        <span>{courseNames.length > 0 ? courseNames.join(', ') : 'Allgemein'}</span>
       </div>
     </div>
-  );
-};
+    {deck.created_at && <span className="archive-topic-date">{formatDate(deck.created_at)}</span>}
+    {onRenameClick && (
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={`Deck ${deck.name} umbenennen`}
+        title="Titel ändern"
+        onClick={() => onRenameClick(deck.id, deck.name)}
+      >
+        <Pencil aria-hidden="true" />
+      </button>
+    )}
+    {onDeleteClick && (
+      <button
+        type="button"
+        className="icon-button icon-button--danger"
+        aria-label={`Deck ${deck.name} löschen`}
+        title="Löschen"
+        disabled={deleteDisabled}
+        onClick={() => onDeleteClick(deck.id)}
+      >
+        <Trash2 aria-hidden="true" />
+      </button>
+    )}
+  </DraggableRow>
+);

@@ -1,26 +1,30 @@
 // src/pages/SlidesGeneratePage.tsx
 // Seite für die Folien-Generierung. Formular bleibt sichtbar, Vorschau öffnet sich im Modal.
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { SlidesGenerateForm, SlidesPreview, SlidesSaveDialog } from '../../components/slides';
 import { ErrorBanner, Modal, GenerationSkeleton, PromptEditorModal, SlidesExportDropdownButton } from '../../components/shared';
 import { useSlidesGenerateForm } from '../../hooks/slides/useSlidesGenerateForm';
 import { useJobContext } from '../../context/JobContext';
+import { getJobPart } from '../../utils/jobProgress';
 import { getPromptPreview, toSlidesPromptPreviewRequest } from '../../services/promptsApi';
 import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
-import type { SlidesGenerateResponse } from '../../types/slides';
+import type { SlideDraft, SlidesGenerateResponse } from '../../types/slides';
 import type { RenderedPrompt } from '../../types/prompts';
 
 export const SlidesGeneratePage: React.FC = () => {
   const [generationResponse, setGenerationResponse] = useState<SlidesGenerateResponse | null>(null);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Nach erfolgreichem Submit: Vorschau-Modal anzeigen.
-  function handleGenerationSuccess(response: SlidesGenerateResponse): void {
+  // Muss stabil bleiben: Der Formular-Hook ruft den Callback bei jeder neuen Referenz erneut auf
+  // und würde damit Bearbeitungen überschreiben.
+  const handleGenerationSuccess = useCallback((response: SlidesGenerateResponse): void => {
     setGenerationResponse(response);
-    setIsEditing(false); // Reset editing state on new generation
-  }
+    setIsEditing(false);
+    setHasUnsavedChanges(false);
+  }, []);
 
   const [customPrompts, setCustomPrompts] = useState<Record<string, string> | undefined>(
     undefined
@@ -35,12 +39,14 @@ export const SlidesGeneratePage: React.FC = () => {
     customPrompts,
   });
   const { activeJob } = useJobContext();
-  const [isModalHidden, setIsModalHidden] = useState(false);
+  // Öffnet sich erst, wenn etwas läuft oder fertig ist, nicht für einen alten Fehler.
+  const [isModalHidden, setIsModalHidden] = useState(true);
   const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [previewPrompts, setPreviewPrompts] = useState<RenderedPrompt[] | null>(null);
   const [promptPreviewLoading, setPromptPreviewLoading] = useState(false);
   const [promptPreviewError, setPromptPreviewError] = useState<string | null>(null);
 
+  const isGenerating = form.jobStatus === 'pending' || form.jobStatus === 'running';
   const isTopicEmpty = !form.formValues.topic.trim();
 
   // Custom Prompts verwerfen wenn sich Formularwerte ändern (sonst fest eingebackene slide_count/topic).
@@ -58,12 +64,12 @@ export const SlidesGeneratePage: React.FC = () => {
   );
 
   useEffect(
-    function reopenPreviewWhenResultArrives() {
-      if (generationResponse) {
+    function reopenPreviewForJobOrResult() {
+      if (generationResponse || isGenerating) {
         setIsModalHidden(false);
       }
     },
-    [generationResponse]
+    [generationResponse, isGenerating]
   );
 
   useEffect(function listenForOpenModalEvent() {
@@ -79,6 +85,9 @@ export const SlidesGeneratePage: React.FC = () => {
 
   function handlePreviewClose(): void {
     setIsModalHidden(true);
+    if (form.jobStatus === 'failed') {
+      form.clearJobId();
+    }
   }
 
   function handlePromptModalClose(): void {
@@ -110,45 +119,56 @@ export const SlidesGeneratePage: React.FC = () => {
   const isPreviewOpen =
     (form.jobId !== null || generationResponse !== null) &&
     !isModalHidden;
-  const isGenerating =
-    form.jobStatus === 'pending' || form.jobStatus === 'running';
   const showSkeleton =
     form.jobId !== null && !generationResponse && form.jobStatus !== 'failed';
 
-  function handleSlideChange(index: number, updatedSlide: import('../../types/slides').SlideDraft): void {
+  function handleSlideChange(index: number, updatedSlide: SlideDraft): void {
     if (!generationResponse) return;
     const newSlides = [...generationResponse.slides];
     newSlides[index] = updatedSlide;
     setGenerationResponse({ ...generationResponse, slides: newSlides });
+    setHasUnsavedChanges(true);
   }
+
+  async function handleSave(name: string, courseIds: string[]): Promise<void> {
+    if (!generationResponse) return;
+    await form.saveSlides(generationResponse, name, courseIds);
+    setIsEditing(false);
+    setHasUnsavedChanges(false);
+    setIsSaveDialogOpen(false);
+  }
+
+  const exportId = form.savedDeckId ?? form.jobId;
 
   return (
     <div className="page">
       <h1 className="page-title">Folien generieren</h1>
       <p className="page-description">
-        Geben Sie Thema, Sprache und Folienanzahl an. Optional können Sie zusätzlich einen Kontexttext
-        oder eine PDF-Datei hinterlegen, die bei der Foliengenerierung berücksichtigt werden.
+        Die KI erstellt einen Entwurf. Sie prüfen und bearbeiten ihn, bevor Sie ihn speichern.
       </p>
 
       <div className="page-form">
-        <SlidesGenerateForm form={form} />
-
-        <button
-          type="button"
-          className="secondary-button page-secondary-action"
-          onClick={handleViewPrompts}
-          disabled={isTopicEmpty || promptPreviewLoading}
-          aria-busy={promptPreviewLoading}
-        >
-          {promptPreviewLoading ? (
-            <span className="form-submit-button__loading">
-              <span className="form-button-spinner" aria-hidden="true" />
-              Prompts werden geladen …
-            </span>
-          ) : (
-            'Prompts ansehen'
-          )}
-        </button>
+        <SlidesGenerateForm
+          form={form}
+          secondaryAction={
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={handleViewPrompts}
+              disabled={isTopicEmpty || promptPreviewLoading}
+              aria-busy={promptPreviewLoading}
+            >
+              {promptPreviewLoading ? (
+                <span className="form-submit-button__loading">
+                  <span className="form-button-spinner" aria-hidden="true" />
+                  Prompts werden geladen …
+                </span>
+              ) : (
+                'Prompts ansehen'
+              )}
+            </button>
+          }
+        />
 
         <ErrorBanner message={promptPreviewError} />
       </div>
@@ -168,6 +188,7 @@ export const SlidesGeneratePage: React.FC = () => {
         title="Generierte Folien"
         onClose={handlePreviewClose}
         size="large"
+        variant="result"
         labelledById="slides-preview-title"
       >
         {showSkeleton ? (
@@ -177,12 +198,13 @@ export const SlidesGeneratePage: React.FC = () => {
               message={activeJob?.stageLabel ?? 'Generierung läuft …'}
               progress={form.jobProgress ?? undefined}
               stageLabel={form.jobStageLabel}
+              part={activeJob && !activeJob.batchRetrying ? getJobPart(activeJob) : null}
             />
             {isGenerating && (
-              <div className="slides-preview__actions">
+              <div className="questions-modal-actions">
                 <button
                   type="button"
-                  className="primary-button danger-button"
+                  className="secondary-button"
                   onClick={async () => {
                     await form.cancelGeneration();
                     setGenerationResponse(null);
@@ -204,62 +226,61 @@ export const SlidesGeneratePage: React.FC = () => {
               onSlideChange={handleSlideChange}
             />
 
-            <div className="slides-preview__meta">
-              {form.isSaved && (
-                <div
-                  className="success-banner success-banner--modal"
-                  role="alert"
-                >
-                  <strong>Erfolg!</strong> Die Folien wurden dauerhaft gespeichert.
+            <ErrorBanner message={form.submitError} />
+
+            <div className="questions-modal-actions">
+              {hasUnsavedChanges && (
+                <p className="form-helper">Bitte speichern Sie die Änderungen vor dem Export.</p>
+              )}
+              {form.savedDeckId && (
+                <div className="success-banner" role="alert">
+                  <strong>Gespeichert:</strong> Sie finden die Folien jetzt im Folien-Archiv.
                 </div>
               )}
-
-              <div className="slides-preview__actions">
+              <button
+                type="button"
+                className="secondary-button questions-modal-actions-start"
+                onClick={form.regenerate}
+                disabled={form.isSubmitting}
+                aria-busy={form.isSubmitting}
+              >
+                {form.isSubmitting ? (
+                  <span className="form-submit-button__loading">
+                    <span className="form-button-spinner" aria-hidden="true" />
+                    Neu generieren …
+                  </span>
+                ) : (
+                  'Neu generieren'
+                )}
+              </button>
+              {!form.savedDeckId && (
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={form.regenerate}
+                  onClick={() => setIsEditing(!isEditing)}
                   disabled={form.isSubmitting}
-                  aria-busy={form.isSubmitting}
-                  style={{ marginRight: 'auto' }}
                 >
-                  {form.isSubmitting ? (
-                    <span className="form-submit-button__loading">
-                      <span className="form-button-spinner" aria-hidden="true" />
-                      Neu generieren …
-                    </span>
-                  ) : (
-                    'Neu generieren'
-                  )}
+                  {isEditing ? 'Bearbeitungsmodus beenden' : 'Folien bearbeiten'}
                 </button>
-
-                {!form.isSaved && (
-                  <>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => setIsEditing(!isEditing)}
-                      disabled={form.isSubmitting}
-                    >
-                      {isEditing ? 'Bearbeitungsmodus beenden' : 'Folien bearbeiten'}
-                    </button>
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={() => setIsSaveDialogOpen(true)}
-                      disabled={form.isSubmitting}
-                    >
-                      Speichern
-                    </button>
-                  </>
-                )}
-              </div>
+              )}
+              {exportId !== null && (
+                <SlidesExportDropdownButton
+                  jobId={exportId}
+                  mode={form.savedDeckId ? 'archive' : 'job'}
+                  disabled={form.isSubmitting || hasUnsavedChanges}
+                />
+              )}
+              {!form.savedDeckId && (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => setIsSaveDialogOpen(true)}
+                  disabled={form.isSubmitting}
+                >
+                  Speichern
+                </button>
+              )}
             </div>
-
-            {form.jobId !== null && (
-              <SlidesExportDropdownButton jobId={form.jobId} disabled={form.isSubmitting} />
-            )}
-            <ErrorBanner message={form.submitError} />
           </>
         ) : null}
       </Modal>
@@ -268,11 +289,10 @@ export const SlidesGeneratePage: React.FC = () => {
       <SlidesSaveDialog
         isOpen={isSaveDialogOpen}
         onClose={() => setIsSaveDialogOpen(false)}
-        onSave={async (name, courseIds) => {
-          await form.saveSlides(name, courseIds);
-          setIsSaveDialogOpen(false);
-        }}
-        defaultTopic={form.formValues.topic}
+        onSave={handleSave}
+        // Nach einem Neuladen ist das Formular leer, das Ergebnis aber noch da.
+        defaultTopic={form.formValues.topic || generationResponse?.slides[0]?.title || ''}
+        defaultCourseIds={form.courseIds}
         isSaving={form.isSaving}
       />
     </div>

@@ -42,6 +42,15 @@ def make_request(**overrides):
     return GenerateRequest(topic="Datenbanken", count=1, types=["SCQ"], **overrides)
 
 
+@pytest.mark.parametrize("count, distribution, expected", [
+    (30, {"easy": 40, "medium": 40, "hard": 20}, {"easy": 12, "medium": 12, "hard": 6}),
+    (10, {"easy": 33, "medium": 33, "hard": 34}, {"easy": 3, "medium": 3, "hard": 4}),
+    (1, {"easy": 50, "medium": 30, "hard": 20}, {"easy": 1, "medium": 0, "hard": 0}),
+])
+def test_difficulty_counts_add_up_to_the_number_of_questions(count, distribution, expected):
+    assert orchestrator._difficulty_counts(count, distribution) == expected
+
+
 async def test_successful_flow_runs_stages_in_order_and_reports_progress():
     prompt_id = uuid4()
     runner = FakeStageRunner([
@@ -57,6 +66,7 @@ async def test_successful_flow_runs_stages_in_order_and_reports_progress():
     )
 
     assert [call.stage for call in runner.calls] == ["SKELETON", "CONTENT", "IMPROVE"]
+    assert runner.calls[0].context["difficulty_counts"] == "1 easy, 0 medium, 0 hard"
     assert runner.calls[0].context["difficulty_distribution"] == {
         "easy": 100, "medium": 0, "hard": 0,
     }
@@ -70,7 +80,10 @@ async def test_successful_flow_runs_stages_in_order_and_reports_progress():
     assert len(persistence.store_calls) == 1
     assert persistence.store_calls[0].stage == "IMPROVE"
     assert persistence.store_calls[0].prompt_id == prompt_id
-    assert persistence.store_calls[0].questions == IMPROVED
+    stored = persistence.store_calls[0].questions[0]
+    assert stored["stem"] == IMPROVED[0]["stem"]
+    assert sorted(stored["choices"]) == sorted(IMPROVED[0]["choices"])
+    assert stored["choices"][stored["correct_index"]] == "Ein eindeutiger Bezeichner"
     assert [q.question for q in response.questions] == [q["stem"] for q in IMPROVED]
 
 
@@ -132,3 +145,16 @@ async def test_failing_content_stage_stops_before_improve():
     assert [call.stage for call in runner.calls] == ["SKELETON", "CONTENT", "CONTENT", "CONTENT"]
     progress.assert_progress([33])
     assert persistence.store_calls == []
+
+
+async def test_choices_are_shuffled_before_storing(monkeypatch):
+    monkeypatch.setattr("random.sample", lambda population, k: list(population)[::-1])
+    runner = FakeStageRunner([json.dumps(SKELETON), json.dumps(CONTENT), json.dumps(IMPROVED)])
+    persistence = FakeQuestionGenerationPersistence()
+
+    response = await orchestrator.generate_questions(
+        make_request(), db=None, user_id=uuid4(), persistence=persistence, stage_runner=runner,
+    )
+
+    assert persistence.store_calls[0].questions[0]["choices"] == IMPROVED[0]["choices"][::-1]
+    assert response.questions[0].correct_index == 1

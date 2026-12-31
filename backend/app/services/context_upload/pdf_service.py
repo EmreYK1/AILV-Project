@@ -1,17 +1,16 @@
 import re
 import pymupdf
-from ...core.exceptions import PDFEncryptedError, PDFExtractionError
-
-MAX_EXTRACTED_TEXT_LENGTH = 5000
+from ...core.exceptions import PDFEncryptedError, PDFExtractionError, UploadTextTooLongError
+from ...models.generate_models import MAX_CONTEXT_TEXT_LENGTH
 
 
 def _normalize_extracted_text(text: str) -> str:
     # PDF extraction can introduce many layout line breaks/spaces.
-    # We normalize whitespace so the 5000-char limit reflects content better.
-    return re.sub(r"\s+", " ", text).strip()
+    # We normalize whitespace so the character limit reflects content better.
+    return re.sub(r"\s+", " ", text.replace("\x00", "")).strip()
 
 
-def extract_text_from_pdf(data: bytes, filename: str = "upload.pdf") -> tuple[str, bool]:
+def extract_text_from_pdf(data: bytes, filename: str = "upload.pdf") -> str:
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
     except Exception as e:
@@ -28,8 +27,7 @@ def extract_text_from_pdf(data: bytes, filename: str = "upload.pdf") -> tuple[st
         doc.close()
 
     text = _normalize_extracted_text(text)
-    was_truncated = len(text) > MAX_EXTRACTED_TEXT_LENGTH
-    if was_truncated:
-        text = text[:MAX_EXTRACTED_TEXT_LENGTH]
+    if len(text) > MAX_CONTEXT_TEXT_LENGTH:
+        raise UploadTextTooLongError(MAX_CONTEXT_TEXT_LENGTH, len(text))
 
-    return text, was_truncated
+    return text

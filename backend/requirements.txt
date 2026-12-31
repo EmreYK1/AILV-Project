@@ -28,5 +28,6 @@ pymupdf
 python-multipart
 fpdf2
 python-pptx
+latex2mathml==3.81.1
 
 

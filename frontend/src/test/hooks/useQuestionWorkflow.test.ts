@@ -20,6 +20,7 @@ vi.mock('../../services/jobsApi', () => ({
 type MockJob = {
   jobId: string;
   jobType: string;
+  courseIds: string[];
   status: 'pending' | 'running' | 'completed' | 'failed';
   progress: number;
   batchCurrent: number;
@@ -60,10 +61,11 @@ vi.mock('../../context/JobContext', async () => {
       jobControls.register(setActiveJob);
     }, []);
 
-    const addJob = (jobId: string, jobType: string) => {
+    const addJob = (jobId: string, jobType: string, courseIds: string[] = []) => {
       setActiveJob({
         jobId,
         jobType,
+        courseIds,
         status: 'pending',
         progress: 0,
         batchCurrent: 0,
@@ -173,6 +175,29 @@ describe('useQuestionWorkflow Hook', () => {
       request_id: 'req-123',
       course_ids: ['lv-1', 'lv-2'],
     }));
+    // Der Job verschwindet nach dem Speichern aus der Statusleiste, das Ergebnis bleibt sichtbar.
+    expect(result.current.jobStatus).toBeNull();
+    expect(result.current.jobId).toBe('job-course');
+  });
+
+  it('verwendet nach einem Seitenwechsel die LV-Auswahl des Jobs', async () => {
+    (questionsApi.finalizeQuestions as any).mockResolvedValue({ finalized_count: 1 });
+    const { result } = renderHook(() => useQuestionWorkflow(), { wrapper: JobContextProvider });
+
+    act(() => {
+      jobControls.setJob({
+        jobId: 'job-restored', jobType: 'generate_questions', courseIds: ['lv-1'],
+        status: 'completed', progress: 100, batchCurrent: 1, batchTotal: 1, batchRetrying: false,
+        stageLabel: null, errorMessage: null,
+        resultData: { request_id: 'req-123', questions: completedQuestions },
+      });
+    });
+    act(() => result.current.handleQuestionChange({ ...result.current.questions[0], question: 'Geändert?' }));
+    await act(async () => { await result.current.handleFinalizeQuestions(); });
+
+    expect(questionsApi.finalizeQuestions).toHaveBeenCalledWith(
+      expect.objectContaining({ course_ids: ['lv-1'] }),
+    );
   });
 
   it('behält Entwürfe bei einem 404 der LV-Zuordnung und zeigt eine verständliche Meldung', async () => {
@@ -222,12 +247,14 @@ describe('useQuestionWorkflow Hook', () => {
       jobControls.updateJob({
         status: 'running',
         progress: 40,
+        batchCurrent: 2,
+        batchTotal: 5,
         stageLabel: 'Fragen werden generiert',
       });
     });
 
     expect(result.current.jobStatus).toBe('running');
-    expect(result.current.jobProgress).toBe(40);
+    expect(result.current.jobProgress).toBe(28);
     expect(result.current.jobStageLabel).toBe('Fragen werden generiert');
     expect(result.current.questions).toHaveLength(0);
   });
@@ -309,6 +336,16 @@ describe('useQuestionWorkflow Hook', () => {
     expect(result.current.errorMessage).toBe('Backend Fehler');
     expect(result.current.questions).toHaveLength(0);
     expect(result.current.jobId).toBeNull();
+  });
+
+  it('zeigt die Meldung des Backends, wenn das Modell nicht freigegeben ist', async () => {
+    const message = 'Dieses Modell ist auf diesem Server nicht freigegeben.';
+    (questionsApi.generateQuestions as any).mockRejectedValue(new ApiError(message, 422));
+    const { result } = renderHook(() => useQuestionWorkflow(), { wrapper: JobContextProvider });
+
+    await act(async () => { await result.current.handleFormSubmit(formValues); });
+
+    expect(result.current.errorMessage).toBe(message);
   });
 
   it('bricht einen laufenden Job ab und raeumt den State auf', async () => {

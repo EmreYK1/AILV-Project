@@ -36,7 +36,7 @@ export const RunProgress: React.FC<RunProgressProps> = ({
   return (
     <div className="evaluation-progress" role="status" aria-live="polite">
       <div className="evaluation-progress-header">
-        <span className="evaluation-spinner" aria-hidden="true" />
+        <span className="form-button-spinner" aria-hidden="true" />
         <div className="evaluation-progress-text">
           <p className="evaluation-progress-title">{text}</p>
           <p className="evaluation-progress-meta">

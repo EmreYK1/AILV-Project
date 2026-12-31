@@ -69,3 +69,16 @@ export async function setQuestionCourses(
       }
   );
 }
+
+// Ergänzt oder entfernt LVs bei allen Fragen einer Sammlung; andere Zuordnungen bleiben.
+export async function updateCollectionCourses(
+    requestId: string,
+    addCourseIds: string[],
+    removeCourseIds: string[]
+): Promise<void> {
+  await apiCall(`${API_BASE_URL}/api/archive/${requestId}/courses`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ add_course_ids: addCourseIds, remove_course_ids: removeCourseIds }),
+  });
+}

@@ -1,3 +1,4 @@
+import { FormattedText } from '../shared/FormattedText';
 import type { FactCheckResult, FactCheckStatus } from '../../types/generatedQuestion';
 
 interface FactCheckBadgeProps {
@@ -46,14 +47,14 @@ export function FactCheckBadge({ factCheck, questionId }: FactCheckBadgeProps) {
           <div className="fact-check__evidence" aria-label="Wörtliche Belege aus den Unterlagen">
             {factCheck.evidence.map((quote, index) => (
               <blockquote className="fact-check__quote" key={`${questionId}-evidence-${index}`}>
-                {quote}
+                <mark className="marker">{quote}</mark>
               </blockquote>
             ))}
           </div>
         ) : (
           <p className="fact-check__explanation">Für diese Frage wurden keine Zitate zurückgegeben.</p>
         )}
-        {!notChecked && factCheck.note && <p className="fact-check__note">{factCheck.note}</p>}
+        {!notChecked && factCheck.note && <p className="fact-check__note"><FormattedText text={factCheck.note} /></p>}
       </div>
     </details>
   );

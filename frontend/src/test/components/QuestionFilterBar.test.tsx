@@ -9,6 +9,7 @@ import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestion
 import { JobContextProvider } from '../../context/JobContext';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../context/JobContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/JobContext')>();
   return {
@@ -91,7 +92,7 @@ describe('QuestionFilterBar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
     expect(onTypesChange).toHaveBeenCalledWith(['SCQ']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mittel' }));
@@ -123,6 +124,8 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
       <JobContextProvider>
         <ArchiveQuestionDetailView
           selectedRequestId="request-1"
+          isResultOpen={false}
+          onResultOpenChange={vi.fn()}
           selectedTopic="Lineare Algebra"
           archivedQuestions={QUESTIONS}
           isLoadingQuestions={false}
@@ -132,6 +135,8 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
           assignmentNotice={null}
           courses={[]}
           onSaveQuestionCourses={vi.fn()}
+          onSaveCollectionCourses={vi.fn()}
+          onSaveQuestion={vi.fn()}
           saveSuccess={false}
           isEditMode={false}
           editableQuestions={[]}
@@ -142,6 +147,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
           onArchivedQuestionChange={onArchivedQuestionChange}
           onCancelEdit={vi.fn()}
           onSaveArchivedQuestions={onSaveArchivedQuestions}
+          onDeleteQuestions={vi.fn()}
           onRequestDelete={vi.fn()}
           activeFilterName="Mathematik 1"
           {...overrides}
@@ -157,7 +163,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
     renderDetail();
 
     expect(screen.getByTestId('archive-active-filter')).toHaveTextContent('Filter aktiv: Mathematik 1');
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
 
     expect(screen.getByDisplayValue('SCQ einfach?')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('MCQ mittel?')).not.toBeInTheDocument();
@@ -167,7 +173,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
   it('kombiniert Fragetyp und Schwierigkeit', () => {
     renderDetail();
 
-    fireEvent.click(screen.getByRole('button', { name: 'MCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Multiple Response' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mittel' }));
 
     expect(screen.getByDisplayValue('MCQ mittel?')).toBeInTheDocument();
@@ -192,7 +198,7 @@ describe('ArchiveQuestionDetailView mit QuestionFilterBar', () => {
       archivedQuestions: editable,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'SCQ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Single Choice' }));
     expect(screen.getByDisplayValue('SCQ einfach?')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('MCQ mittel?')).not.toBeInTheDocument();
 

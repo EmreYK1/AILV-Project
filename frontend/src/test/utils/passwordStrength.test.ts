@@ -20,6 +20,12 @@ describe('getPasswordStrength', () => {
     expect(['weak', 'medium']).toContain(r.level);
   });
 
+  it('bewertet leicht zu erratende Passwörter immer als schwach', () => {
+    const r = getPasswordStrength('Passwort-2026!');
+    expect(r.level).toBe('weak');
+    expect(r.suggestions).toContain('Kein häufiges Wort und nicht nur Ziffern verwenden');
+  });
+
   it('bewertet komplexes Passwort als stark', () => {
     const r = getPasswordStrength('MyStr0ng!Pass');
     expect(r.level).toBe('strong');

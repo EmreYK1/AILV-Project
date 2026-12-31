@@ -48,6 +48,7 @@ async def generate_slides_outline(
         language=req.language.value,
         base_context=_slide_context(req),
         expected_count=req.slide_count,
+        content_mode=req.content_mode,
         custom_prompt=custom_prompt,
         stage_runner=stage_runner,
         llm_provider=llm_provider,
@@ -78,6 +79,7 @@ async def generate_slides(
         count=1,
         context_text=req.context_text,
         upload_context=req.upload_context,
+        upload_document_id=req.upload_document_id,
     )
     db_req = persistence.create_or_load_request(
         db,
@@ -152,6 +154,9 @@ async def generate_slides(
             bullets=s.bullets or [],
             body_text=s.body_text,
             examples=s.examples or [],
+            layout=s.layout,
+            columns=s.columns or [],
+            notes=s.notes,
         )
         for s in stored_slides
     ]

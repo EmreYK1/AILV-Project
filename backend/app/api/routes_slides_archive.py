@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth_utils import get_current_user
 from ..db import get_db
+from ..models.rename_models import RenameRequest, RenameResponse
 from ..models.slides_archive_models import (
     DeckCoursesAssignmentRequest,
     DeckCoursesAssignmentResponse,
@@ -13,13 +14,17 @@ from ..models.slides_archive_models import (
     DeckDetailResponse,
     DeckListResponse,
     DeckUpdateRequest,
+    RegenerateSlideRequest,
 )
+from ..models.slides_models import SlideDraft
 from ..models.sql_models import User
 from ..services.archive.slides_archive_service import (
     assign_courses_to_deck,
     get_deck_with_slides,
     list_user_decks,
+    propose_slide_revision,
     remove_deck,
+    rename_deck,
     modify_deck,
 )
 
@@ -58,6 +63,16 @@ def update_slides_archive_deck(
     return modify_deck(db=db, deck_id=deck_id, user_id=current_user.id, slides_data=slides_data)
 
 
+@slides_archive_router.post("/slides/archive/{deck_id}/slides/regenerate", response_model=SlideDraft)
+async def regenerate_slides_archive_slide(
+    deck_id: UUID,
+    payload: RegenerateSlideRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> SlideDraft:
+    return await propose_slide_revision(db, deck_id, current_user.id, payload.slide, payload.instruction)
+
+
 @slides_archive_router.put("/slides/archive/{deck_id}/courses", response_model=DeckCoursesAssignmentResponse)
 @slides_archive_router.patch("/slides/archive/{deck_id}/courses", response_model=DeckCoursesAssignmentResponse)
 def assign_slides_archive_deck_courses(
@@ -68,6 +83,16 @@ def assign_slides_archive_deck_courses(
 ) -> DeckCoursesAssignmentResponse:
     # LV-Zuordnung eines gespeicherten Decks ersetzen (SCRUM-85); leere Liste = keine LV.
     return assign_courses_to_deck(db, current_user.id, deck_id, payload.course_ids)
+
+
+@slides_archive_router.put("/slides/archive/{deck_id}/title", response_model=RenameResponse)
+def rename_slides_archive_deck(
+    deck_id: UUID,
+    payload: RenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> RenameResponse:
+    return rename_deck(db, deck_id, current_user.id, payload.title)
 
 
 @slides_archive_router.delete("/slides/archive/{deck_id}", response_model=DeckDeleteResponse)

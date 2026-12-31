@@ -3,6 +3,22 @@ from sqlalchemy.orm import Session
 
 from ..models.sql_models import SlideDeck, Slide, SlideDeckCourse
 
+
+def _new_slide(deck_id: UUID, data: dict) -> Slide:
+    return Slide(
+        deck_id=deck_id,
+        position=data["position"],
+        slide_type=data.get("slide_type"),
+        title=data.get("title"),
+        bullets=data.get("bullets"),
+        body_text=data.get("body_text"),
+        examples=data.get("examples", []),
+        layout=data.get("layout"),
+        columns=data.get("columns", []),
+        notes=data.get("notes"),
+    )
+
+
 def create_slide_deck(
     db: Session,
     user_id: UUID,
@@ -20,23 +36,13 @@ def create_slide_deck(
     db.flush()  # deck.id verfügbar, noch kein commit
 
     for s in slides_data:
-        slide = Slide(
-            deck_id=deck.id,
-            position=s["position"],
-            slide_type=s.get("slide_type"),
-            title=s.get("title"),
-            bullets=s.get("bullets"),
-            body_text=s.get("body_text"),
-            examples=s.get("examples", []),
-        )
-        db.add(slide)
+        db.add(_new_slide(deck.id, s))
 
     # LV-Zuordnungen in derselben Transaktion wie Deck und Folien (SCRUM-85).
     for course_id in dict.fromkeys(course_ids or []):
         db.add(SlideDeckCourse(deck_id=deck.id, course_id=course_id))
 
-    db.commit()
-    db.refresh(deck)
+    db.flush()
     return deck
 
 def get_slide_decks_by_user(
@@ -117,16 +123,7 @@ def update_slide_deck_slides(
     
     # Add new slides
     for s in slides_data:
-        new_slide = Slide(
-            deck_id=deck.id,
-            position=s["position"],
-            slide_type=s.get("slide_type"),
-            title=s.get("title"),
-            bullets=s.get("bullets"),
-            body_text=s.get("body_text"),
-            examples=s.get("examples", []),
-        )
-        db.add(new_slide)
+        db.add(_new_slide(deck.id, s))
         
     db.commit()
     db.refresh(deck)

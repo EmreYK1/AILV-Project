@@ -36,6 +36,16 @@ export interface ChangePasswordValidationErrors {
   confirmPassword?: string;
 }
 
+export interface ChangeEmailFormValues {
+  email: string;
+  currentPassword: string;
+}
+
+export interface ChangeEmailValidationErrors {
+  email?: string;
+  currentPassword?: string;
+}
+
 export interface ForgotPasswordFormValues {
   email: string;
 }
@@ -54,6 +64,13 @@ export interface ResetPasswordValidationErrors {
   confirmPassword?: string;
 }
 
+export interface CurrentUser {
+  id: string;
+  username: string;
+  email: string;
+  email_verified: boolean;
+}
+
 export interface LoginResponse {
   access_token: string;
   token_type: string;
@@ -61,8 +78,10 @@ export interface LoginResponse {
 
 // Beschreibt, welche Werte und Funktionen der Auth-Context spaeter bereitstellt.
 export interface AuthContextValue {
+  // Gesetzt nach bewusstem Abmelden, nicht bei abgelaufener Anmeldung.
+  logoutState: { notice?: string } | null;
   token: string | null;
   isAuthenticated: boolean;
   login: (token: string) => void;
-  logout: () => void;
+  logout: (notice?: string) => void;
 }

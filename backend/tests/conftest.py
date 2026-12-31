@@ -1,7 +1,7 @@
 import os
 import re
 import shutil
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from uuid import uuid4
 
 # app.config liest beim Modulimport Pflicht-Variablen aus der Umgebung.
@@ -61,6 +61,23 @@ def _validate_test_database_url(value, regular_url):
     if not url.host or not url.username:
         raise ValueError("TEST_DATABASE_URL braucht einen Host und einen Benutzernamen.")
     return url
+
+
+@pytest.fixture(autouse=True)
+def no_job_lock(monkeypatch):
+    # Die Sperre braucht eine zweite Verbindung; test_job_recovery.py prüft sie mit PostgreSQL.
+    monkeypatch.setattr("app.persistence.job_lock.hold_job_lock", lambda job_id: nullcontext())
+
+
+@pytest.fixture
+def job_lock_engine(test_database_url, monkeypatch):
+    engine = create_engine(test_database_url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    _test_dialects.add(engine.dialect)
+    monkeypatch.setattr("app.db.job_lock_engine", engine)
+    try:
+        yield engine
+    finally:
+        _test_dialects.discard(engine.dialect)
 
 
 @pytest.fixture(scope="session")

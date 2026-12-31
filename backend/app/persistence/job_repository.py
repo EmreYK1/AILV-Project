@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from ..models.job_models import JOB_TYPE_EXTEND_QUESTIONS
@@ -10,6 +10,8 @@ from ..models.sql_models import GenerationRequest, Job
 
 EXTENSION_JOB_TIMEOUT = timedelta(minutes=15)
 ACTIVE_JOB_STATUSES = ("pending", "running")
+# So lange kann ein neuer Job höchstens auf den Start seines Hintergrund-Tasks warten.
+JOB_START_GRACE_PERIOD = timedelta(minutes=1)
 
 
 def _unfinished_extension_jobs(db: Session, request_id: UUID, user_id: UUID):
@@ -107,6 +109,16 @@ def get_job(
     if lock:
         query = query.with_for_update().populate_existing()
     return query.first()
+
+
+def get_unfinished_jobs(db: Session) -> list[Job]:
+    just_created = func.clock_timestamp() - JOB_START_GRACE_PERIOD
+    return db.query(Job).filter(
+        or_(
+            Job.status == "running",
+            and_(Job.status == "pending", Job.created_at <= just_created),
+        )
+    ).all()
 
 
 def update_job(

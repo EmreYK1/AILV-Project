@@ -2,7 +2,7 @@ from ..llm_provider import LLMProvider
 from sqlalchemy.orm import Session
 from uuid import UUID
 import json
-from ..json_utils import safe_parse_json
+from ..json_utils import parse_json_with_formulas
 from ...core.exceptions import LLMJSONError, ContentValidationError
 from ..validators.content_validator import validate_content
 from .stage_runner import StageRunner, run_stage
@@ -44,11 +44,12 @@ async def generate_valid_content(
         )
 
         try:
-            content = safe_parse_json(llm_response)
+            content = parse_json_with_formulas(llm_response)
             # id aus dem Skeleton übernehmen, falls das LLM es weggelassen hat
-            for i, item in enumerate(content):
-                if isinstance(item, dict) and "id" not in item and i < len(skeleton):
-                    item["id"] = skeleton[i]["id"]
+            if isinstance(content, list):
+                for item, skeleton_item in zip(content, skeleton):
+                    if isinstance(item, dict):
+                        item.setdefault("id", skeleton_item["id"])
             validate_content(content, expected_count=len(skeleton))
             return content
 

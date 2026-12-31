@@ -44,29 +44,26 @@ def get_archive_questions(
 
     questions = (
         query
-        .order_by(Question.created_at.asc())
+        .order_by(Question.sequence_number)
         .all()
     )
     
     return generation_request, questions
 
 
-def get_question_by_id(
-    db: Session, question_id: UUID, *, lock: bool = False
-) -> Question | None:
-    query = db.query(Question).filter(Question.id == question_id)
-    if lock:
-        query = query.with_for_update()
-    return query.first()
-
-
 def get_questions_by_request_id(db: Session, request_id: UUID) -> List[Question]:
     return (
         db.query(Question)
         .filter(Question.request_id == request_id)
-        .order_by(Question.created_at.asc())
+        .order_by(Question.sequence_number)
         .all()
     )
+
+
+def delete_questions(db: Session, request_id: UUID, question_ids: list[UUID]) -> int:
+    return db.query(Question).filter(
+        Question.request_id == request_id, Question.id.in_(question_ids),
+    ).delete(synchronize_session=False)
 
 
 def update_archive_questions(

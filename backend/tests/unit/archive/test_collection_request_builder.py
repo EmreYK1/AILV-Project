@@ -1,5 +1,4 @@
 import pytest
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.models.generate_models import GenerateRequest
@@ -77,28 +76,15 @@ def test_derives_only_missing_requirement_and_rounds_to_100(collection):
     assert sum(request.difficulty_distribution.values()) == 100
 
 
-def test_fixed_type_and_difficulty_override_collection(collection):
-    request = build_collection_request(
-        collection, 1, fixed_type="TRUE_FALSE", fixed_difficulty="easy"
-    )
-
-    assert request.count == 1
-    assert request.types == ["TRUE_FALSE"]
-    assert request.difficulty_distribution == {"easy": 100}
+@pytest.mark.parametrize("count", [1, 300])
+def test_accepts_count_at_the_limits(collection, count):
+    assert build_collection_request(collection, count).count == count
 
 
-@pytest.mark.parametrize("count", [0, 51])
+@pytest.mark.parametrize("count", [0, 301])
 def test_rejects_count_outside_supported_range(collection, count):
     with pytest.raises(ValidationError, match="count"):
         build_collection_request(collection, count)
-
-
-@pytest.mark.parametrize("overrides", [{"fixed_type": "legacy"}, {"fixed_difficulty": "legacy"}])
-def test_validates_fixed_requirements(collection, overrides):
-    with pytest.raises(HTTPException) as error:
-        build_collection_request(collection, 1, **overrides)
-
-    assert error.value.status_code == 422
 
 
 def test_excludes_user_and_course_data(collection):

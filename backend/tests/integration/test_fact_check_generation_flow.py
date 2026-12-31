@@ -203,6 +203,7 @@ async def test_job_without_context_has_no_fact_check(
 async def test_each_batch_checks_its_own_questions(
     client, db_session, db_session_factory, two_users, fact_check_template, fake_llm, monkeypatch
 ):
+    monkeypatch.setattr("app.services.batch_runner.settings.question_batch_size", 10)
     owner = two_users[0]
     ids_1, s1, c1, i1 = _batch(10)
     ids_2, s2, c2, i2 = _batch(2)

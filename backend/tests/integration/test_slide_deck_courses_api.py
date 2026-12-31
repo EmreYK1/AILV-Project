@@ -10,8 +10,11 @@ Gleiche Regeln wie bei den Fragen (SCRUM-43, SCRUM-11, SCRUM-49):
 
 Echte Route, echte Services und PostgreSQL; keine KI-Aufrufe.
 """
+import io
 from uuid import uuid4
 
+import pytest
+from pptx import Presentation
 from sqlalchemy import select
 
 from app.models.sql_models import (
@@ -116,6 +119,114 @@ def test_finalize_with_courses_stores_assignments_without_duplicates(client, db_
     assert _assignments(db_session, deck_id) == {algo.id, dbs.id}
     detail = client.get(f"/api/slides/archive/{deck_id}", headers=owner["headers"]).json()
     assert set(detail["course_ids"]) == {str(algo.id), str(dbs.id)}
+
+
+def _edited_slides(count=3):
+    return [
+        {
+            "position": position, "slide_type": "content", "title": f"Neu {position}",
+            "bullets": ["Neuer Punkt"], "body_text": None, "examples": ["Neues Beispiel"],
+        }
+        for position in range(1, count + 1)
+    ]
+
+
+def test_finalize_stores_edited_slides(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    slides = _edited_slides()
+    slides[1].update(bullets=[], body_text="Bearbeiteter Freitext")
+
+    res = client.post("/api/slides/finalize", json={
+        "request_id": str(request.id), "name": "Bearbeitet", "slides": slides[::-1],
+    }, headers=owner["headers"])
+
+    assert res.status_code == 200, res.text
+    detail = client.get(f"/api/slides/archive/{res.json()['deck_id']}", headers=owner["headers"]).json()
+    assert [{key: slide[key] for key in slides[0]} for slide in detail["slides"]] == slides
+
+
+TEACHING_FIELDS = {
+    "layout": "comparison",
+    "columns": [{"heading": "B-Baum", "points": ["Sortiert"]}, {"heading": "Hash", "points": ["Unsortiert"]}],
+    "notes": "Beide Verfahren an der Tafel vergleichen.",
+}
+
+
+def test_layout_columns_and_notes_survive_finalize_update_and_export(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    draft = db_session.scalars(
+        select(GeneratedSlide).where(GeneratedSlide.request_id == request.id, GeneratedSlide.position == 1)
+    ).one()
+    for field, value in TEACHING_FIELDS.items():
+        setattr(draft, field, value)
+    db_session.commit()
+
+    res = client.post(
+        "/api/slides/finalize", json={"request_id": str(request.id), "name": "Indizes"}, headers=owner["headers"],
+    )
+    assert res.status_code == 200, res.text
+    url = f"/api/slides/archive/{res.json()['deck_id']}"
+    slides = client.get(url, headers=owner["headers"]).json()["slides"]
+    assert {field: slides[0][field] for field in TEACHING_FIELDS} == TEACHING_FIELDS
+    assert (slides[1]["layout"], slides[1]["columns"], slides[1]["notes"]) == (None, [], None)
+
+    slides[0]["notes"] = "Neue Notiz"
+    updated = client.put(url, json={"slides": slides}, headers=owner["headers"]).json()["slides"]
+    assert {field: updated[0][field] for field in TEACHING_FIELDS} == {**TEACHING_FIELDS, "notes": "Neue Notiz"}
+
+    export = client.get(f"/api/archive/{request.id}/export/pptx", headers=owner["headers"])
+    slide = Presentation(io.BytesIO(export.content)).slides[0]
+    assert slide.notes_slide.notes_text_frame.text == "Neue Notiz"
+    assert any(shape.has_table for shape in slide.shapes)
+
+
+def test_unknown_layout_is_rejected(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    slides = [{**slide, "layout": "timeline"} for slide in _edited_slides()]
+
+    res = client.post("/api/slides/finalize", json={
+        "request_id": str(request.id), "name": "Passt nicht", "slides": slides,
+    }, headers=owner["headers"])
+
+    assert res.status_code == 422
+
+
+@pytest.mark.parametrize("change", [
+    lambda slides: slides.pop(),
+    lambda slides: slides.clear(),
+    lambda slides: slides[2].update(position=2),
+    lambda slides: slides[2].update(position=4),
+    lambda slides: slides[0].update(slide_type="title"),
+])
+def test_finalize_rejects_slides_that_do_not_match_drafts(client, db_session, two_users, change):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    slides = _edited_slides()
+    change(slides)
+
+    res = client.post("/api/slides/finalize", json={
+        "request_id": str(request.id), "name": "Passt nicht", "slides": slides,
+    }, headers=owner["headers"])
+
+    assert res.status_code == 422
+    assert db_session.scalars(select(SlideDeck).where(SlideDeck.user_id == owner["user"].id)).all() == []
+    assert len(db_session.scalars(select(GeneratedSlide).where(GeneratedSlide.request_id == request.id)).all()) == 3
+
+
+def test_second_finalize_does_not_create_another_deck(client, db_session, two_users):
+    owner = two_users[0]
+    request = _slide_drafts(db_session, owner["user"])
+    payload = {"request_id": str(request.id), "name": "Nur einmal"}
+
+    responses = [
+        client.post("/api/slides/finalize", json=payload, headers=owner["headers"]) for _ in range(2)
+    ]
+
+    assert [res.status_code for res in responses] == [200, 409]
+    assert len(db_session.scalars(select(SlideDeck).where(SlideDeck.request_id == request.id)).all()) == 1
 
 
 def test_finalize_with_foreign_or_unknown_course_saves_nothing(client, db_session, two_users):

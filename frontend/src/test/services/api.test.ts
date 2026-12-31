@@ -47,6 +47,19 @@ describe('API Services', () => {
   });
 
 
+  it('generateQuestions verknüpft das hochgeladene PDF mit dem Auftrag', async () => {
+    (fetch as any).mockResolvedValue({
+      ok: true,
+      headers: new Map([['content-type', 'application/json']]),
+      text: () => Promise.resolve(JSON.stringify({ job_id: 'job-1', status: 'pending' })),
+    });
+
+    await generateQuestions({ ...validFormValues, uploadContext: 'Text', uploadDocumentId: 'doc-1' });
+
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string);
+    expect(body).toMatchObject({ upload_context: 'Text', upload_document_id: 'doc-1' });
+  });
+
   it('generateQuestions übergibt keine LV als leere Liste', async () => {
     (fetch as any).mockResolvedValue({
       ok: true, status: 200,
@@ -92,6 +105,16 @@ describe('API Services', () => {
     const headers = new Headers(requestOptions.headers);
 
     expect(headers.get('Authorization')).toBe('Bearer mein-token');
+  });
+
+  it('loginUser sendet keinen alten Token mit', async () => {
+    localStorage.setItem('authToken', 'alter-token');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await loginUser('emma', 'geheim');
+
+    expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBeNull();
   });
 
   it('loginUser sollte den Login-Endpunkt mit Benutzername und Passwort aufrufen', async () => {

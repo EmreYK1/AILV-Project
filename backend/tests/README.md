@@ -1,128 +1,94 @@
-# Backend-Tests mit Docker
+# Fixtures und Fakes
 
-Voraussetzung ist Docker mit Docker Compose v2 (unter Windows/Mac z. B. Docker
-Desktop mit Linux-Containern).
+Wie die Tests gestartet werden und welche Regeln gelten, steht in [`docs/testing.md`](../../docs/testing.md).
 
-## Alle Tests starten
+## Fixtures
 
-```shell
-docker compose -f compose.test.yml run --build --rm tests
-```
+Sie stehen in allen Tests zur Verfügung und legen nur dann Daten an, wenn ein Test sie anfordert.
 
-Beim ersten Aufruf wird ein Python-3.11-Image mit `requirements-dev.txt` gebaut.
-
-`TEST_DATABASE_URL` ist im Testdienst bereits gesetzt. Eine `.env.test`, lokale
-Zugangsdaten oder eine gesetzte `DATABASE_URL` sind für diesen Aufruf nicht nötig.
-Der Testcontainer wird nach dem Lauf entfernt. Der Befehl liefert den Exitcode
-von pytest zurück: `0` bei Erfolg, einen anderen Wert bei Fehlern.
-
-## Einzelne Tests starten
-
-Nach dem ersten Build:
-
-```shell
-docker compose -f compose.test.yml run --rm tests tests/integration/test_database.py -v
-docker compose -f compose.test.yml run --rm tests tests/integration/test_courses_api.py -v
-docker compose -f compose.test.yml run --rm tests tests/unit -q
-```
-
-Die Verzeichnisse `app` und `tests` sowie `pytest.ini` werden schreibgeschützt
-eingebunden. Änderungen daran sind beim nächsten Testlauf sofort verfügbar.
-Nach Änderungen an Abhängigkeiten oder `Dockerfile.test` wieder den Befehl mit
-`--build` verwenden. Pytest legt temporäre Dateien im Container ab.
-
-## Datenbank und Isolation
-
-- Jeder Entwickler erhält auf seinem Rechner eine eigene Datenbank `aildb_test`.
-- Die Testumgebung verwendet standardmäßig das Compose-Projekt `ailv-tests`
-  (in CI über `COMPOSE_PROJECT_NAME` dynamisch anpassbar) und das eigene
-  Volume `test-db-data`. Das Volume der regulären Anwendung wird nicht verwendet.
-- Bei einem neuen, leeren Testvolume legt das PostgreSQL-Image Datenbank und
-  Benutzer an. Ein vorhandenes Testvolume wird weiterverwendet und nicht geleert.
-- Die vorhandene Fixture `db_session` erstellt pro Testlauf ein neues Schema und
-  isoliert Tests durch Savepoints und Rollback, auch bei `Session.commit()`.
-- Verbindungen über die normale Anwendungs-Engine bleiben während pytest gesperrt.
-- Die Testcontainer verwenden ein internes Docker-Netzwerk. Externe HTTP-, LLM-
-  oder SMTP-Dienste sind daraus nicht erreichbar und müssen in Tests ersetzt werden.
-- Die Datenbank veröffentlicht keinen Hostport. Docker-Tests verbinden sich
-  ausschließlich intern mit `db-test:5432`; lokale Portkonflikte entfallen.
-- Die Zugangsdaten `ailv_test` / `local-test-only` sind ausschließlich lokale
-  Testwerte, keine Zugangsdaten für Entwicklung oder Produktion.
-
-Die Tabellen werden aus den SQLAlchemy-Modellen erstellt. Constraints und
-Startdaten, die nur in `db-init` definiert sind, werden damit nicht abgebildet.
-
-
-## Gemeinsame Fixtures
-
-- `client`: FastAPI-TestClient mit isolierter `db_session`.
-- `smoke_client`: App-Start und `/health` ohne Datenbank; DB-Endpunkte sind gesperrt.
-- `test_user`, `test_password`: gespeicherter Benutzer mit bekanntem Testpasswort.
-- `user_factory(**overrides)`: weitere Benutzer pro Test anlegen.
-- `auth_headers`: Authorization-Header mit Bearer-Token für beliebige Testbenutzer.
-- `two_users_dataset`: Vollständiges Zwei-Benutzer-Szenario (Benutzer A mit 2 LVs und Fragen mit/ohne Zuordnung, Benutzer B mit eigener LV und Fragen) für Isolations- und Rechteschutz-Tests (SCRUM-34).
-- `request_data`: gültige Request-Daten, auch ohne Datenbank verwendbar.
-- `test_generation_request`: gespeicherter Request des `test_user`.
-- `two_users`: Tupel aus zwei Dictionaries mit `user`, echtem Login-`token` und
-  fertigen Bearer-`headers`. Verwendet `client` und den normalen Login-Endpunkt.
-- `finalized_archive_factory(owner, topic=None)`: legt einen Fragenrequest mit
-  IMPROVE-Prompt und einer finalisierten SCQ in `questions` an. `owner` ist ein
-  User-Modell; Rückgabe: `{"request_id": UUID, "question_ids": [UUID]}`.
-- `job_factory(owner, status="pending", job_type="questions")`: erzeugt einen Job
-  über das Job-Repository und setzt den gewünschten Status ebenfalls darüber.
-  Rückgabe ist das gespeicherte Job-Modell; es wird kein Hintergrundjob gestartet.
-- `question_prompt_templates`: speichert je ein minimales deutsches Template für
-  `SKELETON`, `CONTENT` und `IMPROVE` im isolierten Testschema. Rückgabe ist ein
-  Dictionary mit Stage als Schlüssel und dem Template-Modell als Wert.
-
-Diese Testdaten werden nur angelegt, wenn ein Test die jeweilige Fixture anfordert
-(kein `autouse`). Entwicklungsdaten oder SQL-Startdaten sind dafür nicht nötig.
+| Fixture | Beschreibung |
+|---|---|
+| `db_session` | Datenbank-Session, wird nach dem Test zurückgerollt |
+| `db_session_factory` | Erzeugt Sessions für Hintergrundjobs, siehe unten |
+| `job_lock_engine` | Echte Job-Sperren in PostgreSQL. Ohne sie sind Sperren in Tests abgeschaltet. |
+| `client` | HTTP-Client, dessen Endpunkte `db_session` verwenden |
+| `smoke_client` | HTTP-Client ohne Datenbank |
+| `test_user`, `test_password` | Gespeicherter Benutzer und sein Passwort |
+| `user_factory(**overrides)` | Weitere Benutzer |
+| `auth_headers(user)` | Header mit Token für einen Benutzer |
+| `two_users` | Zwei angemeldete Benutzer als Dictionary mit `user`, `token` und `headers` |
+| `two_users_dataset` | Zwei Benutzer mit LVs und Fragen, für Tests der Zugriffsrechte |
+| `request_data` | Gültige Angaben für einen Auftrag, ohne Datenbank |
+| `test_generation_request` | Gespeicherter Auftrag von `test_user` |
+| `finalized_archive_factory(owner, topic=None, question_count=1)` | Gespeicherte Sammlung, liefert `request_id` und `question_ids` |
+| `job_factory(owner, status="pending", job_type="questions")` | Gespeicherter Job, ohne ihn zu starten |
+| `question_prompt_templates` | Kurze deutsche Vorlagen für `SKELETON`, `CONTENT` und `IMPROVE` |
+| `tmp_path` | Temporärer Ordner, wird sofort nach dem Test gelöscht |
 
 ```python
-def test_example(client, two_users, finalized_archive_factory, job_factory):
+def test_foreign_archive_is_forbidden(client, two_users, finalized_archive_factory):
     owner, other = two_users
-    archive = finalized_archive_factory(owner["user"], topic="SQL Grundlagen")
-    job = job_factory(owner["user"], status="completed")
+    archive = finalized_archive_factory(owner["user"])
+
     response = client.get(
-        f'/api/archive/{archive["request_id"]}/questions',
-        headers=other["headers"],
+        f'/api/archive/{archive["request_id"]}/questions', headers=other["headers"],
     )
+
     assert response.status_code == 403
 ```
 
-Die Fixtures stehen in Unit- und Integrationstests automatisch zur Verfügung.
-`db_session` rollt alle Änderungen nach jedem Test zurück, auch nach `commit()`.
-App-Overrides werden ebenfalls zurückgesetzt. Den synchronen Client und die
-Session innerhalb eines Tests nacheinander verwenden, nicht parallel.
-Hintergrundjobs können über ihren Parameter `session_factory` die Fixture
-`db_session_factory` verwenden. Sie erzeugt eigene schließbare Sessions auf
-derselben Testverbindung. Änderungen der Request-Seite vorher committen, IDs
-sichern und `db_session.close()` aufrufen; erst danach den Job ausführen.
-Request- und Job-Session ausschließlich nacheinander verwenden. Alle Sessions
-liegen im gemeinsamen Test-Savepoint und werden am Testende bereinigt.
-Der normale `client` überschreibt nur `get_db`, nicht die Factory eines Jobs.
-Details und Infrastrukturtest: [Job-Integrationstests](../docs/testing.md).
+### Hintergrundjobs
 
-Nur Integrationstests starten:
+Jobs öffnen eine eigene Session. In Tests bekommen sie dafür `db_session_factory`. Beide Sessions teilen sich eine Verbindung und dürfen nur nacheinander arbeiten:
 
-```shell
-docker compose -f compose.test.yml run --rm tests tests/integration -v
+```python
+job_id = job.id
+db_session.commit()
+db_session.close()
+
+await run_questions_job(job_id, request_data, user_id, session_factory=db_session_factory)
+
+# db_session liest danach wieder aus der Datenbank
 ```
 
-## Fortschritt und Dateiverarbeitung
+Hat die andere Session noch eine offene Transaktion, lehnt die Factory eine neue ab.
 
-- `tests/fakes/progress_recorder.py`: `ProgressRecorder` ersetzt den
-  `on_progress(progress, stage_label)`-Callback (z. B. bei `generate_questions`,
-  `run_question_batches`). Er speichert alle Meldungen in Aufrufreihenfolge;
-  Assertions: `assert_progress([...])`, `assert_messages([...])`,
-  `assert_events([(33, "Text"), ...])`, `assert_event(index, progress, message)`.
-  Beispiele stehen in `tests/unit/test_progress_recorder.py`.
-- Dateitests verwenden ausschließlich `tmp_path`. Die Fixture ist in
-  `tests/conftest.py` so erweitert, dass das Verzeichnis nach jedem Test sofort
-  entfernt wird, auch bei Fehlschlägen. Keine absoluten oder produktiven Pfade.
+## Fakes
 
-Nur den Smoke-Test ausführen (ohne Datenbankstart):
+| Klasse in `fakes/` | Ersetzt |
+|---|---|
+| `FakeLLMProvider` | KI-Anbieter |
+| `FakeStageRunner` | `run_stage`, also eine Stufe samt Vorlage und Datenbank |
+| `FakeEmailSender` | Versand von E-Mails |
+| `ProgressRecorder` | Callback `on_progress` |
+| `FakeSessionFactory` | Session eines Jobs in Unit-Tests |
+| `fake_generation_persistence.py` | Speichern der Entwürfe in Unit-Tests |
 
-```shell
-docker compose -f compose.test.yml run --rm --no-deps -e TEST_DATABASE_URL= tests tests/integration/test_app_smoke.py -q
+`FakeLLMProvider` und `FakeStageRunner` liefern vorbereitete Antworten der Reihe nach. Sind sie aufgebraucht, schlägt der Test fehl:
+
+```python
+async def test_skeleton_retries_after_invalid_json():
+    runner = FakeStageRunner([
+        "ungültiges JSON",
+        '[{"type": "SHORT_ANSWER", "difficulty": "easy"}]',
+    ])
+
+    result = await generate_valid_skeleton(
+        db=None,
+        request_id=uuid4(),
+        language="de",
+        base_context={"topic": "Datenbanken"},
+        expected_count=1,
+        stage_runner=runner,
+    )
+
+    assert len(result) == 1
+    assert runner.calls[1].context["attempt"] == 1
 ```
+
+Eine Exception in der Liste wird beim jeweiligen Aufruf ausgelöst.
+
+## Testdaten
+
+- [Unterlagen für das Fact-Checking](fixtures/fact_check/README.md)
+- [Test-Sets für die Evaluierung](fixtures/evaluation/README.md)

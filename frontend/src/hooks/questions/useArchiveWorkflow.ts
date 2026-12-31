@@ -1,15 +1,34 @@
 // src/hooks/questions/useArchiveWorkflow.ts
 // Verwaltet Workflow: Archiv-Themen laden, Fragen eines Themas anzeigen, Bearbeitungsmodus
 
-import { useState, useEffect, useCallback } from 'react';
-import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry } from '../../services/questionsApi';
-import { listCourses, setQuestionCourses } from '../../services/coursesApi';
-import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { getArchiveTopics, getArchiveQuestions, updateArchiveQuestions, deleteArchiveEntry, deleteArchiveQuestions, renameCollection } from '../../services/questionsApi';
+import { listCourses, setQuestionCourses, updateCollectionCourses } from '../../services/coursesApi';
+import { getCourseAssignmentErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { toExtensionErrorMessage } from './useCollectionExtension';
+import { useAutoDismiss } from '../shared/useAutoDismiss';
 import type { ArchiveTopic, ArchiveFilterOptions } from '../../types/api';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
-export function useArchiveWorkflow(initialCourseIds: string[] = []) {
+// Lädt die Themenliste und, bei aktivem LV-Filter, zusätzlich die Themen je LV.
+async function fetchTopics(searchTerm: string, filter: ArchiveFilterOptions) {
+  const { topics } = await getArchiveTopics(searchTerm || undefined, filter);
+  if (filter.unassigned) {
+    return { topics, groupedTopics: { unassigned: topics } };
+  }
+  const groupedTopics: Record<string, ArchiveTopic[]> = {};
+  await Promise.all((filter.courseIds ?? []).map(async (courseId) => {
+    const response = await getArchiveTopics(searchTerm || undefined, { courseIds: [courseId] });
+    groupedTopics[courseId] = response.topics;
+  }));
+  return { topics, groupedTopics };
+}
+
+export function useArchiveWorkflow(
+  initialCourseIds: string[] = [],
+  initialRequestId: string | null = null,
+) {
   // State für Lehrveranstaltungen und Filter
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesError, setCoursesError] = useState<string | null>(null);
@@ -24,8 +43,9 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   // State für Fragen eines ausgewählten Themas
-  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(initialRequestId);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+  const [documentName, setDocumentName] = useState<string | null>(null);
   const [archivedQuestions, setArchivedQuestions] = useState<GeneratedQuestion[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
@@ -40,11 +60,17 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteSuccess, setDeleteSuccess] = useState<boolean>(false);
   const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
+
+  useAutoDismiss(saveSuccess, () => setSaveSuccess(false));
+  useAutoDismiss(deleteSuccess, () => setDeleteSuccess(false));
+  useAutoDismiss(assignmentNotice, () => setAssignmentNotice(null));
 
   const resetSelectedTopicState = useCallback(() => {
     setArchivedQuestions([]);
     setEditableQuestions([]);
     setSelectedTopic(null);
+    setDocumentName(null);
     setQuestionsError(null);
     setAssignmentNotice(null);
     setIsEditMode(false);
@@ -100,11 +126,16 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
   }, []);
 
   // Aktive Filteroptionen ermitteln
-  const activeFilter: ArchiveFilterOptions = filterUnassigned
-      ? { unassigned: true }
-      : selectedCourseIds.length > 0
-          ? { courseIds: selectedCourseIds }
-          : {};
+  const activeFilter = useMemo<ArchiveFilterOptions>(() => {
+    if (filterUnassigned) return { unassigned: true };
+    return selectedCourseIds.length > 0 ? { courseIds: selectedCourseIds } : {};
+  }, [filterUnassigned, selectedCourseIds]);
+
+  const reloadTopics = async () => {
+    const result = await fetchTopics(searchTerm, activeFilter);
+    setTopics(result.topics);
+    setGroupedTopics(result.groupedTopics);
+  };
 
   // Themen laden – sofort beim Mount/Filterwechsel, danach mit 300ms Debounce bei Sucheingabe
   useEffect(() => {
@@ -114,34 +145,10 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
       setIsLoadingTopics(true);
       setTopicsError(null);
       try {
-        if (filterUnassigned) {
-          const response = await getArchiveTopics(searchTerm || undefined, { unassigned: true });
-          if (!cancelled) {
-            setTopics(response.topics);
-            setGroupedTopics({ unassigned: response.topics });
-          }
-        } else if (selectedCourseIds.length > 0) {
-          const combinedResponse = await getArchiveTopics(searchTerm || undefined, { courseIds: selectedCourseIds });
-          const groupResults = await Promise.all(
-              selectedCourseIds.map(async (cid) => {
-                const res = await getArchiveTopics(searchTerm || undefined, { courseIds: [cid] });
-                return { courseId: cid, topics: res.topics };
-              })
-          );
-          if (!cancelled) {
-            setTopics(combinedResponse.topics);
-            const groupMap: Record<string, ArchiveTopic[]> = {};
-            groupResults.forEach((gr) => {
-              groupMap[gr.courseId] = gr.topics;
-            });
-            setGroupedTopics(groupMap);
-          }
-        } else {
-          const response = await getArchiveTopics(searchTerm || undefined);
-          if (!cancelled) {
-            setTopics(response.topics);
-            setGroupedTopics({});
-          }
+        const result = await fetchTopics(searchTerm, activeFilter);
+        if (!cancelled) {
+          setTopics(result.topics);
+          setGroupedTopics(result.groupedTopics);
         }
       } catch (error) {
         console.error('Fehler beim Laden der Archiv-Themen:', error);
@@ -158,7 +165,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchTerm, selectedCourseIds, filterUnassigned]);
+  }, [searchTerm, activeFilter]);
 
   // Lade Fragen, wenn ein Thema ausgewählt wurde – mit Erhalt des aktiven Filters
   const loadSelectedQuestions = useCallback(async () => {
@@ -170,32 +177,29 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     setIsLoadingQuestions(true);
     resetQuestionViewBeforeLoad();
     try {
-      const currentFilter: ArchiveFilterOptions = filterUnassigned
-          ? { unassigned: true }
-          : selectedCourseIds.length > 0
-              ? { courseIds: selectedCourseIds }
-              : {};
-      const response = await getArchiveQuestions(selectedRequestId, currentFilter);
+      const response = await getArchiveQuestions(selectedRequestId, activeFilter);
       setArchivedQuestions(response.questions);
       setEditableQuestions([]); // Leeren beim Laden
       setSelectedTopic(response.topic);
+      setDocumentName(response.document_name ?? null);
     } catch (error) {
       console.error('Fehler beim Laden der archivierten Fragen:', error);
       setQuestionsError(getUserFriendlyMessage(error));
       setArchivedQuestions([]);
       setEditableQuestions([]);
       setSelectedTopic(null);
+      setDocumentName(null);
     } finally {
       setIsLoadingQuestions(false);
     }
-  }, [selectedRequestId, filterUnassigned, selectedCourseIds, resetQuestionViewBeforeLoad, resetSelectedTopicState]);
+  }, [selectedRequestId, activeFilter, resetQuestionViewBeforeLoad, resetSelectedTopicState]);
 
   useEffect(() => {
     void loadSelectedQuestions();
   }, [loadSelectedQuestions]);
 
   // Lädt nach Übernehmen/Verwerfen von Entwürfen die aktuelle Sammlung und Themenübersicht neu.
-  const handleReloadCollection = useCallback(async () => {
+  const handleReloadCollection = async () => {
     if (!selectedRequestId) return;
     try {
       const response = await getArchiveQuestions(selectedRequestId, activeFilter);
@@ -203,13 +207,12 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
       setEditableQuestions([]);
       setSelectedTopic(response.topic);
 
-      const topicsResponse = await getArchiveTopics(searchTerm || undefined, activeFilter);
-      setTopics(topicsResponse.topics);
+      await reloadTopics();
     } catch (error) {
       console.error('Fehler beim Neuladen der Sammlung:', error);
       setQuestionsError(getUserFriendlyMessage(error));
     }
-  }, [selectedRequestId, activeFilter, searchTerm]);
+  };
 
   // Zurück zur Themen-Liste — Reset erfolgt automatisch über den useEffect
   const handleBackToList = () => {
@@ -232,11 +235,11 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
   };
 
   // Änderung an einer Frage im Bearbeitungsmodus
-  const handleArchivedQuestionChange = (updatedQuestion: GeneratedQuestion) => {
+  const handleArchivedQuestionChange = useCallback((updatedQuestion: GeneratedQuestion) => {
     setEditableQuestions((prevQuestions) =>
         prevQuestions.map((q) => (q.id === updatedQuestion.id ? updatedQuestion : q))
     );
-  };
+  }, []);
 
   // Bearbeitungsmodus abbrechen: verwerfe lokale Änderungen
   const handleCancelEdit = () => {
@@ -256,7 +259,9 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
 
     try {
       const response = await updateArchiveQuestions(selectedRequestId, editableQuestions);
-      setArchivedQuestions(response.questions);
+      // Die Antwort enthält alle Fragen der Sammlung, auch die vom LV-Filter ausgeblendeten.
+      const visibleIds = new Set(archivedQuestions.map((question) => question.id));
+      setArchivedQuestions(response.questions.filter((question) => visibleIds.has(question.id)));
       setEditableQuestions([]);
       setIsEditMode(false);
       setSaveSuccess(true);
@@ -266,6 +271,17 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  // Fehler zeigt der Dialog an, in dem die Frage bearbeitet wird.
+  const handleSaveQuestion = async (question: GeneratedQuestion) => {
+    if (!selectedRequestId) return;
+
+    setSaveSuccess(false);
+    const response = await updateArchiveQuestions(selectedRequestId, [question]);
+    const saved = response.questions.find((candidate) => candidate.id === question.id) ?? question;
+    setArchivedQuestions((previous) => previous.map((current) => (current.id === saved.id ? saved : current)));
+    setSaveSuccess(true);
   };
 
   // Ändert ausschließlich die LV-Zuordnung einer bereits gespeicherten Frage.
@@ -291,26 +307,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
       setArchivedQuestions(refreshedQuestions.questions);
 
       // Themen und Gruppenzahlen ebenfalls aktualisieren.
-      const refreshedTopics = await getArchiveTopics(searchTerm || undefined, activeFilter);
-      setTopics(refreshedTopics.topics);
-
-      if (selectedCourseIds.length > 1) {
-        const groups = await Promise.all(
-            selectedCourseIds.map(async (courseId) => ({
-              courseId,
-              topics: (await getArchiveTopics(searchTerm || undefined, { courseIds: [courseId] })).topics,
-            }))
-        );
-        const groupMap: Record<string, ArchiveTopic[]> = {};
-        groups.forEach(({ courseId, topics: courseTopics }) => {
-          groupMap[courseId] = courseTopics;
-        });
-        setGroupedTopics(groupMap);
-      } else if (filterUnassigned) {
-        setGroupedTopics({ unassigned: refreshedTopics.topics });
-      } else {
-        setGroupedTopics({});
-      }
+      await reloadTopics();
 
       if (activeFilter.courseIds?.length || activeFilter.unassigned) {
         const stillVisible = refreshedQuestions.questions.some((question) => question.id === questionId);
@@ -326,6 +323,86 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     }
   };
 
+  const handleSaveCollectionCourses = async (addCourseIds: string[], removeCourseIds: string[]) => {
+    if (!selectedRequestId) return;
+
+    setAssignmentNotice(null);
+    await updateCollectionCourses(selectedRequestId, addCourseIds, removeCourseIds);
+    setAssignmentNotice('Die LV-Zuordnung der ganzen Sammlung wurde gespeichert.');
+
+    await handleReloadCollection();
+    try {
+      // Im Dialog kann eine neue LV angelegt worden sein.
+      setCourses(await listCourses());
+    } catch (error) {
+      console.error('Fehler beim Laden der Lehrveranstaltungen:', error);
+      setCoursesError(getUserFriendlyMessage(error));
+    }
+  };
+
+  // Ergänzt die LV bei allen Fragen; bisherige Zuordnungen bleiben.
+  const handleAssignTopic = async (requestId: string, courseId: string) => {
+    setAssignmentNotice(null);
+    setAssignmentError(null);
+    try {
+      await updateCollectionCourses(requestId, [courseId], []);
+      const topicName = topics.find((topic) => topic.request_id === requestId)?.topic;
+      const courseName = courses.find((course) => course.id === courseId)?.name;
+      setAssignmentNotice(`„${topicName}“ wurde der Lehrveranstaltung „${courseName}“ zugeordnet.`);
+      await reloadTopics();
+    } catch (error) {
+      console.error('Fehler beim Zuordnen der Sammlung:', error);
+      setAssignmentError(getCourseAssignmentErrorMessage(error));
+    }
+  };
+
+  // Fehler zeigt der Dialog an, in dem der Titel geändert wird.
+  const handleRenameCollection = async (requestId: string, title: string) => {
+    await renameCollection(requestId, title);
+    const withNewTitle = (list: ArchiveTopic[]) =>
+      list.map((topic) => (topic.request_id === requestId ? { ...topic, topic: title } : topic));
+    setTopics(withNewTitle);
+    setGroupedTopics((prev) => Object.fromEntries(
+      Object.entries(prev).map(([courseId, list]) => [courseId, withNewTitle(list)]),
+    ));
+    if (selectedRequestId === requestId) setSelectedTopic(title);
+  };
+
+  const removeTopic = (requestId: string) => {
+    const withoutDeleted = (list: ArchiveTopic[]) => list.filter((t) => t.request_id !== requestId);
+    setTopics(withoutDeleted);
+    setGroupedTopics((prev) => Object.fromEntries(
+      Object.entries(prev).map(([courseId, list]) => [courseId, withoutDeleted(list)]),
+    ));
+    if (selectedRequestId === requestId) {
+      setSelectedRequestId(null);
+    }
+    setDeleteSuccess(true);
+  };
+
+  // Gibt true zurück, wenn die Fragen gelöscht wurden.
+  const handleDeleteQuestions = async (questionIds: string[]): Promise<boolean> => {
+    if (!selectedRequestId) return false;
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      const response = await deleteArchiveQuestions(selectedRequestId, questionIds);
+      if (response.collection_deleted) {
+        removeTopic(selectedRequestId);
+      } else {
+        await handleReloadCollection();
+      }
+      return true;
+    } catch (error) {
+      console.error('Fehler beim Löschen der Fragen:', error);
+      setDeleteError(toExtensionErrorMessage(error));
+      return false;
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const handleDeleteArchiveEntry = async (requestId: string) => {
     setIsDeleting(true);
     setDeleteError(null);
@@ -333,11 +410,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
 
     try {
       await deleteArchiveEntry(requestId);
-      setTopics((prev) => prev.filter((t) => t.request_id !== requestId));
-      if (selectedRequestId === requestId) {
-        setSelectedRequestId(null);
-      }
-      setDeleteSuccess(true);
+      removeTopic(requestId);
     } catch (error) {
       console.error('Fehler beim Löschen des Archiv-Eintrags:', error);
       setDeleteError(getUserFriendlyMessage(error));
@@ -366,6 +439,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     // States für Fragen
     selectedRequestId,
     selectedTopic,
+    documentName,
     archivedQuestions,
     isLoadingQuestions,
     questionsError,
@@ -379,6 +453,7 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     deleteError,
     deleteSuccess,
     assignmentNotice,
+    assignmentError,
     // Handlers
     handleBackToList,
     handleTopicSelect,
@@ -386,8 +461,13 @@ export function useArchiveWorkflow(initialCourseIds: string[] = []) {
     handleArchivedQuestionChange,
     handleCancelEdit,
     handleSaveArchivedQuestions,
+    handleSaveQuestion,
     handleSaveQuestionCourses,
+    handleSaveCollectionCourses,
+    handleAssignTopic,
+    handleRenameCollection,
     handleReloadCollection,
+    handleDeleteQuestions,
     handleDeleteArchiveEntry,
   };
 }

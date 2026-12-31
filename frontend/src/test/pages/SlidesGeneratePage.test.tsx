@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -12,6 +13,8 @@ import { ApiError } from '../../error-handling/AppErrors';
 const mockUseAuth = vi.fn();
 const mockGenerateSlides = vi.hoisted(() => vi.fn());
 const mockGetGenerationModels = vi.hoisted(() => vi.fn());
+const mockFinalizeSlides = vi.hoisted(() => vi.fn());
+const mockExportApi = vi.hoisted(() => ({ exportJobAsPptx: vi.fn(), exportArchiveAsPptx: vi.fn() }));
 
 vi.mock('../../services/generationModelsApi', () => ({
   getGenerationModels: mockGetGenerationModels,
@@ -38,7 +41,15 @@ vi.mock('../../context/AuthContext', () => ({
 
 vi.mock('../../services/slidesApi', () => ({
   generateSlides: mockGenerateSlides,
-  finalizeSlides: vi.fn(),
+  finalizeSlides: mockFinalizeSlides,
+}));
+
+vi.mock('../../services/exportApi', () => mockExportApi);
+
+vi.mock('../../services/coursesApi', () => ({
+  listCourses: vi.fn().mockResolvedValue([
+    { id: 'course-a', name: 'Algorithmen', created_at: '', question_count: 0 },
+  ]),
 }));
 
 vi.mock('../../services/jobsApi', () => ({
@@ -324,6 +335,25 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(alerts.length).toBeGreaterThanOrEqual(1);
     expect(alerts[0]).toHaveTextContent(/Folien-Generierung fehlgeschlagen/);
     expect(screen.queryByText(/Generierung läuft/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Modal schließen' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Folien-Generierung fehlgeschlagen/)).not.toBeInTheDocument();
+    expect(jobControls.getJob()).toBeNull();
+  });
+
+  it('öffnet für einen früher fehlgeschlagenen Auftrag keinen Dialog', async () => {
+    renderSlidesGeneratePage();
+    await waitForModels();
+
+    await act(async () => {
+      jobControls.createPending('job-alt', 'generate_slides');
+      jobControls.updateJob({ status: 'failed', errorMessage: 'Folien-Generierung fehlgeschlagen' });
+    });
+
+    expect(screen.getByText(/Folien-Generierung fehlgeschlagen/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('generiert mit denselben Eingaben neu und zeigt waehrenddessen den Ladezustand', async () => {
@@ -364,6 +394,18 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(await screen.findByRole('heading', { name: 'Neue Vorschau' })).toBeInTheDocument();
   });
 
+  it('schlägt die im Formular gewählte LV beim Speichern vor', async () => {
+    renderSlidesGeneratePage();
+    await toggleCourse('Algorithmen');
+    await startGeneration('job-1');
+    await completeJob(mockFirstResponse);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
+    expect(await within(dialog).findByRole('button', { name: 'Algorithmen entfernen' })).toBeInTheDocument();
+  });
+
   it('zeigt nach Schliessen des Modals das Formular mit den alten Werten', async () => {
     renderSlidesGeneratePage();
     await startGeneration('job-1');
@@ -377,6 +419,84 @@ describe('SlidesGeneratePage – Generierung und Jobs', () => {
     expect(screen.getByLabelText(/Thema/)).toHaveValue('Neuronale Netze');
     expect(screen.getByLabelText(/Anzahl Folien/)).toHaveValue('5');
     expect(screen.queryByRole('heading', { name: 'Erste Vorschau' })).not.toBeInTheDocument();
+  });
+});
+
+describe('SlidesGeneratePage – Bearbeiten, Speichern und Exportieren', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockGetGenerationModels.mockResolvedValue({ models: MODELS_ALL_AVAILABLE });
+    jobControls.reset();
+    loginAsUser();
+    renderSlidesGeneratePage();
+    await startGeneration('job-1');
+    await completeJob(mockFirstResponse);
+  });
+
+  function editTitle(title: string): void {
+    fireEvent.click(screen.getByRole('button', { name: 'Folien bearbeiten' }));
+    fireEvent.change(screen.getByDisplayValue('Erste Vorschau'), { target: { value: title } });
+  }
+
+  async function openSaveDialog(): Promise<HTMLElement> {
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    const dialog = screen.getByRole('dialog', { name: 'Folien speichern' });
+    await toggleCourse('Algorithmen', dialog);
+    fireEvent.change(within(dialog).getByLabelText('Name des Folien-Decks'), {
+      target: { value: 'Mein Deck' },
+    });
+    return dialog;
+  }
+
+  async function exportPptx(): Promise<void> {
+    fireEvent.click(screen.getByRole('button', { name: 'Exportieren' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als PPTX exportieren' }));
+    await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument());
+  }
+
+  it('speichert die bearbeiteten Folien und exportiert danach das gespeicherte Deck', async () => {
+    mockFinalizeSlides.mockResolvedValue({ deck_id: 'deck-1', saved_slides_count: 1 });
+    editTitle('Bearbeitet');
+    expect(screen.getByRole('button', { name: 'Exportieren' })).toBeDisabled();
+    expect(screen.getByText('Bitte speichern Sie die Änderungen vor dem Export.')).toBeInTheDocument();
+
+    const dialog = await openSaveDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(mockFinalizeSlides).toHaveBeenCalledWith({
+      request_id: 'request-1',
+      name: 'Mein Deck',
+      course_ids: ['course-a'],
+      slides: [{ ...mockFirstResponse.slides[0], title: 'Bearbeitet' }],
+    });
+    expect(screen.getByRole('heading', { name: 'Bearbeitet' })).toBeInTheDocument();
+    await exportPptx();
+    expect(mockExportApi.exportArchiveAsPptx).toHaveBeenCalledWith('deck-1');
+  });
+
+  it('behält Dialog, Eingaben und Änderungen, wenn das Speichern fehlschlägt', async () => {
+    mockFinalizeSlides.mockRejectedValue(new ApiError('Course not found', 404));
+    editTitle('Bearbeitet');
+
+    const dialog = await openSaveDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht');
+    expect(within(dialog).getByLabelText('Name des Folien-Decks')).toHaveValue('Mein Deck');
+    expect(within(dialog).getByRole('button', { name: 'Algorithmen entfernen' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bearbeitet')).toBeInTheDocument();
+  });
+
+  it('schlägt ohne eingegebenes Thema den Titel der ersten Folie als Namen vor', async () => {
+    fireEvent.change(screen.getByLabelText(/^Thema/), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByLabelText('Name des Folien-Decks')).toHaveValue(mockFirstResponse.slides[0].title);
+  });
+
+  it('exportiert ohne Änderungen das Ergebnis des Jobs', async () => {
+    await exportPptx();
+    expect(mockExportApi.exportJobAsPptx).toHaveBeenCalledWith('job-1');
   });
 });
 
@@ -433,6 +553,16 @@ describe('SlidesGeneratePage – KI-Auswahl (SCRUM-71)', () => {
     expect(screen.getByLabelText('Modell')).toHaveValue('gpt-4o');
     expect(screen.getByRole('option', { name: 'Ollama (lokal)' })).toBeInTheDocument();
     expect(screen.getByText('OpenAI · gpt-4o')).toBeInTheDocument();
+  });
+
+  it('nennt bei einem Gemini-Modell Google als Anbieter', async () => {
+    mockGetGenerationModels.mockResolvedValue({
+      models: [{ provider: 'openai', model: 'gemini-3.5-flash-lite', available: true, reason: null }],
+    });
+    renderSlidesGeneratePage();
+
+    expect(await screen.findByText('Google · gemini-3.5-flash-lite')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Google' })).toHaveValue('openai');
   });
 
   it('sendet Ollama und das gewählte Modell an die API', async () => {

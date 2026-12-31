@@ -17,4 +17,18 @@ describe('generateValidator', () => {
     const errors = validate(input); //
     expect(errors.difficulty).toContain('muss exakt 100% ergeben.'); //
   });
+
+  it('erlaubt bis zu 300 Fragen', () => {
+    expect(validate({ ...DEFAULT_FORM_VALUES, count: 300 }).count).toBeUndefined();
+    expect(validate({ ...DEFAULT_FORM_VALUES, count: 301 }).count).toBe(
+      'Die Anzahl der Fragen darf maximal 300 betragen.'
+    );
+  });
+
+  it('erlaubt bis zu 50.000 Zeichen Kontext', () => {
+    expect(validate({ ...DEFAULT_FORM_VALUES, contextText: 'x'.repeat(50_000) }).contextText).toBeUndefined();
+    expect(validate({ ...DEFAULT_FORM_VALUES, contextText: 'x'.repeat(50_001) }).contextText).toBe(
+      'Der Kontexttext darf maximal 50.000 Zeichen enthalten.'
+    );
+  });
 });

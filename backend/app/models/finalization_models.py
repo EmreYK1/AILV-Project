@@ -16,7 +16,7 @@ class FinalQuestion(BaseModel):
 
 class FinalizeQuestionsRequest(BaseModel):
     request_id: UUID
-    questions: List[FinalQuestion]
+    questions: List[FinalQuestion] = Field(min_length=1)
     # Optionale LV-Auswahl des gestarteten Auftrags (SCRUM-43).
     # Leere Liste = Fragen bleiben allgemein.
     course_ids: List[UUID] = Field(default_factory=list)

@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_db
+from fakes.fake_email_sender import FakeEmailSender
 
 
 @pytest.fixture
@@ -24,8 +25,11 @@ def app(monkeypatch):
     def no_database():
         pytest.fail("Für Datenbank-Endpunkte die Fixture 'client' verwenden.")
 
-    from app.core.rate_limiter import reset_limits
-    reset_limits()
+    monkeypatch.setattr("app.main.fail_interrupted_jobs", lambda: None)
+
+    monkeypatch.setattr(
+        "app.services.auth.auth_service.send_verification_email", FakeEmailSender(), raising=False,
+    )
 
     previous = application.dependency_overrides.copy()
     application.dependency_overrides[get_db] = no_database
@@ -75,7 +79,7 @@ def two_users(client, user_factory, test_password):
 @pytest.fixture
 def auth_headers():
     def _headers(user):
-        from app.core.auth_utils import create_access_token
-        token = create_access_token({'sub': str(user.id)})
+        from app.core.auth_utils import create_user_token
+        token = create_user_token(user)
         return {'Authorization': f'Bearer {token}'}
     return _headers

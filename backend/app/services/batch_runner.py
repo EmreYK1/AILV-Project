@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from uuid import UUID
 
@@ -7,17 +8,29 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from .llm_selection import create_provider
 from ..persistence.job_repository import update_job
+from ..persistence.archive_repo import get_questions_by_request_id
+from ..persistence.generated_questions_repo import store_generated_questions, update_generated_questions
 from ..persistence.generation_repo import create_generation_request_db
+from ..models.archive_models import RegenerateQuestionsRequest
 from ..models.generate_models import GenerateRequest
 from ..models.slides_models import SlidesGenerateRequest
+from .generation.duplicate_service import STAGE_LABEL as DUPLICATE_STAGE_LABEL, generate_duplicate_replacements
 from .generation.orchestrator import generate_questions
+from .generation.revision_service import REVISE_STAGE, STAGE_LABEL as REVISE_STAGE_LABEL, revise_questions
+from .finalization.finalize_service import QUESTION_FIELDS
 from .generation.slides_orchestrator import generate_slides, generate_slides_outline
+
+logger = logging.getLogger(__name__)
 
 BATCH_RETRY_MAX = 3
 
 
 class JobCancelledError(Exception):
     pass
+
+
+class BatchFailedError(Exception):
+    """Ein Batch ist in allen Versuchen gescheitert; der letzte Fehler steht in __cause__."""
 
 
 # Verhindert, dass ein Custom Prompt mit fest eingebautem count bei Mehrfach-Batches falsche Mengen vorgibt.
@@ -48,6 +61,15 @@ def _compute_batches(total: int, batch_size: int) -> list[int]:
         batches.append(remainder)
     return batches
 
+
+def _apply_replacement(question: dict, replacement: dict | None) -> dict:
+    if replacement is None:
+        return question
+    # Der Fragetext heißt im Job-Ergebnis "question", in der Datenbank "stem".
+    content = {field: value for field, value in replacement.items() if field != "stem"}
+    return {**question, **content, "question": replacement["stem"]}
+
+
 async def run_question_batches(
     job_id: UUID,
     req: GenerateRequest,
@@ -66,6 +88,8 @@ async def run_question_batches(
 
     batches = _compute_batches(req.count, settings.question_batch_size)
     n = len(batches)
+    # Die Batches kennen einander nicht. Ab zwei folgt deshalb als letzter Teil die Suche nach doppelten Fragen.
+    part_total = n + 1 if n > 1 else n
     last_stage_label = "Initialisierung"
     # Einmalig vor der Batch-Schleife berechnen, damit alle Batches dieselbe bereinigte Prompt-Map nutzen.
     batch_custom_prompts = _custom_prompts_for_batch(
@@ -100,8 +124,9 @@ async def run_question_batches(
 
         write_batch_status(
             batch_current=i,
-            batch_total=n,
+            batch_total=part_total,
             progress=0,
+            stage_label="Grundstruktur wird erstellt",
         )
 
         last_error = None
@@ -127,13 +152,14 @@ async def run_question_batches(
                 if before_write is not None or isinstance(e, SQLAlchemyError):
                     db.rollback()
                 last_error = e
+                logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
 
                 if attempt < BATCH_RETRY_MAX:
                     write_batch_status(
                         batch_retrying=True,
                         progress=0,
                         stage_label=(
-                            f"Batch {i} von {n} fehlgeschlagen – wird erneut generiert "
+                            f"Teil {i} von {part_total} fehlgeschlagen – wird erneut generiert "
                             f"(Versuch {attempt} von {BATCH_RETRY_MAX})"
                         ),
                     )
@@ -142,7 +168,7 @@ async def run_question_batches(
                 break
 
         if last_error is not None:
-            raise Exception(
+            raise BatchFailedError(
                 f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
                 f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(last_error)}"
             ) from last_error
@@ -156,7 +182,83 @@ async def run_question_batches(
             },
         )
 
+    if n > 1:
+        write_batch_status(
+            batch_current=part_total,
+            batch_total=part_total,
+            progress=0,
+            stage_label=DUPLICATE_STAGE_LABEL,
+        )
+        replacements = await generate_duplicate_replacements(
+            db, shared_request_id, req, accumulated_questions, on_progress_wrapped, llm_provider=llm_provider,
+        )
+        if replacements:
+            if before_write is not None:
+                before_write()
+            update_generated_questions(db, shared_request_id, replacements)
+            accumulated_questions = [
+                _apply_replacement(question, replacements.get(question["id"]))
+                for question in accumulated_questions
+            ]
+            write_batch_status(
+                result_data={
+                    "request_id": str(shared_request_id),
+                    "questions": accumulated_questions,
+                },
+            )
+
     return accumulated_questions, shared_request_id
+
+
+async def run_question_revision(
+    job_id: UUID,
+    req: GenerateRequest,
+    user_id: UUID,
+    db: Session,
+    on_progress: Callable[[int, str], None],
+    existing_request_id: UUID,
+    *,
+    before_write: Callable[[], None],
+    revision: RegenerateQuestionsRequest,
+) -> tuple[list[dict], UUID]:
+    llm_provider = create_provider(req)
+    stored = get_questions_by_request_id(db, existing_request_id)
+    stems = {question.id: question.stem for question in stored}
+    originals = [
+        {"id": question.id, **{field: getattr(question, field) for field in QUESTION_FIELDS}}
+        for question in stored if question.id in set(revision.question_ids)
+    ]
+    size = settings.question_batch_size
+    packages = [originals[start:start + size] for start in range(0, len(originals), size)]
+    drafts = []
+
+    for i, package in enumerate(packages, start=1):
+        before_write()
+        update_job(
+            db, job_id, batch_current=i, batch_total=len(packages), progress=0, stage_label=REVISE_STAGE_LABEL,
+        )
+        package_ids = {question["id"] for question in package}
+        revisions, prompt_id = await revise_questions(
+            db, existing_request_id, req, package,
+            other_stems=[stem for question_id, stem in stems.items() if question_id not in package_ids],
+            instruction=revision.instruction,
+            llm_provider=llm_provider,
+        )
+        # Das nächste Paket soll die neuen Fassungen kennen, nicht die abgelösten.
+        stems.update({question_id: question["stem"] for question_id, question in revisions.items()})
+        before_write()
+        stored_drafts = store_generated_questions(
+            db, request_id=existing_request_id, prompt_id=prompt_id, stage=REVISE_STAGE,
+            questions=list(revisions.values()),
+        )
+        drafts += [
+            {"id": str(draft.id), "target_question_id": str(question_id)}
+            for question_id, draft in zip(revisions, stored_drafts)
+        ]
+        on_progress(100, REVISE_STAGE_LABEL)
+
+    return drafts, existing_request_id
+
 
 async def run_slide_batches(
     job_id: UUID,
@@ -193,6 +295,7 @@ async def run_slide_batches(
             count=1,
             context_text=req.context_text,
             upload_context=req.upload_context,
+            upload_document_id=req.upload_document_id,
         )
         db_req = create_generation_request_db(
             db, base_req, user_id=user_id,
@@ -207,7 +310,10 @@ async def run_slide_batches(
     if first_batch > n:
         return accumulated_slides, shared_request_id
 
-    update_job(db, job_id, batch_current=first_batch, batch_total=n, progress=0)
+    update_job(
+        db, job_id, batch_current=first_batch, batch_total=n, progress=0,
+        stage_label="Gliederung wird erstellt",
+    )
     outline = await generate_slides_outline(
         req, db, shared_request_id,
         custom_prompt=custom_prompts.get("SLIDES_OUTLINE"),
@@ -217,7 +323,10 @@ async def run_slide_batches(
 
     for i, batch_size in enumerate(batches[first_batch - 1:], start=first_batch):
         if i > first_batch:
-            update_job(db, job_id, batch_current=i, batch_total=n, progress=0)
+            update_job(
+                db, job_id, batch_current=i, batch_total=n, progress=0,
+                stage_label="Folieninhalte werden generiert",
+            )
 
         offset = (i - 1) * slide_batch_size
         batch_outline = outline[offset:offset + batch_size]
@@ -246,6 +355,7 @@ async def run_slide_batches(
                 if isinstance(e, SQLAlchemyError):
                     db.rollback()
                 last_error = e
+                logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
 
                 if attempt < BATCH_RETRY_MAX:
                     update_job(
@@ -253,7 +363,7 @@ async def run_slide_batches(
                         batch_retrying=True,
                         progress=0,
                         stage_label=(
-                            f"Batch {i} von {n} fehlgeschlagen – wird erneut generiert "
+                            f"Teil {i} von {n} fehlgeschlagen – wird erneut generiert "
                             f"(Versuch {attempt} von {BATCH_RETRY_MAX})"
                         ),
                     )
@@ -262,7 +372,7 @@ async def run_slide_batches(
                 break
 
         if last_error is not None:
-            raise Exception(
+            raise BatchFailedError(
                 f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
                 f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(last_error)}"
             ) from last_error

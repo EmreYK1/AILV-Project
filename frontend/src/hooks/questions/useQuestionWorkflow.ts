@@ -1,16 +1,17 @@
 // src/hooks/questions/useQuestionWorkflow.ts
 // Daten-Workflow für Fragen-Generierung; Modal-State liegt auf der Page, nicht hier.
 
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 import type { GenerateRequestFormValues } from '../../types/generate';
 import { generateQuestions, finalizeQuestions } from '../../services/questionsApi';
 import { cancelJob } from '../../services/jobsApi';
 import { calculateQuestionDiff } from '../../utils/questionUtils';
-import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
+import { getGenerationErrorMessage, getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import { ApiError } from '../../error-handling/AppErrors';
 import { DEFAULT_ERROR_MESSAGES, SUCCESS_MESSAGE_DISPLAY_TIME } from '../../constants/appConstants';
 import { useJobContext } from '../../context/JobContext';
+import { getJobProgress } from '../../utils/jobProgress';
 
 export function useQuestionWorkflow() {
   const { activeJob, addJob, dismissJob } = useJobContext();
@@ -18,7 +19,7 @@ export function useQuestionWorkflow() {
   const [originalQuestions, setOriginalQuestions] = useState<GeneratedQuestion[]>([]); // Snapshot für Diff-Berechnung (nur Änderungen senden)
   const [requestId, setRequestId] = useState<string | null>(null);
   const [persistentJobId, setPersistentJobId] = useState<string | null>(null);
-  // Unveränderlicher Snapshot der LV-Auswahl für genau diesen Generierungsauftrag.
+  // LV-Auswahl des Auftrags; kommt aus dem Job und übersteht damit Seitenwechsel und Neuladen.
   const [submittedCourseIds, setSubmittedCourseIds] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -36,15 +37,14 @@ export function useQuestionWorkflow() {
     setOriginalQuestions([]);
     setRequestId(null);
     const courseIdsSnapshot = [...(values.course_ids ?? [])];
-    setSubmittedCourseIds(courseIdsSnapshot);
 
     try {
       const result = await generateQuestions({ ...values, course_ids: courseIdsSnapshot });
-      addJob(result.job_id, 'generate_questions');
+      addJob(result.job_id, 'generate_questions', courseIdsSnapshot);
       setPersistentJobId(result.job_id);
     } catch (error) {
       console.error('Fehler beim Starten der Fragen-Generierung:', error);
-      setErrorMessage(getUserFriendlyMessage(error));
+      setErrorMessage(getGenerationErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -68,12 +68,22 @@ export function useQuestionWorkflow() {
   };
 
   // Aktualisiert einzelne Frage im Array (findet per ID)
-  const handleQuestionChange = (updatedQuestion: GeneratedQuestion) => {
+  const handleQuestionChange = useCallback((updatedQuestion: GeneratedQuestion) => {
     setQuestions((prevQuestions) =>
       prevQuestions.map((q) =>
         q.id === updatedQuestion.id ? updatedQuestion : q
       )
     );
+  }, []);
+
+  // Gelöschte Fragen werden nicht mitgespeichert; ohne Fragen ist das Ergebnis verworfen.
+  const handleDeleteQuestions = (questionIds: string[]) => {
+    const remaining = questions.filter((question) => !questionIds.includes(question.id));
+    if (remaining.length > 0) {
+      setQuestions(remaining);
+    } else {
+      dismissResults();
+    }
   };
 
   // Sendet nur Änderungen ans Backend und finalisiert Fragen
@@ -117,6 +127,7 @@ export function useQuestionWorkflow() {
       setSuccessMessage(`${count} ${count === 1 ? 'Frage' : 'Fragen'} gespeichert. Sie finden sie im Archiv.`);
       // Bereits finalisierte Anfrage sofort invalidieren, um 2. Submit zu verhindern
       setRequestId(null);
+      dismissJob();
 
       // Nach 2 Sekunden Daten zurücksetzen. Die Page erkennt das leere `questions`-Array
       // und schließt das Modal automatisch.
@@ -198,6 +209,7 @@ export function useQuestionWorkflow() {
       setRequestId(result.request_id);
       setQuestions(result.questions);
       setOriginalQuestions(result.questions);
+      setSubmittedCourseIds(questionJob.courseIds);
       setErrorMessage(null);
     },
     [questionJob]
@@ -209,7 +221,7 @@ export function useQuestionWorkflow() {
     requestId,
     jobId: persistentJobId ?? questionJob?.jobId ?? null,
     jobStatus: questionJob?.status ?? null,
-    jobProgress: questionJob?.progress ?? null,
+    jobProgress: questionJob ? getJobProgress(questionJob) : null,
     jobStageLabel: questionJob?.stageLabel ?? null,
     errorMessage,
     successMessage,
@@ -217,6 +229,7 @@ export function useQuestionWorkflow() {
     handleFormSubmit,
     dismissResults,
     handleQuestionChange,
+    handleDeleteQuestions,
     handleFinalizeQuestions,
     cancelGeneration,
   };

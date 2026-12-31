@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..models.slides_models import DEFAULT_CONTENT_MODE, FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
+from ..models.slides_models import FREETEXT_MAX_WORDS, FREETEXT_MIN_WORDS
 from ..models.prompt_models import PromptPreviewRequest, PromptPreviewResponse, RenderedPrompt
 from ..models.sql_models import User
 from ..core.auth_utils import get_current_user
@@ -20,12 +20,13 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
 
     if req.request_type == "questions":
         if stage == "SKELETON":
-            # {{count}} wörtlich lassen – bei Batching wird pro Batch neu gerendert.
+            # Anzahlen wörtlich lassen – bei Batching wird pro Batch neu gerendert.
             return {
                 "topic": req.topic,
                 "count": "{{count}}",
                 "types": types_str,
                 "difficulty_distribution": req.difficulty_distribution,
+                "difficulty_counts": "{{difficulty_counts}}",
                 "language": language,
             }
         if stage == "CONTENT":
@@ -46,6 +47,7 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
             return {
                 "topic": req.topic,
                 "slide_count": req.slide_count,
+                "content_mode": req.content_mode,
                 "language": language,
                 "context_text": req.context_text,
                 "upload_context": req.upload_context,
@@ -54,11 +56,13 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
             return {
                 "outline_data": "{{outline_data}}",
                 "full_outline_data": "{{full_outline_data}}",
+                # Wörtlich lassen: Jeder Batch hat seine eigene Anzahl.
+                "slide_count": "{{slide_count}}",
                 "topic": req.topic,
                 "language": language,
                 "context_text": req.context_text,
                 "upload_context": req.upload_context,
-                "content_mode": DEFAULT_CONTENT_MODE,
+                "content_mode": req.content_mode,
                 "freetext_min_words": FREETEXT_MIN_WORDS,
                 "freetext_max_words": FREETEXT_MAX_WORDS,
             }
@@ -66,7 +70,7 @@ def build_preview_context(stage: str, req: PromptPreviewRequest) -> dict:
             return {
                 "slides_raw": "{{slides_raw}}",
                 "language": language,
-                "content_mode": DEFAULT_CONTENT_MODE,
+                "content_mode": req.content_mode,
                 "freetext_min_words": FREETEXT_MIN_WORDS,
                 "freetext_max_words": FREETEXT_MAX_WORDS,
             }

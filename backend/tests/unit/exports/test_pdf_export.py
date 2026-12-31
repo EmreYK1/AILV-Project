@@ -162,6 +162,16 @@ class TestPdfContentChecks:
         text = _pdf_text(build_questions_pdf([_mcq()], TOPIC))
         assert "Mehrere Antworten korrekt" in text
 
+    @pytest.mark.parametrize("build", [build_questions_pdf, build_questions_pdf_exam])
+    def test_special_characters_are_kept(self, build):
+        stem = "Was heißt „x → y“ – bei α ≤ 5 €?"
+        text = _pdf_text(build([_scq(stem=stem, difficulty="")], "Netze – Teil 1"))
+        assert stem in text
+        assert "Netze – Teil 1" in text
+
+    def test_unsupported_characters_do_not_break_export(self):
+        _assert_openable(build_questions_pdf([_scq(stem="Emoji 🎓 und 漢字")], TOPIC))
+
 
 # ---------------------------------------------------------------------------
 # Keine Dateien im Projektverzeichnis
@@ -183,3 +193,13 @@ class TestPdfNoProjectFiles:
         # BytesIO-Pfad: Service schreibt nicht selbst auf die Platte
         assert isinstance(pdf_bytes, (bytes, bytearray))
         assert len(pdf_bytes) > 0
+
+
+@pytest.mark.parametrize("build", [build_questions_pdf, build_questions_pdf_exam])
+def test_formulas_are_readable_instead_of_latex(build):
+    question = _scq(stem="Wie ist $P(A \\mid B)$ definiert?", choices=[r"\frac{P(A \cap B)}{P(B)}", r"$P(A) \cdot P(B)$"])
+    with fitz.open(stream=build([question], TOPIC), filetype="pdf") as doc:
+        text = "".join(page.get_text() for page in doc)
+    assert "Wie ist P(A ∣ B) definiert?" in text
+    assert "P(A ∩ B)/P(B)" in text
+    assert "\\" not in text and "$" not in text

@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from ...models.rename_models import RenameResponse
 from ...models.slides_archive_models import (
     DeckCoursesAssignmentResponse,
     DeckDeleteResponse,
@@ -11,7 +12,10 @@ from ...models.slides_archive_models import (
     DeckListResponse,
     DeckSlideItem,
 )
+from ...models.slides_models import SlideDraft
 from ...models.sql_models import SlideDeck
+from ...persistence.document_repo import get_document_name
+from ...persistence.generation_repo import get_generation_request
 from ...persistence.slides_repo import (
     delete_slide_deck,
     get_course_ids_for_decks,
@@ -21,6 +25,10 @@ from ...persistence.slides_repo import (
     update_slide_deck_slides,
 )
 from ..course_service import ensure_courses_belong_to_user
+from ..generation.slide_revision_service import revise_slide
+
+# Was die KI von den übrigen Folien sieht. Notizen würden den Prompt nur verlängern.
+_CONTEXT_FIELDS = ("position", "title", "body_text", "bullets", "columns", "examples")
 
 
 def list_user_decks(
@@ -64,6 +72,7 @@ def _to_detail(db: Session, deck: SlideDeck) -> DeckDetailResponse:
         name=deck.name,
         created_at=deck.created_at,
         course_ids=get_course_ids_for_decks(db, [deck.id]).get(deck.id, []),
+        document_name=get_document_name(db, deck.request_id) if deck.request_id else None,
         slides=[
             DeckSlideItem(
                 id=slide.id,
@@ -73,6 +82,9 @@ def _to_detail(db: Session, deck: SlideDeck) -> DeckDetailResponse:
                 bullets=slide.bullets or [],
                 body_text=getattr(slide, "body_text", None),
                 examples=slide.examples or [],
+                layout=slide.layout,
+                columns=slide.columns or [],
+                notes=slide.notes,
                 created_at=slide.created_at,
             )
             for slide in deck.slides
@@ -104,6 +116,35 @@ def modify_deck(db: Session, deck_id: UUID, user_id: UUID, slides_data: list[dic
     if not deck:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deck not found")
     return _to_detail(db, deck)
+
+
+async def propose_slide_revision(
+    db: Session, deck_id: UUID, user_id: UUID, slide: SlideDraft, instruction: str | None,
+) -> SlideDraft:
+    """Schlägt eine neue Fassung vor. Gespeichert wird erst beim Speichern des Decks."""
+    deck = get_slide_deck_by_id(db, deck_id, user_id)
+    if not deck:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deck not found")
+    request = get_generation_request(db, deck.request_id) if deck.request_id else None
+    if request is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Zu diesem Deck fehlen die Angaben der Generierung. Einzelne Folien lassen sich deshalb nicht neu generieren.",
+        )
+    other_slides = [
+        {field: value for field in _CONTEXT_FIELDS if (value := getattr(other, field))}
+        for other in deck.slides if other.position != slide.position
+    ]
+    return await revise_slide(db, request, slide, other_slides, instruction)
+
+
+def rename_deck(db: Session, deck_id: UUID, user_id: UUID, title: str) -> RenameResponse:
+    deck = get_slide_deck_by_id(db, deck_id, user_id)
+    if not deck:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deck not found")
+    deck.name = title
+    db.commit()
+    return RenameResponse(title=title)
 
 
 def assign_courses_to_deck(

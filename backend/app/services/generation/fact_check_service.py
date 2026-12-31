@@ -1,6 +1,6 @@
 """Stufe FACT_CHECK: prüft die fertigen Fragen gegen die Unterlagen (SCRUM-15, Epic SCRUM-62).
 
-Ablauf und Regeln stehen in docs/InnoLab1/fact-checking.md.
+Ablauf und Regeln stehen in docs/features/fact-checking.md.
 """
 import json
 import logging

@@ -1,6 +1,8 @@
 // src/components/shared/ConfirmDialog.tsx
 // Wiederverwendbarer Bestätigungsdialog für destruktive Aktionen (Logout, Löschen, etc.)
 
+import { useDialog } from '../../hooks/shared/useDialog';
+
 interface ConfirmDialogProps {
   isOpen: boolean;
   title: string;
@@ -22,10 +24,14 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const dialogRef = useDialog(isOpen, isLoading ? undefined : onCancel);
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="confirm-dialog-overlay"
       role="dialog"
       aria-modal="true"

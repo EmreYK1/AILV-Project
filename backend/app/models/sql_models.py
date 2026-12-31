@@ -1,5 +1,5 @@
 # app/models/sql_models.py
-from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint
+from sqlalchemy import Column, String, Text, TIMESTAMP, func, Integer, ForeignKey, Boolean, LargeBinary, Index, CheckConstraint, PrimaryKeyConstraint, Float, UniqueConstraint, Identity
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.types import Uuid
@@ -13,14 +13,24 @@ class User(Base):
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     username = Column(String(100), unique=True, nullable=False, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
+    email_verified_at = Column(TIMESTAMP, nullable=True)
     password_hash = Column(String(255), nullable=False)
     created_at = Column(TIMESTAMP, server_default=func.now(), nullable=False)
+    __table_args__ = (
+        Index("uq_users_username_lower", func.lower(username), unique=True),
+    )
+
+class RateLimitAttempt(Base):
+    __tablename__ = "rate_limit_attempts"
+    id = Column(Integer, Identity(), primary_key=True)
+    key = Column(String(64), nullable=False, index=True)
+    attempted_at = Column(Float, nullable=False)
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    token = Column(String(255), unique=True, nullable=False)
+    token = Column(String(255), unique=True, nullable=False)  # nur der Hash
     expires_at = Column(TIMESTAMP, nullable=False)
     used = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, server_default=func.now())
@@ -45,12 +55,22 @@ class PromptEntry(Base):
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
 
 
+class UploadedDocument(Base):
+    __tablename__ = "uploaded_documents"
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(Text, nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
+
+
 class GenerationRequest(Base):
     __tablename__ = "generation_requests"
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     request_type = Column(String(20), nullable=False, server_default="questions")  # 'questions' | 'slides'
     topic = Column(Text, nullable=False)
+    title = Column(String(255), nullable=True)
     language = Column(String(10), nullable=False)
     count = Column(Integer, nullable=False, server_default="1")       # nur bei request_type='questions'
     slide_count = Column(Integer, nullable=True)                      # nur bei request_type='slides'
@@ -58,9 +78,15 @@ class GenerationRequest(Base):
     difficulty_distribution = Column(JSONB, nullable=True)
     context_text = Column(Text, nullable=True)
     upload_context = Column(Text, nullable=True)
+    upload_document_id = Column(Uuid, ForeignKey("uploaded_documents.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     user = relationship("User")
     prompt_entries = relationship("PromptEntry", back_populates="generation_request", cascade="all, delete-orphan")
+
+    # Die KI bekommt weiter topic, ein eigener Titel darf ihre Fragen nicht verändern.
+    @property
+    def display_title(self) -> str:
+        return self.title or self.topic
 
 
 class GeneratedQuestion(Base):
@@ -98,6 +124,8 @@ class Question(Base):
     rationale = Column(Text, nullable=True)
     fact_check = Column(JSONB, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
+    # Gemeinsam gespeicherte Fragen haben dasselbe created_at, erst diese Nummer legt ihre Reihenfolge fest.
+    sequence_number = Column(Integer, Identity(), nullable=False)
     generation_request = relationship("GenerationRequest")
     prompt = relationship("PromptEntry")
     # Optionale Zuordnung zu LVs (N:M, SCRUM-6). Keine Kaskade: Loeschen entfernt nur Zuordnungszeilen.
@@ -146,6 +174,9 @@ class GeneratedSlide(Base):
     bullets = Column(JSONB, nullable=True)
     body_text = Column(Text, nullable=True)
     examples = Column(JSONB, nullable=True, server_default="[]")
+    layout = Column(String(20), nullable=True)
+    columns = Column(JSONB, nullable=False, server_default="[]")
+    notes = Column(Text, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     generation_request = relationship("GenerationRequest")
@@ -186,6 +217,9 @@ class Slide(Base):
     bullets = Column(JSONB, nullable=True)
     body_text = Column(Text, nullable=True)
     examples = Column(JSONB, nullable=True, server_default="[]")
+    layout = Column(String(20), nullable=True)
+    columns = Column(JSONB, nullable=False, server_default="[]")
+    notes = Column(Text, nullable=True)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     deck = relationship("SlideDeck", back_populates="slides")

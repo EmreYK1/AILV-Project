@@ -129,6 +129,8 @@ describe('evaluationFormat', () => {
     expect(formatMatchShare(12, 16)).toBe('12 von 16 (75 %)');
     expect(formatMatchShare(0, 0)).toBe('–');
     expect(formatModel('ollama', 'qwen3:8b')).toBe('Ollama · qwen3:8b');
+    expect(formatModel('openai', 'gpt-4o')).toBe('OpenAI · gpt-4o');
+    expect(formatModel('openai', 'gemini-3.5-flash-lite')).toBe('Google · gemini-3.5-flash-lite');
     expect(runStatusLabel('failed')).toBe('Abgebrochen');
   });
 });

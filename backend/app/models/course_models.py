@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List
 from uuid import UUID
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class CourseCreate(BaseModel):
@@ -52,3 +52,19 @@ class QuestionCoursesAssignmentRequest(BaseModel):
 class QuestionCoursesAssignmentResponse(BaseModel):
     question_id: UUID
     course_ids: List[UUID] = Field(default_factory=list)
+
+
+class CollectionCoursesRequest(BaseModel):
+    add_course_ids: list[UUID] = Field(default_factory=list)
+    remove_course_ids: list[UUID] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def reject_overlap(self) -> "CollectionCoursesRequest":
+        if set(self.add_course_ids) & set(self.remove_course_ids):
+            raise ValueError("A course cannot be added and removed at the same time.")
+        return self
+
+
+class CollectionCoursesResponse(BaseModel):
+    request_id: UUID
+    question_count: int

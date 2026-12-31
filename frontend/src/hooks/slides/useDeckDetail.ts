@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getDeck, deleteDeck, updateDeck, setDeckCourses } from '../../services/slidesApi';
+import { getDeck, deleteDeck, updateDeck, renameDeck, setDeckCourses } from '../../services/slidesApi';
+import { getUserFriendlyMessage } from '../../error-handling/errorMappers';
 import type { DeckDetailResponse, SlideDraft } from '../../types/slides';
 
 export function useDeckDetail(deckId: string | undefined) {
@@ -24,7 +25,7 @@ export function useDeckDetail(deckId: string | undefined) {
         const fetchedDeck = await getDeck(deckId);
         setDeck(fetchedDeck);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Das Foliendeck konnte nicht geladen werden.');
+        setError(getUserFriendlyMessage(err));
       } finally {
         setIsLoading(false);
       }
@@ -38,18 +39,19 @@ export function useDeckDetail(deckId: string | undefined) {
 
     try {
       setIsDeleting(true);
+      setError(null);
       await deleteDeck(deckId);
       setIsDeleteDialogOpen(false);
       navigate('/slides/archive');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Das Foliendeck konnte nicht gelöscht werden.');
+      setError(getUserFriendlyMessage(err));
       setIsDeleteDialogOpen(false);
       setIsDeleting(false);
     }
   };
 
-  const handleUpdateDeck = async (slides: SlideDraft[]) => {
-    if (!deckId) return;
+  const handleUpdateDeck = async (slides: SlideDraft[]): Promise<boolean> => {
+    if (!deckId) return false;
 
     try {
       setIsUpdating(true);
@@ -59,8 +61,10 @@ export function useDeckDetail(deckId: string | undefined) {
       setDeck(updatedDeck);
       setUpdateSuccess(true);
       setTimeout(() => setUpdateSuccess(false), 3000);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Änderungen konnten nicht gespeichert werden.');
+      setError(getUserFriendlyMessage(err));
+      return false;
     } finally {
       setIsUpdating(false);
     }
@@ -70,6 +74,12 @@ export function useDeckDetail(deckId: string | undefined) {
     if (!deckId) return;
     const result = await setDeckCourses(deckId, courseIds);
     setDeck((current) => current ? { ...current, course_ids: result.course_ids } : current);
+  };
+
+  const handleRename = async (title: string) => {
+    if (!deckId) return;
+    await renameDeck(deckId, title);
+    setDeck((current) => current ? { ...current, name: title } : current);
   };
 
   const handleBack = () => {
@@ -88,6 +98,7 @@ export function useDeckDetail(deckId: string | undefined) {
     handleDeleteConfirm,
     handleUpdateDeck,
     handleUpdateCourses,
+    handleRename,
     handleBack,
   };
 }

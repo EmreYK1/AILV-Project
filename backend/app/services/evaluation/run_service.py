@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ...config import settings
-from ...core.exceptions import AppError
+from ...core.exceptions import AppError, LLMAPIError
 from ...db import JobSessionLocal
 from ...models.evaluation_models import (
     EvaluationResultItem,
@@ -35,6 +35,7 @@ from ...models.job_models import JOB_TYPE_EVALUATION
 from ...models.sql_models import EvaluationRun
 from ...persistence import evaluation_repo
 from ...persistence.evaluation_repo import RunStats
+from ...persistence.job_lock import with_job_lock
 from ...persistence.job_repository import create_job, get_job, update_job
 from ..batch_runner import JobCancelledError
 from ..job_runner import ensure_job_not_cancelled
@@ -72,6 +73,8 @@ def _clean_answer(raw: str) -> str:
 
 
 def _error_text(exc: Exception) -> str:
+    if isinstance(exc, LLMAPIError):
+        return exc.message
     text = exc.detail if isinstance(exc, AppError) else str(exc)
     return (text or exc.__class__.__name__).strip()[:1000]
 
@@ -133,6 +136,7 @@ def _ensure_run_exists(db: Session, run_id: UUID) -> EvaluationRun:
     return run
 
 
+@with_job_lock
 async def run_evaluation_job(
     job_id: UUID,
     run_id: UUID,
@@ -189,6 +193,7 @@ async def run_evaluation_job(
                 if answer is None:
                     error = "Das Modell hat eine leere Antwort geliefert."
             except Exception as exc:  # Fehler betrifft nur diese Frage
+                logger.warning("Evaluation item %s failed", item.id, exc_info=True)
                 error = _error_text(exc)
             duration_ms = max(0, round((time.perf_counter() - started) * 1000))
 

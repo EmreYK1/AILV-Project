@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from './Modal';
 import type { RenderedPrompt } from '../../types/prompts';
-import { validatePrompts, type PromptValidationErrors } from '../../validators/promptValidation';
+import { MAX_PROMPT_LENGTH, validatePrompts, type PromptValidationErrors } from '../../validators/promptValidation';
 import { TriangleAlert } from 'lucide-react';
 
 interface PromptEditorModalProps {
@@ -97,6 +97,7 @@ export function PromptEditorModal({
               <textarea
                 className={`form-textarea prompt-editor-modal-textarea${hasStageError ? ' prompt-editor-modal-textarea--error' : ''}`}
                 value={editedTexts[prompt.stage] ?? ''}
+                maxLength={MAX_PROMPT_LENGTH}
                 onChange={(event) => handleTextChange(prompt.stage, event.target.value)}
                 aria-label={`Prompt für ${prompt.stage}`}
                 aria-invalid={hasStageError ? 'true' : 'false'}

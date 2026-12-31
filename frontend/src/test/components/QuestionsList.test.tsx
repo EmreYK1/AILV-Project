@@ -31,6 +31,18 @@ describe('QuestionsList Component', () => {
     expect(screen.getByText(/Antwort ausblenden/i)).toBeInTheDocument();
   });
 
+  it.each([
+    [{ type: 'SCQ', correct_index: 0 }, true],
+    [{ type: 'MCQ', correct_index: undefined, correct_indices: [0, 1] }, true],
+    [{ type: 'TRUE_FALSE', correct_index: 1 }, true],
+    [{ type: 'SHORT_ANSWER', correct_index: undefined, choices: undefined, answer: 'SQL' }, false],
+  ] as const)('zeigt den Button passend zum einzigen Fragetyp der Sammlung (%o)', (patch, isVisible) => {
+    const question = { ...mockQuestions[0], ...patch } as GeneratedQuestion;
+    render(<QuestionsList questions={[question]} />);
+
+    expect(screen.queryAllByRole('button', { name: 'Richtige Antwort anzeigen' })).toHaveLength(isVisible ? 1 : 0);
+  });
+
   it('sollte nichts rendern (null), wenn die Fragen-Liste leer ist', () => {
     const { container } = render(<QuestionsList questions={[]} />);
     // container.firstChild ist null, wenn die Komponente bei [] nichts zurückgibt

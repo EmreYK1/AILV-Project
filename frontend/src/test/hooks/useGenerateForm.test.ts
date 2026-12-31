@@ -19,13 +19,6 @@ beforeEach(() => {
   mockGetGenerationModels.mockResolvedValue({ models: MODELS });
 });
 
-vi.mock('../../services/coursesApi', () => ({
-  listCourses: vi.fn().mockResolvedValue([
-    { id: 'lv-1', name: 'InnoLab', created_at: '', question_count: 0 },
-    { id: 'lv-2', name: 'Projektmanagement', created_at: '', question_count: 0 },
-  ]),
-}));
-
 describe('useGenerateForm Hook', () => {
   it('sollte mit den Default-Werten initialisieren', () => {
     const { result } = renderHook(() => useGenerateForm({}));
@@ -43,11 +36,9 @@ describe('useGenerateForm Hook', () => {
 
   it('sollte eine und mehrere Lehrveranstaltungen auswählen und wieder abwählen können', () => {
     const { result } = renderHook(() => useGenerateForm({}));
-    act(() => result.current.toggleCourse('lv-1'));
-    expect(result.current.formValues.course_ids).toEqual(['lv-1']);
-    act(() => result.current.toggleCourse('lv-2'));
+    act(() => result.current.setCourseIds(['lv-1', 'lv-2']));
     expect(result.current.formValues.course_ids).toEqual(['lv-1', 'lv-2']);
-    act(() => result.current.toggleCourse('lv-1'));
+    act(() => result.current.setCourseIds(['lv-2']));
     expect(result.current.formValues.course_ids).toEqual(['lv-2']);
   });
 
@@ -62,6 +53,50 @@ describe('useGenerateForm Hook', () => {
     });
 
     expect(result.current.formValues.topic).toBe('Web Programmierung');
+  });
+});
+
+describe('useGenerateForm – Fehlermeldung zum Thema', () => {
+  const TOPIC_ERROR = 'Thema muss mindestens 3 Zeichen lang sein.';
+
+  function renderForm(onSubmit = vi.fn()) {
+    return renderHook(() => useGenerateForm({ onSubmit })).result;
+  }
+
+  it('erscheint nicht, solange nur andere Felder geändert werden', () => {
+    const result = renderForm();
+    act(() => result.current.setUploadContext('Text aus dem PDF'));
+    act(() => result.current.setCourseIds(['lv-1']));
+    expect(result.current.errors).toEqual({});
+
+    act(() => result.current.handleTypeToggle('SCQ'));
+    expect(result.current.errors.types).toBeDefined();
+    expect(result.current.errors.topic).toBeUndefined();
+  });
+
+  it('erscheint beim Verlassen des Feldes und verschwindet mit einem gültigen Thema', () => {
+    const result = renderForm();
+    const enterTopic = (value: string) =>
+      act(() => result.current.handleInputChange({ target: { name: 'topic', value } } as any));
+
+    enterTopic('KI');
+    expect(result.current.errors.topic).toBeUndefined();
+    act(() => result.current.handleBlur({ target: { name: 'topic', value: 'KI' } } as any));
+    expect(result.current.errors.topic).toBe(TOPIC_ERROR);
+
+    enterTopic('KI-Ethik');
+    expect(result.current.errors.topic).toBeUndefined();
+  });
+
+  it('erscheint beim Absenden ohne Thema, und es wird nichts gestartet', async () => {
+    const onSubmit = vi.fn();
+    const result = renderForm(onSubmit);
+    await waitFor(() => expect(result.current.modelsLoading).toBe(false));
+
+    act(() => result.current.handleSubmit({ preventDefault: () => {} } as any));
+
+    expect(result.current.errors.topic).toBe(TOPIC_ERROR);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 

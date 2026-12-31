@@ -1,5 +1,5 @@
 // src/hooks/auth/useLoginRedirect.ts
-// Bereitet das Redirect-Ziel nach einem Login fuer Anzeige und Navigation auf.
+// Liest aus, was andere Seiten der Anmeldeseite mitgeben: Ziel, Erfolgsmeldung und Benutzername.
 
 import { useLocation } from 'react-router-dom';
 
@@ -9,13 +9,17 @@ interface RedirectLocation {
   hash?: string;
 }
 
-interface UseLoginRedirectReturn {
-  redirectPath: string | null;
-  redirectLabel: string | null;
+interface LoginLocationState {
+  from?: RedirectLocation;
+  notice?: string;
+  username?: string;
 }
 
-function getRedirectTarget(locationState: unknown): RedirectLocation | null {
-  return (locationState as { from?: RedirectLocation } | null)?.from ?? null;
+interface UseLoginRedirectReturn {
+  notice: string | null;
+  username: string;
+  redirectPath: string | null;
+  redirectLabel: string | null;
 }
 
 function getRedirectLabel(pathname?: string): string | null {
@@ -40,12 +44,15 @@ function getRedirectLabel(pathname?: string): string | null {
 
 export function useLoginRedirect(): UseLoginRedirectReturn {
   const location = useLocation();
-  const redirectedFrom = getRedirectTarget(location.state);
+  const state = location.state as LoginLocationState | null;
+  const redirectedFrom = state?.from;
   const redirectPath = redirectedFrom
     ? `${redirectedFrom.pathname ?? '/'}${redirectedFrom.search ?? ''}${redirectedFrom.hash ?? ''}`
     : null;
 
   return {
+    notice: state?.notice ?? null,
+    username: state?.username ?? '',
     redirectPath,
     redirectLabel: getRedirectLabel(redirectedFrom?.pathname),
   };

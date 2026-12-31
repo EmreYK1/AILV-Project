@@ -8,6 +8,7 @@ import { useCourses } from '../../hooks/courses/useCourses';
 import { getCourseErrorMessage } from '../../error-handling/errorMappers';
 import { ApiError } from '../../error-handling/AppErrors';
 import type { Course } from '../../types/courses';
+import { getCourseColors } from '../../utils/courseColor';
 import { formatDateToGerman } from '../../utils/dateUtils';
 import {
   COURSE_NAME_MAX_LENGTH,
@@ -67,6 +68,7 @@ export const CoursesPage: React.FC = () => {
     updateCourseName,
     removeCourse,
   } = useCourses();
+  const courseColors = getCourseColors(courses);
 
   const [newName, setNewName] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
@@ -204,11 +206,10 @@ export const CoursesPage: React.FC = () => {
   const showContent = !isLoading && !loadError;
 
   return (
-    <div className="page courses-page">
+    <div className="page">
       <h1 className="page-title">Lehrveranstaltungen</h1>
       <p className="page-description">
-        Hier verwalten Sie Ihre Lehrveranstaltungen. Fragen können Sie einer oder mehreren
-        Lehrveranstaltungen zuordnen und im Archiv danach filtern.
+        Ordnen Sie Fragen und Folien Ihren Lehrveranstaltungen zu und filtern Sie das Archiv danach.
       </p>
 
       {isLoading && (
@@ -305,6 +306,7 @@ export const CoursesPage: React.FC = () => {
                   <CourseListItem
                     key={course.id}
                     course={course}
+                    color={courseColors.get(course.id)}
                     isEditing={editingId === course.id}
                     isSaving={savingId === course.id}
                     actionsDisabled={isBusy}

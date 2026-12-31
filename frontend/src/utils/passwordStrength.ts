@@ -1,4 +1,5 @@
-// Passwort-Stärke-Auswertung für die Anzeige im Registrierungsformular (kein Ersatz für Server-Checks)
+// Passwort-Stärke-Auswertung für die Anzeige in den Formularen (kein Ersatz für Server-Checks)
+import { isPasswordTooCommon } from '../validators/commonPassword';
 
 export type PasswordStrengthLevel = 'empty' | 'weak' | 'medium' | 'strong';
 
@@ -27,6 +28,11 @@ export function getPasswordStrength(password: string): PasswordStrengthResult {
 
   const suggestions: string[] = [];
   let points = 0;
+
+  const isTooCommon = isPasswordTooCommon(password);
+  if (isTooCommon) {
+    suggestions.push('Kein häufiges Wort und nicht nur Ziffern verwenden');
+  }
 
   if (password.length >= MIN_LENGTH) {
     points += 1;
@@ -66,7 +72,7 @@ export function getPasswordStrength(password: string): PasswordStrengthResult {
     level = 'weak';
     label = 'Zu kurz';
     segmentsFilled = 1;
-  } else if (points <= 2) {
+  } else if (isTooCommon || points <= 2) {
     level = 'weak';
     label = 'Schwach';
     segmentsFilled = 1;

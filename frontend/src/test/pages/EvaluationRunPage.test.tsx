@@ -93,7 +93,7 @@ describe('EvaluationRunPage', () => {
     mockGetRun.mockResolvedValue(runDetail());
     renderPage();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Grundlagen' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Testlauf „Grundlagen“' })).toBeInTheDocument();
     expect(screen.getByText('Abgeschlossen')).toBeInTheDocument();
     expect(screen.getByText('Ollama · qwen3:8b')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Zurück zu „Grundlagen“/ })).toHaveAttribute(

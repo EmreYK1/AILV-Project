@@ -33,7 +33,7 @@ function getStoredAuthToken(): string | null {
 
 function createRequestHeaders(options: ApiCallOptions): Headers {
   const headers = new Headers(options.headers);
-  const token = options.token ?? getStoredAuthToken();
+  const token = options.token === undefined ? getStoredAuthToken() : options.token;
 
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);

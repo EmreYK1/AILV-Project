@@ -7,6 +7,10 @@ import { useState, type ChangeEvent, type FocusEvent, type FormEvent } from 'rea
 type TouchedFields<TValues> = Record<keyof TValues, boolean>;
 type ValidationErrors<TValues> = Partial<Record<keyof TValues, string>>;
 
+// 'onInput': neue Fehler auch beim Tippen, sobald das Feld einmal verlassen wurde.
+// 'onLeave': neue Fehler nur beim Verlassen ausgefüllter Felder, beim Tippen verschwinden sie nur.
+type ErrorTiming = 'onInput' | 'onLeave';
+
 export function useFormWithTouchedValidation<
   TValues extends object,
   TErrors extends ValidationErrors<TValues>
@@ -17,7 +21,8 @@ export function useFormWithTouchedValidation<
     values: TValues,
     setSubmitError: (err: string | null) => void,
     setIsLoading: (loading: boolean) => void
-  ) => Promise<void>
+  ) => Promise<void>,
+  errorTiming: ErrorTiming = 'onInput'
 ) {
   const initialTouched = Object.fromEntries(
     Object.keys(initialValues).map((key) => [key, false])
@@ -45,13 +50,21 @@ export function useFormWithTouchedValidation<
     ) as TErrors;
   }
 
+  function updateShownErrors(values: TValues, shown: TErrors): TErrors {
+    return Object.fromEntries(
+      Object.entries(validateFn(values)).filter(([fieldName]) => fieldName in shown)
+    ) as TErrors;
+  }
+
   // Programmatischer Setter für ein einzelnes Feld: updates, löscht Submit-Fehler, rechnet sichtbare Fehler neu.
   // Wird z. B. für numerische Felder mit Sanitierung oder für extern gesetzte Werte (PDF-Upload) genutzt.
   function setFieldValue<K extends keyof TValues>(fieldName: K, value: TValues[K]): void {
     setSubmitError(null);
     setFormValues((prev: TValues) => {
       const next = { ...prev, [fieldName]: value } as TValues;
-      setErrors(getVisibleErrors(next, touchedFields, hasSubmitted));
+      setErrors((shown) => errorTiming === 'onLeave'
+        ? updateShownErrors(next, shown)
+        : getVisibleErrors(next, touchedFields, hasSubmitted));
       return next;
     });
   }
@@ -70,6 +83,11 @@ export function useFormWithTouchedValidation<
     event: FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ): void {
     const fieldName = event.target.name as keyof TValues;
+    if (errorTiming === 'onLeave') {
+      // Eine neue Meldung würde den angeklickten Link oder Knopf unter der Maus wegschieben.
+      if (event.relatedTarget?.matches('a, button[type="submit"]')) return;
+      if (!event.target.value && !touchedFields[fieldName]) return;
+    }
     const nextTouched = { ...touchedFields, [fieldName]: true };
     setTouchedFields(nextTouched);
     setErrors(getVisibleErrors(formValues, nextTouched, hasSubmitted));

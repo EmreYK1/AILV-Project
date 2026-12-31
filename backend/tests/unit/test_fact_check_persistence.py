@@ -79,7 +79,7 @@ def _make_archive_request(request_id=None):
     return SimpleNamespace(
         id=request_id or uuid4(),
         user_id=uuid4(),
-        topic="Normalformen",
+        display_title="Normalformen",
         language="de",
         types=["SCQ"],
     )
@@ -348,6 +348,7 @@ class TestArchiveFactCheck:
                 "app.services.archive.archive_read_service.get_course_ids_for_questions",
                 return_value={},
             ),
+            patch("app.services.archive.archive_read_service.get_document_name", return_value=None),
         ):
             res = get_questions_for_request(MagicMock(), req.id)
 

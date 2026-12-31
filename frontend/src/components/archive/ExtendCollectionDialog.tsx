@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { Modal } from '../shared/Modal';
+import { getQuestionTypeLabel } from '../../constants/formConstants';
 import {
   DEFAULT_EXTENSION_COUNT,
   useCollectionExtension,
@@ -12,6 +13,12 @@ import {
   EXTENSION_COUNT_MAX,
   EXTENSION_COUNT_MIN,
 } from '../../types/collectionExtension';
+
+const DIFFICULTIES = [
+  ['easy', 'einfach'],
+  ['medium', 'mittel'],
+  ['hard', 'schwer'],
+] as const;
 
 interface ExtendCollectionDialogProps {
   isOpen: boolean;
@@ -80,26 +87,24 @@ export function ExtendCollectionDialog({ isOpen, requestId, onClose }: ExtendCol
         </div>
 
         <section aria-label="Übernommene Parameter" className="extend-collection-parameters">
-          <h3>Übernommene Parameter</h3>
-          {isLoadingParameters && <p>Parameter werden geladen…</p>}
+          <h3>Übernommen aus dieser Sammlung</h3>
+          {isLoadingParameters && <p>Angaben werden geladen …</p>}
           {parameters && (
             <ul>
               <li>Thema: {parameters.topic}</li>
-              <li>Sprache: {parameters.language}</li>
-              <li>Fragetypen: {parameters.types.join(', ')}</li>
+              <li>Sprache: {parameters.language === 'en' ? 'Englisch' : 'Deutsch'}</li>
+              <li>Fragetypen: {parameters.types.map(getQuestionTypeLabel).join(', ')}</li>
               <li>
                 Schwierigkeit:{' '}
-                {Object.entries(parameters.difficulty_distribution)
-                  .map(([level, share]) => `${level} ${share}`)
-                  .join(', ')}
+                {DIFFICULTIES.map(([level, label]) => `${parameters.difficulty_distribution[level]} % ${label}`).join(', ')}
               </li>
-              <li>Kontext: {parameters.has_context || parameters.has_upload_context ? 'vorhanden' : 'keiner'}</li>
+              <li>Unterlagen: {parameters.has_context || parameters.has_upload_context ? 'werden berücksichtigt' : 'keine'}</li>
             </ul>
           )}
         </section>
 
         <p className="form-helper" role="note">
-          Hinweis: Noch offene Entwürfe dieser Sammlung werden beim Start verworfen.
+          Noch offene Entwürfe dieser Sammlung werden beim Start verworfen.
         </p>
 
         {error && <div className="error-banner" role="alert">{error}</div>}

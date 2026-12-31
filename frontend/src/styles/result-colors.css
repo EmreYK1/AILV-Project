@@ -1,0 +1,82 @@
+/* Farben für generierte und archivierte Inhalte: Ergebnis-Dialoge und die geöffnete Fragensammlung.
+   Aufbau und Abstände kommen aus den gemeinsamen Styles. */
+/* Im dunklen Design gelten hier die Farben aus base.css, nur die Markierung bleibt grün */
+:root:not([data-theme='dark']) .result-colors,
+.slides-preview__frame {
+  /* Richtige Antworten und Belegzitate sind hier grün statt gelb */
+  --color-marker: #d8f5e8;
+
+  --color-success: #047857;
+  --color-success-bg: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-success-text: #065f46;
+  --color-warning: #d97706;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+  --color-error: #dc2626;
+  --color-error-fill: #dc2626;
+  --color-error-fill-hover: #b91c1c;
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #991b1b;
+
+  --color-bg: #f8fafc;
+  --color-bg-secondary: #f1f5f9;
+  --color-text-primary: #1e293b;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+  --color-disabled-bg: #e2e8f0;
+  --color-disabled-text: #475569;
+  --color-border-light: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+}
+
+[data-theme='dark'] .result-colors {
+  --color-marker: #1d4a3b;
+}
+
+.result-colors {
+  color: var(--color-text-primary);
+}
+
+.result-colors .secondary-button:not(:disabled) {
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.result-colors .secondary-button:hover:not(:disabled) {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+}
+
+.result-colors .danger-text-button:hover:not(:disabled) {
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
+  color: var(--color-error-text);
+}
+
+.result-colors .question-type-badge {
+  color: var(--color-primary-hover);
+}
+
+.result-colors .question-card:not(.question-card--readonly) :is(.question-text-input, .question-answer-input, .question-choice-input) {
+  border-color: var(--color-border-strong);
+}
+
+.result-colors .question-card:not(.question-card--readonly) .question-choice-item--correct .question-choice-input {
+  border-color: var(--color-success);
+}
+
+.result-colors .question-card:not(.question-card--readonly) :is(.question-text-input, .question-answer-input, .question-choice-input):hover {
+  border-color: var(--color-text-muted);
+}
+
+.result-colors .question-card:not(.question-card--readonly) :is(.question-text-input, .question-answer-input, .question-choice-input):focus {
+  border-color: var(--color-primary);
+}
+
+.result-colors :is(.question-correct-toggle--active, .question-correct-badge) {
+  color: var(--color-success);
+}

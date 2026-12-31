@@ -58,7 +58,7 @@ def test_batch_settings_default_and_override(monkeypatch):
     monkeypatch.delenv("QUESTION_BATCH_SIZE", raising=False)
     monkeypatch.delenv("SLIDE_BATCH_SIZE", raising=False)
     default = Settings.from_env()
-    assert (default.question_batch_size, default.slide_batch_size) == (10, 10)
+    assert (default.question_batch_size, default.slide_batch_size) == (30, 15)
 
     monkeypatch.setenv("QUESTION_BATCH_SIZE", "50")
     monkeypatch.setenv("SLIDE_BATCH_SIZE", "1")
@@ -74,6 +74,14 @@ def test_batch_settings_default_and_override(monkeypatch):
 def test_invalid_batch_settings_fail_at_startup(monkeypatch, name, maximum, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(RuntimeError, match=rf"{name} must be an integer between 1 and {maximum}"):
+        Settings.from_env()
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", ""])
+@pytest.mark.parametrize("name", ["RATE_LIMIT_WINDOW_SECONDS", "LOGIN_RATE_LIMIT_PER_IP"])
+def test_invalid_rate_limits_fail_at_startup(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(RuntimeError, match=f"{name} must be an integer of at least 1"):
         Settings.from_env()
 
 
@@ -268,6 +276,7 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
         topic="Datenbanken",
         slide_count=slide_count,
         custom_prompts={"SLIDES_OUTLINE": custom_outline},
+        upload_document_id=uuid4(),
     )
     progress = ProgressRecorder()
     slides, request_id = await batch_runner.run_slide_batches(
@@ -275,6 +284,8 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
     )
 
     assert request_id == persistence.request.id
+    stored_request = batch_runner.create_generation_request_db.call_args.args[1]
+    assert stored_request.upload_document_id == request.upload_document_id
     assert all(call.request_id == request_id for call in runner.calls)
     assert [slide["position"] for slide in slides] == list(range(1, slide_count + 1))
     assert [slide["slide_type"] for slide in slides] == [item["slide_type"] for item in outline]
@@ -302,16 +313,19 @@ async def _run_slide_batches(slide_count, monkeypatch, slide_batch_io, *, batch_
     assert [fields["batch_current"] for fields in status_updates if "batch_current" in fields] == [
         *range(1, len(chunks) + 1)
     ]
+    assert [fields["stage_label"] for fields in status_updates if "batch_current" in fields] == [
+        "Gliederung wird erstellt", *["Folieninhalte werden generiert"] * (len(chunks) - 1)
+    ]
     retry_updates = [fields for fields in status_updates if fields.get("batch_retrying")]
     assert len(retry_updates) == int(retry_last)
     if retry_last:
         assert retry_updates[0]["progress"] == 0
-        assert "Batch 2 von 2" in retry_updates[0]["stage_label"]
+        assert "Teil 2 von 2" in retry_updates[0]["stage_label"]
     assert status_updates[-1]["batch_retrying"] is False
     assert status_updates[-1]["result_data"]["slides"] == slides
 
 
-@pytest.mark.parametrize("slide_count", [10, 11, 21, 30])
+@pytest.mark.parametrize("slide_count", [10, 11, 21, 50])
 async def test_slide_batches_share_one_outline(slide_count, monkeypatch, slide_batch_io):
     await _run_slide_batches(slide_count, monkeypatch, slide_batch_io)
 
@@ -330,6 +344,7 @@ async def test_questions_use_question_batch_size(monkeypatch):
     monkeypatch.setattr(batch_runner.settings, "slide_batch_size", 2)
     monkeypatch.setattr(batch_runner, "create_provider", Mock())
     monkeypatch.setattr(batch_runner, "update_job", Mock())
+    monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", AsyncMock(return_value={}))
     generate = AsyncMock(return_value=Mock(questions=[]))
     monkeypatch.setattr(batch_runner, "generate_questions", generate)
 
@@ -339,3 +354,31 @@ async def test_questions_use_question_batch_size(monkeypatch):
     )
 
     assert [call.args[0].count for call in generate.await_args_list] == [4, 4, 3]
+
+
+@pytest.mark.parametrize(("count", "expected_parts"), [
+    (10, [(1, 1, "Grundstruktur wird erstellt")]),
+    (11, [
+        (1, 3, "Grundstruktur wird erstellt"),
+        (2, 3, "Grundstruktur wird erstellt"),
+        (3, 3, "Doppelte Fragen werden ersetzt"),
+    ]),
+])
+async def test_several_batches_end_with_one_duplicate_check(monkeypatch, count, expected_parts):
+    monkeypatch.setattr(batch_runner.settings, "question_batch_size", 10)
+    monkeypatch.setattr(batch_runner, "create_provider", Mock())
+    update_job = Mock()
+    monkeypatch.setattr(batch_runner, "update_job", update_job)
+    monkeypatch.setattr(batch_runner, "generate_questions", AsyncMock(return_value=Mock(questions=[])))
+    deduplicate = AsyncMock(return_value={})
+    monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", deduplicate)
+
+    await batch_runner.run_question_batches(
+        uuid4(), GenerateRequest(topic="Datenbanken", count=count), uuid4(),
+        db=None, on_progress=Mock(), existing_request_id=uuid4(),
+    )
+
+    starts = [call.kwargs for call in update_job.call_args_list if "batch_current" in call.kwargs]
+    assert [(s["batch_current"], s["batch_total"], s["stage_label"]) for s in starts] == expected_parts
+    assert {s["progress"] for s in starts} == {0}
+    assert deduplicate.await_count == len(expected_parts) // 2

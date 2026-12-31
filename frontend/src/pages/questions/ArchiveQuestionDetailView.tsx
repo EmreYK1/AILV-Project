@@ -2,26 +2,34 @@
 // Detail-Ansicht eines archivierten Themas: Liste der Fragen mit Edit-/Save-/Delete-Aktionen.
 
 import React from 'react';
-import { QuestionsList } from '../../components/generate';
-import { ErrorBanner, ExportDropdownButton } from '../../components/shared';
+import { CoursePicker } from '../../components/courses';
+import { QuestionSelectionBar, QuestionsList } from '../../components/generate';
+import { ConfirmDialog, ErrorBanner, ExportDropdownButton, SourceDocumentButton } from '../../components/shared';
 import type { GeneratedQuestion, QuestionDifficulty } from '../../types/generatedQuestion';
 import type { QuestionType } from '../../types/generate';
 import type { Course } from '../../types/courses';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError } from '../../error-handling/AppErrors';
-import { ClipboardList } from 'lucide-react';
+import type { Alternative } from '../../types/collectionExtension';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCourseAssignmentErrorMessage } from '../../error-handling/errorMappers';
+import { ArrowLeft, Check, ClipboardList, GraduationCap, Pencil, Trash2, X } from 'lucide-react';
 import {
+  AlternativesPreview,
+  CollectionCoursesDialog,
   DraftPreview,
+  EditQuestionDialog,
   ExtendCollectionDialog,
   QuestionFilterBar,
+  RegenerateQuestionsDialog,
   filterQuestionsByTypeAndDifficulty,
 } from '../../components/archive';
 import { useJobContext } from '../../context/JobContext';
 import { useCollectionExtension } from '../../hooks/questions/useCollectionExtension';
+import { useQuestionSelection } from '../../hooks/questions/useQuestionSelection';
 
 interface ArchiveQuestionDetailViewProps {
   selectedRequestId: string;
   selectedTopic: string | null;
+  documentName?: string | null;
   archivedQuestions: GeneratedQuestion[];
   isLoadingQuestions: boolean;
   questionsError: string | null;
@@ -30,6 +38,7 @@ interface ArchiveQuestionDetailViewProps {
   assignmentNotice?: string | null;
   courses: Course[];
   onSaveQuestionCourses: (questionId: string, courseIds: string[]) => Promise<void>;
+  onSaveCollectionCourses: (addCourseIds: string[], removeCourseIds: string[]) => Promise<void>;
   saveSuccess: boolean;
   isEditMode: boolean;
   editableQuestions: GeneratedQuestion[];
@@ -40,8 +49,14 @@ interface ArchiveQuestionDetailViewProps {
   onArchivedQuestionChange: (q: GeneratedQuestion) => void;
   onCancelEdit: () => void;
   onSaveArchivedQuestions: () => void | Promise<void>;
+  onSaveQuestion: (question: GeneratedQuestion) => Promise<void>;
   onReloadCollection?: () => void | Promise<void>;
+  onDeleteQuestions: (questionIds: string[]) => Promise<boolean>;
+  // „Ergebnis ansehen“ öffnet den Vergleich oder springt zur Vorschau
+  isResultOpen: boolean;
+  onResultOpenChange: (isOpen: boolean) => void;
   onRequestDelete: (requestId: string) => void;
+  onRequestRename?: (requestId: string, title: string) => void;
   activeFilterName?: string | null;
 }
 
@@ -77,10 +92,7 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
       await onSave?.(question.id, draftIds);
       setIsEditing(false);
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : 'Die LV-Zuordnung konnte nicht gespeichert werden.';
-      setError((saveError instanceof ApiError && saveError.statusCode === 404) || message.toLowerCase().includes('course not found') || message.includes('404')
-          ? 'Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto. Die bisherige Zuordnung bleibt erhalten.'
-          : `Die LV-Zuordnung konnte nicht gespeichert werden: ${message}`);
+      setError(getCourseAssignmentErrorMessage(saveError));
     } finally {
       setIsSaving(false);
     }
@@ -107,12 +119,9 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
             <div className="archive-question-courses-editor">
               <fieldset disabled={isSaving}>
                 <legend>Lehrveranstaltungen auswählen</legend>
-                {courses.length === 0 ? <p>Keine eigenen LVs vorhanden.</p> : courses.map((course) => (
-                    <label key={course.id} className="archive-course-option">
-                      <input type="checkbox" checked={draftIds.includes(course.id)} onChange={() => toggleCourse(course.id)} />
-                      {course.name}
-                    </label>
-                ))}
+                {courses.length === 0
+                    ? <p>Keine eigenen LVs vorhanden.</p>
+                    : <CoursePicker courses={courses} selectedIds={draftIds} onToggle={toggleCourse} disabled={isSaving} />}
               </fieldset>
               <p className="archive-question-courses-hint">Keine Auswahl = Allgemein (alle Zuordnungen entfernen).</p>
               {error && <div className="error-banner" role="alert">{error}</div>}
@@ -133,6 +142,7 @@ const QuestionCourseAssignment: React.FC<QuestionCourseAssignmentProps> = ({ que
 export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps> = ({
                                                                                       selectedRequestId,
                                                                                       selectedTopic,
+                                                                                      documentName,
                                                                                       archivedQuestions,
                                                                                       isLoadingQuestions,
                                                                                       questionsError,
@@ -141,6 +151,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       assignmentNotice,
                                                                                       courses = [],
                                                                                       onSaveQuestionCourses = async () => {},
+                                                                                      onSaveCollectionCourses,
                                                                                       saveSuccess,
                                                                                       isEditMode,
                                                                                       editableQuestions,
@@ -151,12 +162,22 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                                                                                       onArchivedQuestionChange,
                                                                                       onCancelEdit,
                                                                                       onSaveArchivedQuestions,
+                                                                                      onSaveQuestion,
                                                                                       onReloadCollection,
+                                                                                      onDeleteQuestions,
                                                                                       onRequestDelete,
+                                                                                      onRequestRename,
+                                                                                      isResultOpen,
+                                                                                      onResultOpenChange,
                                                                                       activeFilterName,
                                                                                     }) => {
   const { activeJob } = useJobContext();
   const [isExtendDialogOpen, setIsExtendDialogOpen] = useState(false);
+  const [isCoursesDialogOpen, setIsCoursesDialogOpen] = useState(false);
+  const [questionIdToEdit, setQuestionIdToEdit] = useState<string | null>(null);
+  // Fragen, für die gerade der Dialog zum Neu-Generieren oder Löschen offen ist
+  const [idsToRegenerate, setIdsToRegenerate] = useState<string[]>([]);
+  const [idsToDelete, setIdsToDelete] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([]);
   const [selectedDifficulties, setSelectedDifficulties] = useState<QuestionDifficulty[]>([]);
   const hasActiveJob = activeJob?.status === 'pending' || activeJob?.status === 'running';
@@ -165,7 +186,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     isStarting: isStartingExtension,
     error: extensionError,
     drafts,
-    targetQuestionId,
+    unrevisedCount,
     selectedDraftIds,
     selectedCourseIds: draftCourseIds,
     isLoadingDrafts,
@@ -177,19 +198,39 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     updateDraft,
     toggleCourseSelection: toggleDraftCourseSelection,
     acceptSelectedDrafts,
-    replaceTargetQuestion,
-    addAlternativeQuestion,
-    discardAllDrafts,
-    regenerateQuestion,
+    replaceQuestions,
+    addAlternative,
+    discardDrafts,
+    detachDrafts,
+    regenerateQuestions,
+    resetError: resetExtensionError,
   } = useCollectionExtension(selectedRequestId);
 
-  const targetQuestion = useMemo(
-    () =>
-      targetQuestionId
-        ? archivedQuestions.find((question) => question.id === targetQuestionId) ?? null
-        : null,
-    [targetQuestionId, archivedQuestions],
+  const alternatives = useMemo(
+    () => drafts.flatMap((draft): Alternative[] => {
+      const target = draft.target_question;
+      if (!target) return [];
+      // Seit dem Laden der Entwürfe kann die Frage bearbeitet worden sein.
+      return [{ draft, question: archivedQuestions.find((question) => question.id === target.id) ?? target }];
+    }),
+    [drafts, archivedQuestions],
   );
+  const hasAlternatives = alternatives.length > 0;
+
+  const previewRef = useRef<HTMLElement>(null);
+  useEffect(
+    function jumpToPreview() {
+      if (!isResultOpen || isEditMode || isLoadingDrafts || hasAlternatives || !previewRef.current) return;
+      previewRef.current.scrollIntoView();
+      previewRef.current.focus({ preventScroll: true });
+      onResultOpenChange(false);
+    },
+    [isResultOpen, isEditMode, isLoadingDrafts, hasAlternatives, drafts, onResultOpenChange]
+  );
+
+  async function decideOnAlternatives(count: number, decision: Promise<boolean>): Promise<void> {
+    if (await decision && count === alternatives.length) onResultOpenChange(false);
+  }
 
   const archivedQuestionsRef = useRef(archivedQuestions);
   archivedQuestionsRef.current = archivedQuestions;
@@ -205,52 +246,117 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
     }
   }, [activeJob?.jobId, activeJob?.jobType, activeJob?.status, loadDrafts]);
 
-  const sourceQuestions = isEditMode ? editableQuestions : archivedQuestions;
-  const visibleQuestions = useMemo(
-    () => filterQuestionsByTypeAndDifficulty(sourceQuestions, selectedTypes, selectedDifficulties),
-    [sourceQuestions, selectedTypes, selectedDifficulties],
+  const visibleQuestions = useMemo(() => {
+    const filtered = filterQuestionsByTypeAndDifficulty(archivedQuestions, selectedTypes, selectedDifficulties);
+    if (!isEditMode) return filtered;
+    // Die gespeicherte Fassung entscheidet, damit eine Frage beim Bearbeiten nicht verschwindet.
+    const visibleIds = new Set(filtered.map((question) => question.id));
+    return editableQuestions.filter((question) => visibleIds.has(question.id));
+  }, [isEditMode, archivedQuestions, editableQuestions, selectedTypes, selectedDifficulties]);
+  const { selectedIds, toggleQuestion, toggleAll, clearSelection } = useQuestionSelection(visibleQuestions);
+
+  const openRegenerateDialog = useCallback((questionIds: string[]) => {
+    resetExtensionError();
+    setIdsToRegenerate(questionIds);
+  }, [resetExtensionError]);
+  const regenerateSingle = useCallback((questionId: string) => openRegenerateDialog([questionId]), [openRegenerateDialog]);
+  const deleteSingle = useCallback((questionId: string) => setIdsToDelete([questionId]), []);
+  const renderCourseAssignment = useCallback(
+    (question: GeneratedQuestion) => (
+      <QuestionCourseAssignment question={question} courses={courses} onSave={onSaveQuestionCourses} />
+    ),
+    [courses, onSaveQuestionCourses],
   );
+
+  async function submitRegeneration(instruction: string): Promise<void> {
+    if (!await regenerateQuestions(idsToRegenerate, instruction)) return;
+    setIdsToRegenerate([]);
+    clearSelection();
+  }
+
+  async function confirmDeleteQuestions(): Promise<void> {
+    if (await onDeleteQuestions(idsToDelete)) detachDrafts(idsToDelete);
+    setIdsToDelete([]);
+  }
+
+  const deleteDescription = [
+    idsToDelete.length === 1
+      ? 'Diese Frage wird unwiderruflich gelöscht.'
+      : `${idsToDelete.length} Fragen werden unwiderruflich gelöscht.`,
+    ...(idsToDelete.length === archivedQuestions.length
+      ? ['Enthält die Sammlung danach keine Fragen mehr, wird sie ebenfalls gelöscht.']
+      : []),
+  ].join(' ');
+  const questionToEdit = archivedQuestions.find((question) => question.id === questionIdToEdit);
   const hasTypeOrDifficultyFilter = selectedTypes.length > 0 || selectedDifficulties.length > 0;
 
   return (
-      <div className="page">
+      <div className="page result-colors">
         <ExtendCollectionDialog
             isOpen={isExtendDialogOpen}
             requestId={selectedRequestId}
             onClose={() => setIsExtendDialogOpen(false)}
         />
-        {/* Button zum Zurückkehren zur Themen-Liste */}
-        <div className="archive-back-button">
-          <button
-              type="button"
-              className="secondary-button"
-              onClick={onBackToList}
-              disabled={isLoadingQuestions || isSaving || isDeleting}
-          >
-            <svg
-                className="archive-back-icon"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
-              <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              />
-            </svg>
-            Zurück zur Liste
-          </button>
-        </div>
+        <CollectionCoursesDialog
+            isOpen={isCoursesDialogOpen}
+            requestId={selectedRequestId}
+            onClose={() => setIsCoursesDialogOpen(false)}
+            onSave={onSaveCollectionCourses}
+        />
+        {questionToEdit && (
+            <EditQuestionDialog
+                question={questionToEdit}
+                onSave={onSaveQuestion}
+                onClose={() => setQuestionIdToEdit(null)}
+            />
+        )}
+        <RegenerateQuestionsDialog
+            isOpen={idsToRegenerate.length > 0}
+            questionCount={idsToRegenerate.length}
+            hasOpenDrafts={drafts.length > 0}
+            isStarting={isStartingExtension}
+            error={extensionError}
+            onSubmit={submitRegeneration}
+            onClose={() => setIdsToRegenerate([])}
+        />
+        <ConfirmDialog
+            isOpen={idsToDelete.length > 0}
+            title={idsToDelete.length === 1 ? 'Frage löschen' : 'Fragen löschen'}
+            description={deleteDescription}
+            confirmLabel="Endgültig löschen"
+            isLoading={isDeleting}
+            onConfirm={confirmDeleteQuestions}
+            onCancel={() => setIdsToDelete([])}
+        />
+        <button
+            type="button"
+            className="back-link"
+            onClick={onBackToList}
+            disabled={isLoadingQuestions || isSaving || isDeleting}
+        >
+          <ArrowLeft aria-hidden="true" />
+          Zurück zur Liste
+        </button>
 
         {/* Titel mit dem Namen des ausgewählten Themas */}
-        <h1 className="page-title">
-          Archiv: {selectedTopic || 'Laden...'}
-        </h1>
+        <div className="page-title-row">
+          <h1 className="page-title">
+            {selectedTopic || 'Wird geladen …'}
+          </h1>
+          {selectedTopic && onRequestRename && (
+              <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Titel ändern"
+                  title="Titel ändern"
+                  onClick={() => onRequestRename(selectedRequestId, selectedTopic)}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
+          )}
+        </div>
+
+        {documentName && <SourceDocumentButton requestId={selectedRequestId} name={documentName} />}
 
         {activeFilterName && (
             <div className="archive-active-filter-badge" data-testid="archive-active-filter">
@@ -262,7 +368,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         {isLoadingQuestions && (
             <div className="archive-loading-state">
               <div className="archive-loading-spinner" aria-hidden="true"></div>
-              <p>Fragen werden geladen...</p>
+              <p>Fragen werden geladen …</p>
             </div>
         )}
 
@@ -271,32 +377,49 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
         <ErrorBanner message={deleteError} />
         <ErrorBanner message={extensionError} />
         <ErrorBanner message={extensionJobError} />
-        {assignmentNotice && <div className="success-banner" role="status">{assignmentNotice}</div>}
+        {assignmentNotice && <div className="success-banner archive-notice" role="status">{assignmentNotice}</div>}
         {saveSuccess && (
-            <div className="success-banner" role="status">
+            <div className="success-banner archive-notice" role="status">
               <div className="success-banner-content">
                 <strong>Gespeichert:</strong> Die Fragen wurden erfolgreich aktualisiert.
               </div>
             </div>
         )}
 
-        <DraftPreview
-          drafts={drafts}
-          selectedDraftIds={selectedDraftIds}
-          selectedCourseIds={draftCourseIds}
-          courses={courses}
-          targetQuestion={targetQuestion}
-          isLoading={isLoadingDrafts}
-          isSubmitting={isSubmittingDrafts}
-          error={draftsError}
-          onToggleDraft={toggleDraftSelection}
-          onDraftChange={updateDraft}
-          onToggleCourse={toggleDraftCourseSelection}
-          onAccept={() => acceptSelectedDrafts(onReloadCollection)}
-          onReplace={() => replaceTargetQuestion(onReloadCollection)}
-          onAddAlternative={() => addAlternativeQuestion(onReloadCollection)}
-          onDiscard={() => discardAllDrafts(onReloadCollection)}
-        />
+        {/* Übernehmen lädt die Sammlung neu und würde laufende Änderungen verwerfen. */}
+        {!isEditMode && hasAlternatives && (
+          <AlternativesPreview
+            alternatives={alternatives}
+            unrevisedCount={unrevisedCount}
+            isComparisonOpen={isResultOpen}
+            isSubmitting={isSubmittingDrafts}
+            error={draftsError}
+            onComparisonOpenChange={onResultOpenChange}
+            onDraftChange={updateDraft}
+            onReplace={(chosen) => decideOnAlternatives(chosen.length, replaceQuestions(chosen, onReloadCollection))}
+            onAdd={(chosen) => decideOnAlternatives(1, addAlternative(chosen, onReloadCollection))}
+            onDiscard={(chosen) => decideOnAlternatives(
+              chosen.length, discardDrafts(chosen.map((alternative) => alternative.draft), onReloadCollection),
+            )}
+          />
+        )}
+        {!isEditMode && !hasAlternatives && (
+          <DraftPreview
+            sectionRef={previewRef}
+            drafts={drafts}
+            selectedDraftIds={selectedDraftIds}
+            selectedCourseIds={draftCourseIds}
+            courses={courses}
+            isLoading={isLoadingDrafts}
+            isSubmitting={isSubmittingDrafts}
+            error={draftsError}
+            onToggleDraft={toggleDraftSelection}
+            onDraftChange={updateDraft}
+            onToggleCourse={toggleDraftCourseSelection}
+            onAccept={() => acceptSelectedDrafts(onReloadCollection)}
+            onDiscard={() => discardDrafts(drafts, onReloadCollection)}
+          />
+        )}
 
         {/* Empty-State wenn keine Fragen gefunden wurden */}
         {!isLoadingQuestions && !questionsError && archivedQuestions.length === 0 && (
@@ -321,36 +444,30 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   <div className="archive-action-bar">
                     <button
                         type="button"
-                        className="primary-button archive-button-with-icon"
+                        className="primary-button"
                         onClick={onStartEdit}
                         disabled={isLoadingQuestions || isSaving || isDeleting}
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6h4.75"
-                        />
-                      </svg>
+                      <Pencil aria-hidden="true" />
                       Bearbeiten
                     </button>
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button"
                         onClick={() => setIsExtendDialogOpen(true)}
                         disabled={isLoadingQuestions || isSaving || isDeleting || hasActiveJob}
                         title={hasActiveJob ? 'Es läuft bereits ein Job.' : undefined}
                     >
                       Weitere Fragen generieren
+                    </button>
+                    <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => setIsCoursesDialogOpen(true)}
+                        disabled={isLoadingQuestions || isSaving || isDeleting}
+                    >
+                      <GraduationCap aria-hidden="true" />
+                      Sammlung zuordnen
                     </button>
                     <ExportDropdownButton
                         jobId={selectedRequestId}
@@ -359,27 +476,12 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                     />
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button danger-text-button"
                         onClick={() => onRequestDelete(selectedRequestId)}
                         disabled={isLoadingQuestions || isSaving || isDeleting}
                         aria-label="Archiv-Eintrag löschen"
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
+                      <Trash2 aria-hidden="true" />
                       Löschen
                     </button>
                   </div>
@@ -389,7 +491,7 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   <div className="archive-action-bar archive-action-bar--edit">
                     <button
                         type="button"
-                        className="primary-button archive-button-with-icon"
+                        className="primary-button"
                         onClick={onSaveArchivedQuestions}
                         disabled={isSaving || editableQuestions.length === 0 || isDeleting}
                     >
@@ -400,48 +502,18 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                           </>
                       ) : (
                           <>
-                            <svg
-                                className="archive-btn-icon"
-                                width="18"
-                                height="18"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                            >
-                              <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
-                              />
-                            </svg>
+                            <Check aria-hidden="true" />
                             Speichern
                           </>
                       )}
                     </button>
                     <button
                         type="button"
-                        className="secondary-button archive-button-with-icon"
+                        className="secondary-button"
                         onClick={onCancelEdit}
                         disabled={isSaving || isDeleting}
                     >
-                      <svg
-                          className="archive-btn-icon"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                      >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M6 18 18 6M6 6l12 12"
-                        />
-                      </svg>
+                      <X aria-hidden="true" />
                       Abbrechen
                     </button>
                   </div>
@@ -454,8 +526,20 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                   onTypesChange={setSelectedTypes}
                   onDifficultiesChange={setSelectedDifficulties}
                   visibleCount={visibleQuestions.length}
-                  totalCount={sourceQuestions.length}
+                  totalCount={archivedQuestions.length}
               />
+
+              {!isEditMode && visibleQuestions.length > 0 && (
+                  <QuestionSelectionBar
+                      selectedCount={selectedIds.length}
+                      totalCount={visibleQuestions.length}
+                      onToggleAll={toggleAll}
+                      onDelete={() => setIdsToDelete(selectedIds)}
+                      onRegenerate={() => openRegenerateDialog(selectedIds)}
+                      isDisabled={isLoadingQuestions || isSaving || isDeleting}
+                      isRegenerateDisabled={hasActiveJob}
+                  />
+              )}
 
               {visibleQuestions.length === 0 ? (
                   <div className="archive-empty-state" data-testid="question-filter-empty">
@@ -474,11 +558,13 @@ export const ArchiveQuestionDetailView: React.FC<ArchiveQuestionDetailViewProps>
                       questions={visibleQuestions}
                       onQuestionChange={isEditMode ? onArchivedQuestionChange : undefined}
                       readOnly={!isEditMode}
-                      onRegenerateQuestion={!isEditMode ? regenerateQuestion : undefined}
+                      onEditQuestion={!isEditMode ? setQuestionIdToEdit : undefined}
+                      onRegenerateQuestion={!isEditMode ? regenerateSingle : undefined}
                       isRegenerateDisabled={hasActiveJob || isStartingExtension || isLoadingQuestions || isSaving || isDeleting}
-                      renderQuestionFooter={isEditMode ? undefined : (question) => (
-                          <QuestionCourseAssignment question={question} courses={courses} onSave={onSaveQuestionCourses} />
-                      )}
+                      onDeleteQuestion={!isEditMode ? deleteSingle : undefined}
+                      selectedIds={selectedIds}
+                      onToggleQuestion={!isEditMode ? toggleQuestion : undefined}
+                      renderQuestionFooter={isEditMode ? undefined : renderCourseAssignment}
                   />
               )}
             </>

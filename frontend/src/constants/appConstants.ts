@@ -2,6 +2,7 @@
 
 // Zeit in Millisekunden, die Erfolgsmeldung angezeigt wird
 export const SUCCESS_MESSAGE_DISPLAY_TIME = 2000;
+export const NOTICE_DISPLAY_TIME = 6000;
 
 // Tastatur-Key für ESC-Taste
 export const ESCAPE_KEY = 'Escape';

@@ -1,111 +1,215 @@
-* {
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-:root {
-  /* Elegant & Calm Color Palette */
-  --color-primary: #4f46e5;       /* Soft Indigo */
-  --color-primary-hover: #4338ca;
-  --color-primary-active: #3730a3;
-  --color-primary-light: #e0e7ff;
-  --color-primary-border: #c7d2fe;
-  --color-secondary: #64748b;     /* Slate */
-  --color-success: #059669;       /* Calming Emerald */
-  --color-error: #dc2626;         /* Ein Rot für alle Fehler/Löschen */
-  --color-error-hover: #b91c1c;
-  --color-warning: #d97706;       /* Warm Amber */
+/* Folien bleiben auch im dunklen Design hell, weil sie so exportiert werden */
+:root,
+.slides-preview__frame {
+  color-scheme: light;
 
-  /* Status-Flächen: je Hintergrund, Rahmen, Text (Text >= 4.5:1 auf Hintergrund) */
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
-  --color-success-text: #065f46;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-error-text: #991b1b;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-text: #92400e;
-  --color-info-bg: #eef2ff;
-  --color-info-border: #c7d2fe;
-  --color-info-text: #3730a3;
-  
-  /* Neutral Colors */
-  --color-bg: #f8fafc;            /* Soft light slate */
+  /* Tintenblau für Aktionen und Navigation, Textmarker-Gelb für richtige Antworten und Belege */
+  --color-primary: #2b3a8f;
+  --color-primary-hover: #222f78;
+  --color-primary-light: #eceefa;
+  --color-primary-border: #c2c9ea;
+  /* Flächen mit weißem Text */
+  --color-primary-fill: #2b3a8f;
+  --color-primary-fill-hover: #222f78;
+  --color-primary-fill-active: #1a2460;
+  --color-marker: #ffe27a;
+
+  /* Navigation: dunkle Fläche, Text darauf mindestens 4,5:1 */
+  --color-nav-bg: #1b2558;
+  --color-nav-hover: #28336f;
+  --color-nav-active: #35418a;
+  --color-nav-text: #cdd4f1;
+  --color-nav-accent: #ffe27a;
+
+  /* Lehrveranstaltungen: nur als Punkt oder Folienkante, nie als Textfarbe */
+  --color-course-1: #2f6fdb;
+  --color-course-2: #d9662b;
+  --color-course-3: #12908a;
+  --color-course-4: #c43d73;
+  --color-course-5: #a97a00;
+  --color-course-6: #4f8a2f;
+  --color-course-7: #2490b8;
+  --color-course-8: #8a5a3c;
+
+  --color-success: #0b7a55;
+  --color-error: #c62828;
+  --color-error-fill: #c62828;
+  --color-error-fill-hover: #a31f1f;
+  --color-warning: #b45309;
+
+  /* Status-Flächen: je Hintergrund, Rahmen, Text (Text mindestens 4,5:1 auf dem Hintergrund) */
+  --color-success-bg: #e9f7f1;
+  --color-success-border: #b2dfcd;
+  --color-success-text: #0a5a40;
+  --color-error-bg: #fdefee;
+  --color-error-border: #f3c4c1;
+  --color-error-text: #93201d;
+  --color-warning-bg: #fff2e5;
+  --color-warning-border: #f2cda3;
+  --color-warning-text: #853f0b;
+  --color-info-bg: #eceefa;
+  --color-info-border: #c2c9ea;
+  --color-info-text: #1f2b70;
+
+  --color-bg: #f5f6f8;
   --color-bg-card: #ffffff;
-  --color-text-primary: #1e293b;  /* Deep slate (not harsh black) */
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748b;    /* 4.8:1 auf Weiß (vorher 3.2:1) */
-  --color-bg-secondary: #f1f5f9;
-  --color-disabled-bg: #e2e8f0;
-  --color-disabled-text: #475569;
-  --color-border: #e2e8f0;
-  --color-border-light: #f1f5f9;
-  
-  /* Spacing */
+  --color-bg-hover: #f9fafc;
+  --color-bg-secondary: #eef0f4;
+  --color-text-primary: #161b2e;
+  --color-text-secondary: #454c63;
+  --color-text-muted: #5c647c;
+  --color-disabled-bg: #e4e7ee;
+  --color-disabled-text: #5c647c;
+  --color-border-light: #e9ecf2;
+  --color-border: #dde1ea;
+  --color-border-strong: #c5cad8;
+  /* Rahmen von Eingabefeldern, 3:1 auf Weiß */
+  --color-border-input: #8a91a6;
+
+  /* Schatten nur für das, was wirklich über der Seite liegt */
+  --shadow-popover: 0 8px 24px rgba(22, 27, 46, 0.14);
+  --shadow-dialog: 0 24px 64px rgba(22, 27, 46, 0.28);
+  --focus-ring: 0 0 0 3px rgba(43, 58, 143, 0.2);
+}
+
+/* Das Attribut setzen index.html beim Laden und useTheme beim Umschalten */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-primary: #a3b6f7;
+  --color-primary-hover: #becbfa;
+  --color-primary-light: #232b4a;
+  --color-primary-border: #46528a;
+  --color-primary-fill: #4358bd;
+  --color-primary-fill-hover: #5167cf;
+  --color-primary-fill-active: #394ca6;
+  /* Als Fläche hinter hellem Text, deshalb gedämpft */
+  --color-marker: #5c4d14;
+
+  --color-nav-bg: #161d42;
+  --color-nav-hover: #232c5c;
+  --color-nav-active: #303c7c;
+
+  --color-course-1: #5b92f0;
+  --color-course-2: #e5814d;
+  --color-course-3: #2fb0a8;
+  --color-course-4: #e0669a;
+  --color-course-5: #cf9d24;
+  --color-course-6: #74b04f;
+  --color-course-7: #4db3d9;
+  --color-course-8: #b98463;
+
+  --color-success: #4fc596;
+  --color-error: #f58e88;
+  --color-warning: #eda04f;
+
+  --color-success-bg: #14302a;
+  --color-success-border: #2b5f4e;
+  --color-success-text: #9be0c4;
+  --color-error-bg: #3a1f25;
+  --color-error-border: #75383d;
+  --color-error-text: #fab9b4;
+  --color-warning-bg: #372817;
+  --color-warning-border: #6f4f27;
+  --color-warning-text: #f5c78f;
+  --color-info-bg: #232b4a;
+  --color-info-border: #46528a;
+  --color-info-text: #c3cffb;
+
+  --color-bg: #10131f;
+  --color-bg-card: #191d2c;
+  --color-bg-hover: #1e2334;
+  --color-bg-secondary: #242a3c;
+  --color-text-primary: #e8ebf4;
+  --color-text-secondary: #bcc3d6;
+  --color-text-muted: #9aa2b9;
+  --color-disabled-bg: #2a3044;
+  --color-disabled-text: #9aa2b9;
+  --color-border-light: #262c3e;
+  --color-border: #31384d;
+  --color-border-strong: #475069;
+  --color-border-input: #747d98;
+
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(163, 182, 247, 0.3);
+}
+
+:root {
   --spacing-xs: 0.25rem;
   --spacing-sm: 0.5rem;
   --spacing-md: 1rem;
   --spacing-lg: 1.5rem;
   --spacing-xl: 2rem;
   --spacing-2xl: 3rem;
-  
-  /* Typography */
+
   --font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     'Roboto', 'Helvetica Neue', Arial, sans-serif;
-  --font-weight-regular: 400;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --font-size-xs: 0.75rem;
+  --font-size-xs: 0.8125rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
-  --font-size-3xl: 1.875rem;
-  --font-size-4xl: 2.25rem;
-  
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-  --shadow-primary: 0 4px 12px rgba(79, 70, 229, 0.15);
-  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.25);
 
   /* Lesbare Zeilenlänge für Fließtext */
-  --measure: 70ch;
-  
-  /* Border Radius */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.5rem;
+  --measure: 68ch;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
   --radius-full: 9999px;
-  
-  /* Transitions */
-  --transition-fast: 150ms ease;
+
+  --control-height: 2.5rem;
+  --header-height: 3.75rem;
+  --sidebar-width: 15.5rem;
+
+  --transition-fast: 120ms ease;
   --transition-base: 200ms ease;
-  --transition-slow: 300ms ease;
 }
 
-/* Fokussierte Elemente nicht unter dem fixierten Header verstecken */
+/* Mit dem Finger bediente Geräte brauchen größere Ziele */
+@media (pointer: coarse), (max-width: 768px) {
+  :root {
+    --control-height: 2.75rem;
+  }
+}
+
 html {
-  scroll-padding-top: 120px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + var(--spacing-md));
 }
 
 body {
   font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: 1.55;
+  color: var(--color-text-primary);
+  background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: var(--color-bg);
-  color: var(--color-text-primary);
-  line-height: 1.6;
-  font-size: var(--font-size-base);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 /* Formular-Elemente erben sonst die Browser-Schrift */
@@ -113,18 +217,60 @@ button,
 input,
 select,
 textarea {
-  font-family: inherit;
+  font: inherit;
+  color: inherit;
 }
 
-/* Einheitlicher, nur bei Tastatur sichtbarer Fokusring */
+button,
+a,
+label,
+summary {
+  touch-action: manipulation;
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-/* Fokussierte Elemente nicht unter dem fixierten Header verstecken */
-html {
-  scroll-padding-top: 120px;
+#root {
+  min-height: 100vh;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Bewegung reduzieren, wenn das Betriebssystem es verlangt */
@@ -138,8 +284,3 @@ html {
     scroll-behavior: auto !important;
   }
 }
-
-#root {
-  min-height: 100vh;
-}
-

@@ -64,11 +64,11 @@ class TestGenerateRequestValidator:
         assert "extreme" in exc.value.detail
 
     def test_context_text_at_limit_passes(self):
-        self.v.validate(_req(context_text="x" * 5000))
+        self.v.validate(_req(context_text="x" * 50_000))
 
     def test_context_text_over_limit_raises(self):
         with pytest.raises(ContextTextTooLongError):
-            self.v.validate(_req(context_text="x" * 5001))
+            self.v.validate(_req(context_text="x" * 50_001))
 
     def test_invalid_custom_prompt_key_raises(self):
         with pytest.raises(TemplateRenderError):
@@ -130,7 +130,8 @@ class TestContentValidator:
             validate_content([item], expected_count=1)
 
     def test_valid_short_answer(self):
-        item = {"id": "1", "stem": "Erkläre.", "type": "SHORT_ANSWER", "difficulty": "hard"}
+        item = {"id": "1", "stem": "Erkläre.", "type": "SHORT_ANSWER", "difficulty": "hard",
+                "answer": "Eine Erklärung."}
         validate_content([item], expected_count=1)
 
     def test_short_answer_with_correct_index_raises(self):
@@ -149,6 +150,32 @@ class TestContentValidator:
                 "choices": ["Wahr", "Falsch"], "correct_index": 5}
         with pytest.raises(ContentValidationError, match="invalid correct_index"):
             validate_content([item], expected_count=1)
+
+
+# Diese Regeln gelten nach CONTENT und genauso nach IMPROVE.
+@pytest.mark.parametrize("change, message", [
+    ({"stem": "  "}, "stem"),
+    ({"choices": ["A", " "]}, "choice"),
+    ({"choices": ["A", 2]}, "choice"),
+    ({"correct_index": 2}, "invalid correct_index"),
+    ({"correct_index": True}, "correct_index"),
+    ({"rationale": ["Liste"]}, "rationale"),
+    ({"type": "TRUE_FALSE", "choices": ["Wahr", "Falsch", "Vielleicht"]}, "exactly 2"),
+    ({"type": "MCQ", "correct_indices": [0, 5]}, "correct_indices"),
+    ({"type": "SHORT_ANSWER"}, "answer"),
+    ({"type": "SHORT_ANSWER", "answer": " "}, "answer"),
+    ({"type": ["SCQ"]}, "invalid type"),
+])
+def test_invalid_question_is_rejected_after_content_and_improve(change, message):
+    question = {"id": "1", "stem": "Frage?", "type": "SCQ", "difficulty": "easy",
+                "choices": ["A", "B"], "correct_index": 0, **change}
+    if question["type"] in ("MCQ", "SHORT_ANSWER"):
+        del question["correct_index"]
+
+    with pytest.raises(ContentValidationError, match=message):
+        validate_content([question], expected_count=1)
+    with pytest.raises(ImproveValidationError, match=message):
+        validate_improve([question], [question])
 
 
 # ---------------------------------------------------------------------------

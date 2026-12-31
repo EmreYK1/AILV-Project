@@ -1,7 +1,7 @@
 # app/models/generate_models.py
 from uuid import UUID
-from pydantic import BaseModel, Field, field_validator
-from typing import List, Dict, Literal, Optional
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+from typing import Annotated, List, Dict, Literal, Optional
 from enum import Enum
 
 FactCheckStatus = Literal["supported", "partially_supported", "not_supported", "not_checked"]
@@ -15,6 +15,12 @@ FACT_CHECK_CONTENT_FIELDS = (
     "answer",
     "rationale",
 )
+
+MAX_QUESTION_COUNT = 300
+MAX_CONTEXT_TEXT_LENGTH = 50_000
+# Lässt Platz für die längste Vorlage samt Kontext und PDF-Text.
+MAX_CUSTOM_PROMPT_LENGTH = 20_000 + 2 * MAX_CONTEXT_TEXT_LENGTH
+CustomPrompts = Dict[str, Annotated[str, StringConstraints(max_length=MAX_CUSTOM_PROMPT_LENGTH)]]
 
 MANUAL_EDIT_FACT_CHECK_NOTE = "Frage wurde manuell nachbearbeitet. Bitte erneut prüfen."
 
@@ -42,7 +48,7 @@ class GenerateRequest(BaseModel):
     model: Optional[str] = None
     topic: str = Field(..., min_length=3, description="Thema oder Kapitel")
     language: Language = Field(Language.de, description="Sprache (ISO-Code), z.B. 'de' oder 'en'")
-    count: int = Field(10, ge=1, le=50, description="Anzahl der Fragen")
+    count: int = Field(10, ge=1, le=MAX_QUESTION_COUNT, description="Anzahl der Fragen")
     types: List[str] = Field(default_factory=lambda: ["SCQ"], description="Fragetypen: SCQ, MCQ, SHORT_ANSWER, TRUE_FALSE")
     difficulty_distribution: Dict[str, int] = Field(
         default_factory=lambda: {"easy": 50, "medium": 30, "hard": 20},
@@ -50,7 +56,8 @@ class GenerateRequest(BaseModel):
     )
     context_text: Optional[str] = None
     upload_context: Optional[str] = None
-    custom_prompts: Optional[Dict[str, str]] = None
+    upload_document_id: UUID | None = None
+    custom_prompts: Optional[CustomPrompts] = None
     # Optionale LV-Auswahl (SCRUM-43). Leere Liste = allgemeine Fragen.
     # Wird nur mit dem Auftrag gespeichert und nicht in die KI-Prompts eingebaut.
     course_ids: List[UUID] = Field(

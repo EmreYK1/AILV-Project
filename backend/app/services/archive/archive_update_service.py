@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from ...models.archive_models import ArchiveQuestionsResponse, ArchiveQuestionUpdate
@@ -6,10 +8,13 @@ from ...models.generate_models import (
     GeneratedQuestion,
     manual_edit_fact_check,
 )
+from ...models.rename_models import RenameResponse
 from ...models.sql_models import GenerationRequest
-from ...core.exceptions import ArchiveNotFoundError, ArchiveServiceError
+from ...core.exceptions import ArchiveNotFoundError, ArchiveServiceError, ContentValidationError
 from ...persistence.archive_repo import get_questions_by_request_id, update_archive_questions
 from ...persistence.course_repo import get_course_ids_for_questions
+from ..validators.content_validator import validate_question
+from .draft_service import load_question_collection
 from fastapi import HTTPException
 
 
@@ -42,60 +47,13 @@ def update_questions_for_request(
 
             qtype = (existing.type or "").upper()
 
-            # Typ-spezifische Validierung
-            if qtype in ("SCQ", "TRUE_FALSE"):
-                # SCQ / TRUE_FALSE: choices + genau 1 correct_index
-                if not u.choices or not isinstance(u.choices, list):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: choices must be present for type {qtype}",
-                    )
-                if any(not isinstance(c, str) or c.strip() == "" for c in u.choices):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: each choice must be a non-empty string",
-                    )
-                if u.correct_index is None:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: correct_index must be present for type {qtype}",
-                    )
-                if not (0 <= u.correct_index < len(u.choices)):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: correct_index {u.correct_index} is out of bounds for {len(u.choices)} choices",
-                    )
-
-            elif qtype == "MCQ":
-                # MCQ (Multiple Response): choices + correct_indices
-                if not u.choices or not isinstance(u.choices, list):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: choices must be present for type MCQ",
-                    )
-                if any(not isinstance(c, str) or c.strip() == "" for c in u.choices):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: each choice must be a non-empty string",
-                    )
-                if not u.correct_indices or not isinstance(u.correct_indices, list):
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: correct_indices must be a non-empty list for MCQ",
-                    )
-                for idx in u.correct_indices:
-                    if not isinstance(idx, int) or not (0 <= idx < len(u.choices)):
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"Question {qid}: correct_indices entry {idx} is out of bounds for {len(u.choices)} choices",
-                        )
-
-            elif qtype == "SHORT_ANSWER":
-                if u.answer is None or u.answer.strip() == "":
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Question {qid}: answer must not be empty for SHORT_ANSWER",
-                    )
+            try:
+                validate_question(
+                    {**u.model_dump(exclude={"id", "question"}), "stem": u.question, "type": qtype},
+                    label=f"Question {qid}",
+                )
+            except ContentValidationError as exc:
+                raise HTTPException(status_code=400, detail=exc.detail) from exc
 
             # Nur erlaubte Felder übernehmen
             update_dict: dict = {}
@@ -157,7 +115,7 @@ def update_questions_for_request(
 
         return ArchiveQuestionsResponse(
             request_id=generation_request.id,
-            topic=generation_request.topic,
+            topic=generation_request.display_title,
             language=generation_request.language,
             questions=mapped_questions,
         )
@@ -167,3 +125,10 @@ def update_questions_for_request(
         raise ArchiveServiceError(
             f"Failed to update questions for request {request_id}", str(exc)
         )
+
+
+def rename_collection(db: Session, request_id: UUID, user_id: UUID, title: str) -> RenameResponse:
+    collection = load_question_collection(db, request_id, user_id)
+    collection.title = title
+    db.commit()
+    return RenameResponse(title=title)

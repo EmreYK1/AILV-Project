@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
 from ...models.slides_finalize_models import FinalizeSlidesRequest, FinalizeSlidesResponse
+from ...models.slides_models import SlideDraft
 from ...models.sql_models import GenerationRequest
 from ...persistence.slides_draft_repo import (
     get_generated_slides_by_request,
@@ -19,10 +20,10 @@ def finalize_slides(
     req: FinalizeSlidesRequest,
     user_id: UUID,
 ) -> FinalizeSlidesResponse:
-    # Ownership prüfen
+    # Die Sperre verhindert, dass ein Doppelklick zwei Decks anlegt.
     generation_req = db.query(GenerationRequest).filter(
         GenerationRequest.id == req.request_id
-    ).first()
+    ).with_for_update().first()
 
     if not generation_req:
         raise HTTPException(status_code=404, detail="Generation request not found.")
@@ -36,22 +37,23 @@ def finalize_slides(
     if not drafts:
         raise FinalizeStateError("No generated slides found for this request.")
 
+    slides = drafts
+    if req.slides is not None:
+        slides = sorted(req.slides, key=lambda s: s.position)
+        if [(s.position, s.slide_type) for s in slides] != [(d.position, d.slide_type) for d in drafts]:
+            raise HTTPException(
+                status_code=422, detail="Die Folien passen nicht zu den generierten Entwürfen.",
+            )
+
     # LV-Auswahl prüfen, bevor etwas gespeichert wird (SCRUM-85).
     # Unbekannte, gelöschte oder fremde LV: 404, dann wird nichts gespeichert.
     course_ids = ensure_courses_belong_to_user(db, user_id, req.course_ids)
 
-    # Drafts in finale Tabellen übertragen
-    slides_data = [
-        {
-            "position": s.position,
-            "slide_type": s.slide_type,
-            "title": s.title,
-            "bullets": s.bullets,
-            "body_text": s.body_text,
-            "examples": s.examples or [],
-        }
-        for s in drafts
-    ]
+    # Folien in finale Tabellen übertragen
+    if req.slides is not None:
+        slides_data = [s.model_dump() for s in slides]
+    else:
+        slides_data = [{field: getattr(d, field) for field in SlideDraft.model_fields} for d in drafts]
 
     deck = create_slide_deck(
         db=db,
@@ -62,12 +64,11 @@ def finalize_slides(
         course_ids=course_ids,
     )
 
-    # Drafts löschen — create_slide_deck hat bereits committed,
-    # delete macht ein eigenes commit
     delete_generated_slides_by_request(db, req.request_id)
+    db.commit()
 
     return FinalizeSlidesResponse(
         deck_id=deck.id,
-        saved_slides_count=len(drafts),
+        saved_slides_count=len(slides),
         course_ids=course_ids,
     )

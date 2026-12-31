@@ -1,11 +1,15 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { toggleCourse } from '../coursePicker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveQuestionDetailView } from '../../pages/questions/ArchiveQuestionDetailView';
 import { JobContextProvider, type ActiveJob } from '../../context/JobContext';
+import { ApiError } from '../../error-handling/AppErrors';
+import { getArchiveDrafts } from '../../services/questionsApi';
 import type { Course } from '../../types/courses';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
 
 let mockActiveJob: ActiveJob | null = null;
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../context/JobContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/JobContext')>();
   return {
@@ -52,10 +56,13 @@ const QUESTION: GeneratedQuestion = {
 const renderDetail = (
   onSaveQuestionCourses = vi.fn().mockResolvedValue(undefined),
   question: GeneratedQuestion = QUESTION,
+  isEditMode = false,
 ) => render(
   <JobContextProvider>
   <ArchiveQuestionDetailView
     selectedRequestId="request-1"
+    isResultOpen={false}
+    onResultOpenChange={vi.fn()}
     selectedTopic="Lineare Algebra"
     archivedQuestions={[question]}
     isLoadingQuestions={false}
@@ -65,9 +72,11 @@ const renderDetail = (
     assignmentNotice={null}
     courses={COURSES}
     onSaveQuestionCourses={onSaveQuestionCourses}
+    onSaveCollectionCourses={vi.fn()}
+    onSaveQuestion={vi.fn()}
     saveSuccess={false}
-    isEditMode={false}
-    editableQuestions={[]}
+    isEditMode={isEditMode}
+    editableQuestions={isEditMode ? [question] : []}
     isSaving={false}
     isDeleting={false}
     onBackToList={vi.fn()}
@@ -75,6 +84,7 @@ const renderDetail = (
     onArchivedQuestionChange={vi.fn()}
     onCancelEdit={vi.fn()}
     onSaveArchivedQuestions={vi.fn()}
+    onDeleteQuestions={vi.fn()}
     onRequestDelete={vi.fn()}
   />
   </JobContextProvider>
@@ -97,11 +107,11 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith('question-1', ['course-a', 'course-b']));
-    expect(screen.queryByRole('checkbox', { name: 'Software Engineering' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Lehrveranstaltungen' })).not.toBeInTheDocument();
   });
 
   it('entfernt alle Zuordnungen mit einer leeren Liste', async () => {
@@ -109,18 +119,18 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematik 1' }));
+    await toggleCourse('Mathematik 1');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith('question-1', []));
   });
 
-  it('verwirft Änderungen beim Abbrechen', () => {
+  it('verwirft Änderungen beim Abbrechen', async () => {
     const save = vi.fn();
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
 
     expect(save).not.toHaveBeenCalled();
@@ -129,16 +139,16 @@ describe('Archivfrage: LV-Zuordnung ändern', () => {
   });
 
   it('zeigt bei fehlgeschlagenem Speichern einen Fehler und behält die bisherige Zuordnung', async () => {
-    const save = vi.fn().mockRejectedValue(new Error('Course not found'));
+    const save = vi.fn().mockRejectedValue(new ApiError('Course not found', 404));
     renderDetail(save);
 
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Software Engineering' }));
+    await toggleCourse('Software Engineering');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Eine ausgewählte LV wurde gelöscht oder gehört nicht zu Ihrem Konto');
     expect(screen.getByText('Zugeordnet:').parentElement).toHaveTextContent('Mathematik 1');
-    expect(screen.getByRole('checkbox', { name: 'Software Engineering' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Software Engineering entfernen' })).toBeInTheDocument();
   });
 });
 
@@ -153,6 +163,21 @@ describe('Archivfrage: Fact-Check-Ergebnis', () => {
     fireEvent.click(screen.getByText('Belege und Hinweis anzeigen'));
     expect(screen.getByText('Wörtliches Archivzitat.')).toBeInTheDocument();
     expect(screen.getByText('Belegt durch die Unterlagen.')).toBeInTheDocument();
+  });
+});
+
+describe('Archivfrage: Entwürfe während der Bearbeitung', () => {
+  it.each([[false, 1], [true, 0]])('Bearbeitungsmodus %s: %i Entwurfsvorschau', async (isEditMode, expectedPreviews) => {
+    vi.mocked(getArchiveDrafts).mockResolvedValueOnce({
+      request_id: 'request-1',
+      drafts: [{ ...QUESTION, id: 'draft-1', question: 'Was ist ein Vektor?' }],
+    });
+    renderDetail(undefined, QUESTION, isEditMode);
+
+    await waitFor(() => expect(getArchiveDrafts).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryAllByRole('region', { name: 'Vorschau neuer Fragen' })).toHaveLength(expectedPreviews),
+    );
   });
 });
 
@@ -179,7 +204,7 @@ describe('Archivfrage: Weitere Fragen generieren', () => {
     (status) => {
       mockActiveJob = {
         jobId: 'job-1',
-        jobType: 'extend_questions',
+        jobType: 'extend_questions', courseIds: [], isReconnecting: false,
         status,
         progress: 25,
         batchCurrent: 1,

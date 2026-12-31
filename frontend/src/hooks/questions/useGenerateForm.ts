@@ -15,14 +15,12 @@ import type {
   QuestionType,
 } from '../../types/generate';
 
-import { DEFAULT_FORM_VALUES } from '../../constants/formConstants';
+import { DEFAULT_FORM_VALUES, MAX_QUESTION_COUNT } from '../../constants/formConstants';
 import {
   validate,
   type ValidationErrors,
 } from '../../validators/generateValidator';
 import { sanitizeToDigitsOnly } from '../../utils/inputSanitizer';
-import { listCourses } from '../../services/coursesApi';
-import type { Course } from '../../types/courses';
 
 import type {
   GenerationModel,
@@ -31,7 +29,6 @@ import type {
 import {
   useGenerationModels,
   type GenerationSelection,
-  type SelectionChangeSource,
 } from '../shared/useGenerationModels';
 
 interface UseGenerateFormProps {
@@ -68,12 +65,7 @@ function getDifficultyKey(name: string): DifficultyKey | null {
 }
 
 export interface UseGenerateFormReturn {
-  courses: Course[];
-  coursesLoading: boolean;
-  coursesError: string | null;
-  reloadCourses: () => void;
-  toggleCourse: (courseId: string) => void;
-  clearCourseSelection: () => void;
+  setCourseIds: (courseIds: string[]) => void;
 
   models: GenerationModel[];
   modelsLoading: boolean;
@@ -88,7 +80,6 @@ export interface UseGenerateFormReturn {
   formValues: GenerateRequestFormValues;
   displayValues: DisplayValues;
   errors: ValidationErrors;
-  showSuccessMessage: boolean;
   isLoading: boolean;
 
   handleInputChange: (
@@ -102,7 +93,7 @@ export interface UseGenerateFormReturn {
   handleLanguageChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   handleTypeToggle: (type: QuestionType) => void;
   handleSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  setUploadContext: (value: string | undefined) => void;
+  setUploadContext: (value: string | undefined, documentId?: string) => void;
 }
 
 export const useGenerateForm = ({
@@ -130,42 +121,16 @@ export const useGenerateForm = ({
 
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [validationStarted, setValidationStarted] = useState(false);
-  const [showSuccessMessage, setShowSuccessMessage] = useState(false);
-
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [coursesLoading, setCoursesLoading] = useState(true);
-  const [coursesError, setCoursesError] = useState<string | null>(null);
-  const [coursesReload, setCoursesReload] = useState(0);
+  const [isTopicChecked, setIsTopicChecked] = useState(false);
 
   // Nach der ersten Eingabe werden Änderungen laufend validiert.
   // Der State-Updater selbst bleibt frei von weiteren State-Änderungen.
   useEffect(() => {
-    if (validationStarted) {
-      setErrors(validate(formValues));
-    }
-  }, [formValues, validationStarted]);
-
-  // Eigene Lehrveranstaltungen laden. Ein Fehler blockiert die Generierung nicht;
-  // bestehende Auswahl bleibt erhalten, bis der Benutzer sie selbst ändert.
-  useEffect(() => {
-    let cancelled = false;
-    const loadCourses = async (): Promise<void> => {
-      setCoursesLoading(true);
-      setCoursesError(null);
-      try {
-        const response = await listCourses();
-        if (!cancelled) setCourses(response);
-      } catch {
-        if (!cancelled) {
-          setCoursesError('Lehrveranstaltungen konnten nicht geladen werden. Sie können erneut laden oder bewusst ohne LV-Zuordnung fortfahren.');
-        }
-      } finally {
-        if (!cancelled) setCoursesLoading(false);
-      }
-    };
-    void loadCourses();
-    return () => { cancelled = true; };
-  }, [coursesReload]);
+    if (!validationStarted) return;
+    const { topic, ...otherErrors } = validate(formValues);
+    // Ein noch nicht ausgefülltes Thema wird erst beim Verlassen des Feldes oder beim Absenden gemeldet.
+    setErrors(topic && isTopicChecked ? { topic, ...otherErrors } : otherErrors);
+  }, [formValues, validationStarted, isTopicChecked]);
 
   const updateFormValues = (
     updater: (
@@ -173,24 +138,16 @@ export const useGenerateForm = ({
     ) => GenerateRequestFormValues,
   ): void => {
     setValidationStarted(true);
-    setShowSuccessMessage(false);
     setFormValues(updater);
   };
 
   // KI-Auswahl (gemeinsam mit dem Folienformular, SCRUM-71).
-  const handleSelectionChange = (
-    next: GenerationSelection,
-    source: SelectionChangeSource,
-  ): void => {
-    const apply = (previous: GenerateRequestFormValues): GenerateRequestFormValues =>
+  const handleSelectionChange = (next: GenerationSelection): void => {
+    setFormValues((previous) =>
       previous.provider === next.provider && previous.model === next.model
         ? previous
-        : { ...previous, provider: next.provider, model: next.model };
-
-    if (source === 'user') {
-      setShowSuccessMessage(false);
-    }
-    setFormValues(apply);
+        : { ...previous, provider: next.provider, model: next.model },
+    );
   };
 
   const generationModels = useGenerationModels({
@@ -212,31 +169,12 @@ export const useGenerateForm = ({
     setModel,
   } = generationModels;
 
-  const reloadCourses = (): void => {
-    if (isLoading || coursesLoading) return;
-    setCoursesLoading(true);
-    setCoursesError(null);
-    setCoursesReload((previous) => previous + 1);
-  };
-
-  const toggleCourse = (courseId: string): void => {
-    if (isLoading) return;
-    updateFormValues((previous) => ({
-      ...previous,
-      course_ids: (previous.course_ids ?? []).includes(courseId)
-        ? (previous.course_ids ?? []).filter((id) => id !== courseId)
-        : [...(previous.course_ids ?? []), courseId],
-    }));
-  };
-
-  const clearCourseSelection = (): void => {
-    if (isLoading) return;
-    updateFormValues((previous) => ({ ...previous, course_ids: [] }));
+  const setCourseIds = (courseIds: string[]): void => {
+    updateFormValues((previous) => ({ ...previous, course_ids: courseIds }));
   };
 
   const reloadModels = (): void => {
     if (isLoading || modelsLoading) return;
-    setShowSuccessMessage(false);
     generationModels.reloadModels();
   };
 
@@ -337,6 +275,12 @@ export const useGenerateForm = ({
   ): void => {
     const { name, value } = event.target;
 
+    if (name === 'topic') {
+      setValidationStarted(true);
+      setIsTopicChecked(true);
+      return;
+    }
+
     if (
       value === '' &&
       (name === 'count' || getDifficultyKey(name) !== null)
@@ -368,7 +312,7 @@ export const useGenerateForm = ({
       currentValue + (event.key === 'ArrowUp' ? 1 : -1);
 
     const minimum = name === 'count' ? 1 : 0;
-    const maximum = name === 'count' ? 50 : 100;
+    const maximum = name === 'count' ? MAX_QUESTION_COUNT : 100;
 
     const boundedValue = Math.max(
       minimum,
@@ -410,7 +354,7 @@ export const useGenerateForm = ({
     if (isLoading) return;
 
     setValidationStarted(true);
-    setShowSuccessMessage(false);
+    setIsTopicChecked(true);
 
     const validationErrors = validate(formValues);
     setErrors(validationErrors);
@@ -427,25 +371,21 @@ export const useGenerateForm = ({
     const submittedValues = structuredClone(formValues);
 
     onSubmit?.(submittedValues);
-    setShowSuccessMessage(true);
   };
 
   const setUploadContext = (
     value: string | undefined,
+    documentId?: string,
   ): void => {
     updateFormValues((previous) => ({
       ...previous,
       uploadContext: value,
+      uploadDocumentId: documentId,
     }));
   };
 
   return {
-    courses,
-    coursesLoading,
-    coursesError,
-    reloadCourses,
-    toggleCourse,
-    clearCourseSelection,
+    setCourseIds,
     models,
     modelsLoading,
     modelsError,
@@ -457,7 +397,6 @@ export const useGenerateForm = ({
     formValues,
     displayValues,
     errors,
-    showSuccessMessage,
     isLoading,
     handleInputChange,
     handleBlur,

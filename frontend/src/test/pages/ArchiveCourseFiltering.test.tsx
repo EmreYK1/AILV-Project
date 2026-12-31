@@ -1,9 +1,11 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { toggleCourse } from '../coursePicker';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { DataRouter } from '../DataRouter';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ArchivePage } from '../../pages/questions/ArchivePage';
 import { listCourses, setQuestionCourses } from '../../services/coursesApi';
-import { getArchiveTopics, getArchiveQuestions } from '../../services/questionsApi';
+import { deleteArchiveEntry, getArchiveTopics, getArchiveQuestions, updateArchiveQuestions } from '../../services/questionsApi';
 import type { Course } from '../../types/courses';
 import type { ArchiveTopic } from '../../types/api';
 import type { GeneratedQuestion } from '../../types/generatedQuestion';
@@ -136,11 +138,11 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('1. Filter-Auswahl: zeigt Alle, Ohne LV / Allgemein und eigene Lehrveranstaltungen an', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
 
     expect(await screen.findByRole('button', { name: 'Alle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ohne LV / Allgemein' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Mathematik 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mathematik 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Software Engineering' })).toBeInTheDocument();
 
     // Standardmäßig ist "Alle" aktiv
@@ -149,7 +151,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('2. Filterwechsel auf Ohne LV / Allgemein ruft Backend mit unassigned=true auf', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Alle' });
 
     const btnUnassigned = screen.getByRole('button', { name: 'Ohne LV / Allgemein' });
@@ -164,7 +166,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('3. Filterwechsel auf eine Lehrveranstaltung ruft Backend mit course_id auf', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     const btnMath = screen.getByRole('button', { name: 'Mathematik 1' });
@@ -181,7 +183,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
   });
 
   it('4. Mehrfachauswahl mit ODER-Logik: zeigt mehrere Gruppen mit passenden Themen an', async () => {
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     // Beide LVs auswählen
@@ -214,7 +216,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       return { topics: [TOPIC_ALGEBRA_ALL] };
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
@@ -231,7 +233,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       questions: QUESTIONS_ALGEBRA_MATH,
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     // Filter setzen
@@ -284,7 +286,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       ],
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
@@ -329,7 +331,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
       return { question_id: 'q-1', course_ids: courseIds };
     });
 
-    render(<ArchivePage />, { wrapper: MemoryRouter });
+    render(<ArchivePage />, { wrapper: DataRouter });
     await screen.findByRole('button', { name: 'Mathematik 1' });
     fireEvent.click(screen.getByRole('button', { name: 'Mathematik 1' }));
     const topicCard = await screen.findByRole('button', { name: /Thema Lineare Algebra öffnen/i });
@@ -337,7 +339,7 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
 
     expect((await screen.findAllByText('Was ist eine Matrix?'))[0]).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'LV-Zuordnung ändern' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematik 1' }));
+    await toggleCourse('Mathematik 1');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Die Frage passt nicht mehr zum aktiven Filter');
@@ -345,4 +347,116 @@ describe('SCRUM-11: Fragenarchiv nach Lehrveranstaltungen filtern und gruppieren
     expect(screen.queryByText('Was ist eine Matrix?')).not.toBeInTheDocument();
   });
 
+  const FILTERS: Array<[string, string[], number]> = [
+    ['ohne Filter', [], 1],
+    ['mit einer LV', ['Mathematik 1'], 1],
+    ['mit mehreren LVs', ['Mathematik 1', 'Software Engineering'], 2],
+    ['mit „Ohne LV“', ['Ohne LV / Allgemein'], 1],
+  ];
+
+  async function renderWithFilter(buttons: string[], visibleCards: number) {
+    render(<ArchivePage />, { wrapper: DataRouter });
+    await screen.findByRole('button', { name: 'Mathematik 1' });
+    buttons.forEach((name) => fireEvent.click(screen.getByRole('button', { name })));
+    await waitFor(() => expect(topicCards()).toHaveLength(visibleCards));
+  }
+
+  const topicCards = () => screen.queryAllByRole('button', { name: /Thema Lineare Algebra öffnen/i });
+
+  it.each(FILTERS)('9. Ein gelöschter Eintrag verschwindet sofort überall (%s)', async (_name, buttons, cards) => {
+    mockGetArchiveTopics.mockResolvedValue({ topics: [TOPIC_ALGEBRA_ALL] });
+    vi.mocked(deleteArchiveEntry).mockResolvedValue({ success: true, message: '' } as never);
+    await renderWithFilter(buttons, cards);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /löschen/i })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Endgültig löschen' }));
+
+    await waitFor(() => expect(topicCards()).toHaveLength(0));
+  });
+
+  it.each(FILTERS)('10. Nach einer LV-Änderung stimmen Gruppen und Anzahlen (%s)', async (_name, buttons, cards) => {
+    let questionCount = 4;
+    mockGetArchiveTopics.mockImplementation(async () => ({
+      topics: [{ ...TOPIC_ALGEBRA_ALL, question_count: questionCount }],
+    }));
+    mockGetArchiveQuestions.mockResolvedValue({
+      request_id: 'req-algebra', topic: 'Lineare Algebra', language: 'de',
+      questions: [QUESTIONS_ALGEBRA_MATH[0]],
+    });
+    mockSetQuestionCourses.mockImplementation(async () => {
+      questionCount = 3;
+      return { question_id: 'q-1', course_ids: [] };
+    });
+    await renderWithFilter(buttons, cards);
+
+    fireEvent.click(topicCards()[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'LV-Zuordnung ändern' }));
+    await toggleCourse('Mathematik 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Lehrveranstaltungen' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Zurück zur Liste/i }));
+
+    await waitFor(() => expect(screen.getAllByText('3 Fragen')).toHaveLength(cards));
+  });
+
+  it.each(FILTERS)('11. Nach dem Speichern sind nur gefilterte Fragen sichtbar (%s)', async (_name, buttons, cards) => {
+    mockGetArchiveTopics.mockResolvedValue({ topics: [TOPIC_ALGEBRA_ALL] });
+    const collection = { request_id: 'req-algebra', topic: 'Lineare Algebra', language: 'de' };
+    mockGetArchiveQuestions.mockResolvedValue({ ...collection, questions: [QUESTIONS_ALGEBRA_MATH[0]] });
+    vi.mocked(updateArchiveQuestions).mockResolvedValue({ ...collection, questions: QUESTIONS_ALGEBRA_MATH });
+    await renderWithFilter(buttons, cards);
+
+    fireEvent.click(topicCards()[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+
+    expect(await screen.findByText(/erfolgreich aktualisiert/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Was ist der Rang einer Matrix?').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Was ist ein Eigenwert?')).not.toBeInTheDocument();
+  });
+
+  it('12. Eine Frage bleibt beim Bearbeiten sichtbar, auch wenn der Suchbegriff verschwindet', async () => {
+    const collection = { request_id: 'req-algebra', topic: 'Lineare Algebra', language: 'de' };
+    mockGetArchiveQuestions.mockResolvedValue({ ...collection, questions: QUESTIONS_ALGEBRA_MATH });
+    render(<ArchivePage />, { wrapper: DataRouter });
+    fireEvent.change(await screen.findByPlaceholderText(/Nach Thema oder Frageinhalt suchen/i), {
+      target: { value: 'Rang' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Thema Lineare Algebra öffnen/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.queryByDisplayValue('Was ist ein Eigenwert?')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByDisplayValue('Was ist der Rang einer Matrix?'), {
+      target: { value: 'Was ist eine Spur?' },
+    });
+    expect(screen.getByDisplayValue('Was ist eine Spur?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/i }));
+
+    await waitFor(() => expect(updateArchiveQuestions).toHaveBeenCalledWith('req-algebra', [
+      { ...QUESTIONS_ALGEBRA_MATH[0], question: 'Was ist eine Spur?' },
+      QUESTIONS_ALGEBRA_MATH[1],
+    ]));
+  });
+});
+
+describe('ArchivePage über einen Direktlink', () => {
+  it('öffnet die Sammlung aus der Adresse und führt zurück zur Liste', async () => {
+    mockListCourses.mockResolvedValue([]);
+    mockGetArchiveTopics.mockResolvedValue({ topics: [TOPIC_ALGEBRA_ALL] });
+    mockGetArchiveQuestions.mockResolvedValue({
+      request_id: 'req-algebra',
+      topic: 'Lineare Algebra',
+      language: 'de',
+      questions: [],
+    });
+    const router = createMemoryRouter([{ path: '*', element: <ArchivePage /> }], {
+      initialEntries: ['/archive?collection=req-algebra'],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lineare Algebra' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zur Liste' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Fragen-Archiv' })).toBeInTheDocument();
+  });
 });
