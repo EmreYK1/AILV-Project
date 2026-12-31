@@ -6,6 +6,7 @@ durch ``FakeLLMProvider`` ersetzt (kein API-Key, keine externe Anfrage).
 
 Gewartet wird nicht per Sleep: Der Job Runner wird direkt ``await``-et und ist danach fertig.
 """
+import asyncio
 import json
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -307,3 +308,42 @@ async def test_duplicate_across_batches_is_replaced_in_result_and_drafts(
     assert {(str(d.id), d.stem, tuple(d.choices), d.correct_index) for d in drafts} == {
         (q["id"], q["question"], tuple(q["choices"]), q["correct_index"]) for q in questions
     }
+
+
+async def test_parallel_batches_keep_their_own_prompts_and_questions(
+    db_session, db_session_factory, started_job, monkeypatch
+):
+    """Drei Batches warten gleichzeitig auf die KI und teilen sich eine Session."""
+    monkeypatch.setattr("app.services.batch_runner.settings.question_batch_size", 2)
+    monkeypatch.setattr("app.services.batch_runner.settings.question_batch_concurrency", 3)
+
+    async def no_duplicates(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr("app.services.batch_runner.generate_duplicate_replacements", no_duplicates)
+    answers = {"SKELETON": _skeleton(), "CONTENT": _content(), "IMPROVE": _improved()}
+    all_waiting = asyncio.Barrier(3)
+
+    class ParallelProvider:
+        async def complete(self, prompt):
+            # Läuft ein Batch erst nach dem anderen, wird die Barriere nie voll.
+            async with asyncio.timeout(5):
+                await all_waiting.wait()
+            return answers[_stage_of(prompt)]
+
+    monkeypatch.setattr("app.services.batch_runner.create_provider", lambda req: ParallelProvider())
+    started_job["request_data"]["count"] = 6
+
+    await _run_job(db_session, db_session_factory, started_job)
+
+    job = db_session.get(Job, started_job["job_id"])
+    assert job.status == "completed", job.error_message
+    request_id = UUID(job.result_data["request_id"])
+    prompts = _prompt_entries(db_session, request_id)
+    assert Counter(p.stage for p in prompts) == {"SKELETON": 3, "CONTENT": 3, "IMPROVE": 3}
+    assert all(p.response_text == answers[p.stage] for p in prompts)
+    drafts = db_session.scalars(
+        select(GeneratedQuestion).where(GeneratedQuestion.request_id == request_id)
+    ).all()
+    assert {str(d.id) for d in drafts} == {q["id"] for q in job.result_data["questions"]}
+    assert sorted(Counter(d.prompt_id for d in drafts).values()) == [2, 2, 2]

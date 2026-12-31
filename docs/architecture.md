@@ -33,7 +33,7 @@ Fehler mit eigenem Code stehen in `core/exceptions.py`, `main.py` macht daraus d
 ### Ablauf eines Auftrags
 
 1. Das Backend prüft Eingaben, KI-Auswahl und Lehrveranstaltungen, legt einen Job an und antwortet sofort mit der `job_id`.
-2. `services/job_runner.py` führt den Job im Hintergrund aus, `batch_runner.py` teilt ihn in Batches von 30 Fragen oder 15 Folien.
+2. `services/job_runner.py` führt den Job im Hintergrund aus, `batch_runner.py` teilt ihn in Batches von 30 Fragen oder 15 Folien. Bis zu 3 Fragen-Batches laufen gleichzeitig, Folien-Batches und Ollama nacheinander.
 3. Jeder Batch durchläuft die Stufen. `generation/stage_runner.py` füllt die Vorlage aus `prompt_templates`, fragt die KI und speichert Prompt und Antwort in `prompts`.
 4. Ein Validator prüft jede Antwort. Ist sie unbrauchbar, geht die Fehlermeldung mit dem nächsten Versuch an die KI. Nach 3 Versuchen gilt die Stufe als gescheitert, und der Batch beginnt von vorn, insgesamt höchstens dreimal.
 5. Die Ergebnisse liegen als Entwürfe in `generated_questions` oder `generated_slides`. Erst beim Speichern kommen sie ins Archiv, und die Entwürfe werden gelöscht.
