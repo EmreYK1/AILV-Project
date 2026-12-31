@@ -27,6 +27,16 @@ def _retry_hint(error: RateLimitError) -> str:
     return f"in {hours} Std. {minutes} Min." if hours else f"in {minutes} Min."
 
 
+def _reasoning_options(model: str) -> dict[str, str] | None:
+    # Neuere GPT-Modelle erlauben temperature nur ohne Reasoning, ältere kennen den Parameter nicht.
+    if model.startswith(("gpt-5", "gpt-6")):
+        return {"reasoning_effort": "none"}
+    # Bei Gemini lässt sich das Nachdenken nur verringern. Lite-Modelle sind schon auf Tempo ausgelegt.
+    if model.startswith("gemini-") and "lite" not in model:
+        return {"reasoning_effort": "low"}
+    return None
+
+
 class OpenAILLMProvider:
     def __init__(self, model: str | None = None) -> None:
         self.model = model or settings.openai_model_name
@@ -53,8 +63,6 @@ class OpenAILLMProvider:
             raise ValueError("prompt must not be empty")
 
         client = self._get_client()
-        # Neuere Modelle erlauben temperature nur ohne Reasoning, ältere kennen den Parameter nicht.
-        extra_body = {"reasoning_effort": "none"} if self.model.startswith(("gpt-5", "gpt-6")) else None
 
         try:
             resp = await client.chat.completions.create(
@@ -67,7 +75,7 @@ class OpenAILLMProvider:
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.7,
-                extra_body=extra_body,
+                extra_body=_reasoning_options(self.model),
             )
 
             if not resp.choices:
