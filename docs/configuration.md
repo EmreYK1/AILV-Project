@@ -33,6 +33,7 @@ E-Mails verschickt die App nur zum Bestätigen der Adresse und zum Zurücksetzen
 | `OLLAMA_MODELS` | `qwen3:8b` | Freigegebene Modelle, mit Komma getrennt |
 | `OLLAMA_TIMEOUT_SECONDS` | `120` | Zeitlimit pro Anfrage |
 | `QUESTION_BATCH_SIZE` | `30` | Fragen pro Batch, 1 bis 50 |
+| `QUESTION_BATCH_CONCURRENCY` | `3` | So viele Fragen-Batches laufen gleichzeitig, 1 bis 10. Bei einem niedrigen Anfragelimit des Anbieters verkleinern. Mit Ollama läuft immer nur einer. |
 | `SLIDE_BATCH_SIZE` | `15` | Folien pro Batch, 1 bis 30 |
 | `EVALUATION_EMBEDDING_MODEL` | `nomic-embed-text` | Modell für die Bewertung in der [Evaluierung](features/evaluation.md) |
 | `EVALUATION_MATCH_THRESHOLD` | `0.80` | Ab diesem Score gilt eine Antwort als übereinstimmend, 0 bis 1 |

@@ -81,6 +81,7 @@ class Settings:
     reset_password_rate_limit_per_ip: int = 10
     trust_proxy_headers: bool = False
     question_batch_size: int = 30
+    question_batch_concurrency: int = 3
     slide_batch_size: int = 15
 
     @classmethod
@@ -155,6 +156,7 @@ class Settings:
             ollama_models=tuple(m.strip() for m in os.getenv("OLLAMA_MODELS", "qwen3:8b").split(",") if m.strip()),
             ollama_timeout_seconds=float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")),
             question_batch_size=_read_batch_size("QUESTION_BATCH_SIZE", 30, 50),
+            question_batch_concurrency=_read_batch_size("QUESTION_BATCH_CONCURRENCY", 3, 10),
             slide_batch_size=_read_batch_size("SLIDE_BATCH_SIZE", 15, 30),
             evaluation_embedding_model=(
                 os.getenv("EVALUATION_EMBEDDING_MODEL", "").strip() or "nomic-embed-text"

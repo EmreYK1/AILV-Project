@@ -72,7 +72,7 @@ Folien laufen genauso über `POST /api/slides/generate` und `POST /api/slides/fi
 |---|---|
 | `job_type` | `questions`, `slides`, `extend_questions` oder `evaluation` |
 | `status` | `pending`, `running`, `completed` oder `failed` |
-| `progress` | Fortschritt des aktuellen Batches in Prozent |
+| `progress` | Fortschritt des aktuellen Batches in Prozent. Bei gleichzeitigen Batches wird der Fortschritt aller zusammengezählt: 150 % ergeben Batch 2 mit 50. |
 | `batch_current`, `batch_total` | Aktueller Batch und Anzahl, bei der Evaluierung die Frage |
 | `stage_label` | Aktueller Schritt als Text für die Oberfläche |
 | `result_data` | Ergebnis. Ist erst bei `completed` vollständig. |

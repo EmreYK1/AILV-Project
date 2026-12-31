@@ -7,6 +7,7 @@ von Custom Prompts bei einem oder mehreren Batches. Es werden weder Datenbank
 noch LLM noch Netzwerk benötigt.
 """
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
@@ -69,6 +70,7 @@ def test_batch_settings_default_and_override(monkeypatch):
 @pytest.mark.parametrize(("name", "maximum"), [
     ("QUESTION_BATCH_SIZE", 50),
     ("SLIDE_BATCH_SIZE", 30),
+    ("QUESTION_BATCH_CONCURRENCY", 10),
 ])
 @pytest.mark.parametrize("value", ["", "abc", "1.5", "0", "-1", "51"])
 def test_invalid_batch_settings_fail_at_startup(monkeypatch, name, maximum, value):
@@ -378,7 +380,116 @@ async def test_several_batches_end_with_one_duplicate_check(monkeypatch, count, 
         db=None, on_progress=Mock(), existing_request_id=uuid4(),
     )
 
-    starts = [call.kwargs for call in update_job.call_args_list if "batch_current" in call.kwargs]
+    starts = [call.kwargs for call in update_job.call_args_list if "stage_label" in call.kwargs]
     assert [(s["batch_current"], s["batch_total"], s["stage_label"]) for s in starts] == expected_parts
     assert {s["progress"] for s in starts} == {0}
     assert deduplicate.await_count == len(expected_parts) // 2
+
+
+@pytest.fixture
+def question_batches(monkeypatch):
+    """Startet run_question_batches mit Batches zu je 10 Fragen und zeichnet die Statusmeldungen auf."""
+    update_job = Mock()
+    monkeypatch.setattr(batch_runner.settings, "question_batch_size", 10)
+    monkeypatch.setattr(batch_runner, "create_provider", Mock())
+    monkeypatch.setattr(batch_runner, "update_job", update_job)
+    monkeypatch.setattr(batch_runner, "generate_duplicate_replacements", AsyncMock(return_value={}))
+
+    async def run(generate, *, count, concurrency=3, provider="openai"):
+        monkeypatch.setattr(batch_runner.settings, "question_batch_concurrency", concurrency)
+        monkeypatch.setattr(batch_runner, "generate_questions", generate)
+        return await batch_runner.run_question_batches(
+            uuid4(), GenerateRequest(topic="Datenbanken", count=count, provider=provider), uuid4(),
+            db=Mock(), on_progress=Mock(), existing_request_id=uuid4(),
+        )
+
+    run.update_job = update_job
+    return run
+
+
+def _response(name):
+    return Mock(questions=[Mock(model_dump=Mock(return_value={"id": name}))])
+
+
+@pytest.mark.parametrize(("provider", "concurrency", "expected"), [
+    ("openai", 3, 3),
+    ("openai", 1, 1),
+    ("openai", 10, 5),
+    ("ollama", 3, 1),
+])
+async def test_question_batches_run_in_parallel_up_to_the_limit(question_batches, provider, concurrency, expected):
+    active = most_active = 0
+
+    async def generate(req, db, **kwargs):
+        nonlocal active, most_active
+        active += 1
+        most_active = max(most_active, active)
+        await asyncio.sleep(0.01)
+        active -= 1
+        return _response("frage")
+
+    questions, _ = await question_batches(generate, count=50, concurrency=concurrency, provider=provider)
+
+    assert most_active == expected
+    assert len(questions) == 5
+
+
+async def test_progress_adds_up_all_parallel_batches(question_batches):
+    async def generate(req, db, *, on_progress, **kwargs):
+        for progress in (33, 66, 100):
+            await asyncio.sleep(0)
+            on_progress(progress, "Fragen werden optimiert")
+        return _response("frage")
+
+    await question_batches(generate, count=30)
+
+    updates = [call.kwargs for call in question_batches.update_job.call_args_list]
+    overall = [(fields["batch_current"] - 1) * 100 + fields["progress"] for fields in updates if "progress" in fields]
+    assert overall == sorted(overall)
+    assert {33, 66, 99, 132, 300} <= set(overall)
+    assert all(0 <= fields["progress"] <= 100 for fields in updates if "progress" in fields)
+
+
+async def test_only_the_failed_batch_is_repeated(question_batches):
+    calls = []
+
+    async def generate(req, db, *, on_progress, **kwargs):
+        calls.append(req.count)
+        if calls.count(5) == 1 and req.count == 5:
+            raise RuntimeError("Geplanter Fehler")
+        await asyncio.sleep(0)
+        on_progress(50, "Inhalte werden generiert")
+        return _response(f"batch-{req.count}")
+
+    questions, _ = await question_batches(generate, count=15)
+
+    assert sorted(calls) == [5, 5, 10]
+    assert sorted(question["id"] for question in questions) == ["batch-10", "batch-5"]
+    updates = [call.kwargs for call in question_batches.update_job.call_args_list]
+    assert any("Teil 2 von 3 fehlgeschlagen" in fields.get("stage_label", "") for fields in updates)
+    flags = [fields["batch_retrying"] for fields in updates if "batch_retrying" in fields]
+    assert True in flags
+    assert flags[-1] is False
+
+
+@pytest.mark.parametrize(("error", "expected"), [
+    (RuntimeError("Geplanter Fehler"), batch_runner.BatchFailedError),
+    (batch_runner.JobCancelledError(), batch_runner.JobCancelledError),
+])
+async def test_failure_or_cancellation_stops_the_other_batches(question_batches, error, expected):
+    stopped = []
+
+    async def generate(req, db, **kwargs):
+        if req.count == 5:
+            await asyncio.sleep(0)
+            raise error
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            stopped.append(req.count)
+            raise
+
+    with pytest.raises(expected):
+        await asyncio.wait_for(question_batches(generate, count=25), timeout=5)
+
+    assert stopped == [10, 10]

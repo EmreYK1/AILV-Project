@@ -66,8 +66,9 @@ async def test_rate_limit_message_names_the_wait_time_if_the_provider_sends_one(
     ("gpt-6-mini", {"reasoning_effort": "none"}),
     ("gpt-4o", None),
     ("gemini-3.5-flash-lite", None),
+    ("gemini-3.8-flash", {"reasoning_effort": "low"}),
 ])
-async def test_only_newer_gpt_models_are_called_without_reasoning(model, extra_body):
+async def test_reasoning_is_reduced_where_the_model_allows_it(model, extra_body):
     provider = OpenAILLMProvider(model=model)
     answer = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Antwort"))])
     create = AsyncMock(return_value=answer)

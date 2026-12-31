@@ -319,7 +319,8 @@ async def test_progress_callback_receives_batch_progress_in_order(
     )
 
     assert len(questions) == 12
-    recorder.assert_progress([33, 66, 100, 33, 66, 100])
+    # Ist der erste Batch fertig, steht die Anzeige schon am Anfang des zweiten.
+    recorder.assert_progress([33, 66, 0, 33, 66, 100])
     recorder.assert_messages(
         [
             "Grundstruktur wird erstellt",

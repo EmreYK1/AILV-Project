@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -70,6 +71,17 @@ def _apply_replacement(question: dict, replacement: dict | None) -> dict:
     return {**question, **content, "question": replacement["stem"]}
 
 
+async def _run_all_or_cancel(coroutines: list[Coroutine[None, None, None]]) -> None:
+    """Bricht beim ersten Fehler die übrigen ab und wartet auf ihr Ende, bevor der Fehler weitergeht."""
+    tasks = [asyncio.create_task(coroutine) for coroutine in coroutines]
+    try:
+        await asyncio.gather(*tasks)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def run_question_batches(
     job_id: UUID,
     req: GenerateRequest,
@@ -90,7 +102,6 @@ async def run_question_batches(
     n = len(batches)
     # Die Batches kennen einander nicht. Ab zwei folgt deshalb als letzter Teil die Suche nach doppelten Fragen.
     part_total = n + 1 if n > 1 else n
-    last_stage_label = "Initialisierung"
     # Einmalig vor der Batch-Schleife berechnen, damit alle Batches dieselbe bereinigte Prompt-Map nutzen.
     batch_custom_prompts = _custom_prompts_for_batch(
         req.custom_prompts,
@@ -98,12 +109,6 @@ async def run_question_batches(
         stage="SKELETON",
         count_placeholder="{{count}}",
     )
-
-    # Außerhalb der Retry-Schleife definiert, damit last_stage_label korrekt per nonlocal aktualisiert wird.
-    def on_progress_wrapped(progress: int, stage_label: str) -> None:
-        nonlocal last_stage_label
-        last_stage_label = stage_label
-        on_progress(progress, stage_label)
 
     if existing_request_id is None:
         db_req = create_generation_request_db(db, req, user_id)
@@ -118,69 +123,94 @@ async def run_question_batches(
 
     store_options = {"before_store": before_write} if before_write is not None else {}
 
-    for i, batch_size in enumerate(batches, start=1):
-        if i < start_batch:
-            continue
+    # Lokale Modelle rechnen auf einer GPU. Gleichzeitige Anfragen würden dort nur warten und ins Zeitlimit laufen.
+    concurrency = 1 if req.provider == "ollama" else settings.question_batch_concurrency
+    slots = asyncio.Semaphore(concurrency)
+    batch_progress = {i: 100 if i < start_batch else 0 for i in range(1, n + 1)}
+    retrying_batches: set[int] = set()
 
+    # Die Anzeige kennt nur einen laufenden Teil. Der Fortschritt aller Batches wird deshalb zusammengezählt.
+    def overall_progress() -> tuple[int, int]:
+        done = sum(batch_progress.values())
+        current = min(done // 100 + 1, n)
+        return current, done - (current - 1) * 100
+
+    def write_overall_status(**fields) -> None:
+        current, progress = overall_progress()
         write_batch_status(
-            batch_current=i,
+            batch_current=current,
             batch_total=part_total,
-            progress=0,
-            stage_label="Grundstruktur wird erstellt",
+            progress=progress,
+            batch_retrying=bool(retrying_batches),
+            **fields,
         )
 
-        last_error = None
+    # Alle Batches nutzen dieselbe Session. Das geht, weil sie nur beim Warten auf die KI wechseln
+    # und bis dahin jede Änderung gespeichert ist.
+    async def run_batch(i: int, batch_size: int) -> None:
+        last_stage_label = "Initialisierung"
 
-        for attempt in range(1, BATCH_RETRY_MAX + 1):
-            try:
-                batch_req = req.model_copy(update={"count": batch_size})
-                response = await generate_questions(
-                    batch_req,
-                    db,
-                    user_id=user_id,
-                    on_progress=on_progress_wrapped,
-                    existing_request_id=shared_request_id,
-                    custom_prompts=batch_custom_prompts,
-                    llm_provider=llm_provider,
-                    **store_options,
-                )
+        def on_batch_progress(progress: int, stage_label: str) -> None:
+            nonlocal last_stage_label
+            last_stage_label = stage_label
+            batch_progress[i] = progress
+            write_overall_status()
+            # Prüft auch, ob der Nutzer abgebrochen hat.
+            on_progress(overall_progress()[1], stage_label)
 
-            # Abbruch durch den Nutzer sofort nach oben durchreichen, kein Retry.
-            except JobCancelledError:
-                raise
-            except Exception as e:
-                if before_write is not None or isinstance(e, SQLAlchemyError):
-                    db.rollback()
-                last_error = e
-                logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
+        async with slots:
+            write_overall_status(stage_label="Grundstruktur wird erstellt")
 
-                if attempt < BATCH_RETRY_MAX:
-                    write_batch_status(
-                        batch_retrying=True,
-                        progress=0,
+            for attempt in range(1, BATCH_RETRY_MAX + 1):
+                try:
+                    response = await generate_questions(
+                        req.model_copy(update={"count": batch_size}),
+                        db,
+                        user_id=user_id,
+                        on_progress=on_batch_progress,
+                        existing_request_id=shared_request_id,
+                        custom_prompts=batch_custom_prompts,
+                        llm_provider=llm_provider,
+                        **store_options,
+                    )
+                    break
+                # Abbruch durch den Nutzer sofort nach oben durchreichen, kein Retry.
+                except JobCancelledError:
+                    raise
+                except Exception as e:
+                    if before_write is not None or isinstance(e, SQLAlchemyError):
+                        db.rollback()
+                    logger.warning("Job %s: batch %s, attempt %s failed", job_id, i, attempt, exc_info=True)
+
+                    if attempt == BATCH_RETRY_MAX:
+                        raise BatchFailedError(
+                            f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
+                            f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(e)}"
+                        ) from e
+
+                    batch_progress[i] = 0
+                    retrying_batches.add(i)
+                    write_overall_status(
                         stage_label=(
                             f"Teil {i} von {part_total} fehlgeschlagen – wird erneut generiert "
                             f"(Versuch {attempt} von {BATCH_RETRY_MAX})"
                         ),
                     )
-            else:
-                last_error = None
-                break
 
-        if last_error is not None:
-            raise BatchFailedError(
-                f"Batch {i} von {n} konnte nach {BATCH_RETRY_MAX} Versuchen nicht "
-                f"abgeschlossen werden (Schritt '{last_stage_label}'): {str(last_error)}"
-            ) from last_error
+            batch_progress[i] = 100
+            retrying_batches.discard(i)
+            # In der Reihenfolge der Fertigstellung, damit sich in der Vorschau nichts verschiebt.
+            accumulated_questions.extend(q.model_dump(mode="json") for q in response.questions)
+            write_overall_status(
+                result_data={
+                    "request_id": str(shared_request_id),
+                    "questions": accumulated_questions,
+                },
+            )
 
-        accumulated_questions.extend(q.model_dump(mode="json") for q in response.questions)
-        write_batch_status(
-            batch_retrying=False,
-            result_data={
-                "request_id": str(shared_request_id),
-                "questions": accumulated_questions,
-            },
-        )
+    await _run_all_or_cancel([
+        run_batch(i, batch_size) for i, batch_size in enumerate(batches, start=1) if i >= start_batch
+    ])
 
     if n > 1:
         write_batch_status(
@@ -190,7 +220,7 @@ async def run_question_batches(
             stage_label=DUPLICATE_STAGE_LABEL,
         )
         replacements = await generate_duplicate_replacements(
-            db, shared_request_id, req, accumulated_questions, on_progress_wrapped, llm_provider=llm_provider,
+            db, shared_request_id, req, accumulated_questions, on_progress, llm_provider=llm_provider,
         )
         if replacements:
             if before_write is not None:
